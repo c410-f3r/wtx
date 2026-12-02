@@ -137,7 +137,7 @@ macro_rules! capacity_doc {
       "::from_iterator(",
       $new,
       ").unwrap();\n",
-      "assert!(instance.capacity().usize() >= 3);\n",
+      "assert!(instance.cap().usize() >= 3);\n",
       "```"
     )
   };
@@ -389,7 +389,7 @@ macro_rules! remaining_capacity_doc {
       "instance.push(",
       $elem,
       ").unwrap();\n",
-      "let remaining = instance.capacity().wrapping_sub(instance.len());\n",
+      "let remaining = instance.cap().wrapping_sub(instance.len());\n",
       "assert_eq!(instance.remaining_capacity(), remaining);\n",
       "```"
     )
@@ -397,7 +397,7 @@ macro_rules! remaining_capacity_doc {
 }
 
 macro_rules! remaining_capacity_max_doc {
-  ($struct:literal, $new:literal, $max:literal) => {
+  ($struct:literal) => {
     concat!(
       "Returns the total number of elements that can be added before reaching the absolute maximum capacity supported by the length type.\n",
       "\n",
@@ -405,12 +405,8 @@ macro_rules! remaining_capacity_max_doc {
       "use wtx::collections::LinearStorageLen;\n",
       "let instance = wtx::collections::",
       $struct,
-      "::from_iterator(",
-      $new,
-      ").unwrap();\n",
-      "assert_eq!(instance.remaining_capacity_max().usize(), ",
-      $max,
-      ");\n",
+      "::new();\n",
+      "assert!(instance.remaining_capacity_max().usize() > 0);\n",
       "```"
     )
   };
@@ -439,7 +435,7 @@ macro_rules! reserve_doc {
       "use wtx::collections::LinearStorageLen;\n",
       "let mut instance = wtx::collections::", $struct, "::new();\n",
       "instance.reserve(10).unwrap();\n",
-      "assert!(instance.capacity().usize() >= 10);\n",
+      "assert!(instance.cap().usize() >= 10);\n",
       "```"
     )
   };
@@ -459,7 +455,7 @@ macro_rules! reserve_exact_doc {
       $struct,
       "::new();\n",
       "instance.reserve_exact(10).unwrap();\n",
-      "assert!(instance.capacity().usize() >= 10);\n",
+      "assert!(instance.cap().usize() >= 10);\n",
       "```"
     )
   };

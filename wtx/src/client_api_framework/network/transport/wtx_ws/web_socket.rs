@@ -87,7 +87,7 @@ where
 }
 
 async fn cb<NC, S, TCX>(
-  mut frame: Frame<&mut VectorUsize<u8>>,
+  frame: Frame<&mut VectorUsize<u8>>,
   trans: &mut WebSocket<NC, S, TCX, true>,
 ) -> crate::Result<()>
 where
@@ -95,6 +95,6 @@ where
   S: Stream,
   TCX: TlsCtx,
 {
-  trans.write_frame(&mut frame).await?;
+  trans.write_frame(frame).await?;
   Ok(())
 }

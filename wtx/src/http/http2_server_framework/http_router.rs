@@ -1,5 +1,5 @@
 use crate::{
-  collections::{ArrayVectorCopy, DynVectorU7, ShortBoxStrU8, VectorU16},
+  collections::{ArrayVectorCopy, DynVectorU8, ShortBoxStrU8, VectorU16},
   http::{
     AutoStream, ManualStream, Method, OperationMode, Response, Router, StatusCode,
     http2_server_framework::{
@@ -43,7 +43,7 @@ where
 }
 
 impl<D, EN, ER, M, S> HttpRouter<D, EN, ER, M, S> {
-  pub(crate) fn router(&self) -> &Router<HttpRouterChain> {
+  pub(crate) const fn router(&self) -> &Router<HttpRouterChain> {
     &self.router
   }
 }
@@ -86,7 +86,7 @@ where
         hrn.leafs_mut().push(*last)?;
       } else {
         let steps = ArrayVectorCopy::from_copyable_slice(initials)?;
-        let mut leafs = DynVectorU7::new();
+        let mut leafs = DynVectorU8::new();
         leafs.push(*last)?;
         groups.push((key_box_str, HttpRouterChain::new(leafs, steps)))?;
       }

@@ -1,7 +1,5 @@
 use crate::{
-  collections::{
-    DynVector, SparseLinearStorageLen, Truncate, U7Len, U15Len, U31Len, misc::is_char_boundary,
-  },
+  collections::{DynVector, LinearStorageLen, Truncate, misc::is_char_boundary},
   misc::{Lease, LeaseMut, char_slice, from_utf8_basic},
 };
 use alloc::string::String;
@@ -14,23 +12,23 @@ use core::{
   str::{self, FromStr},
 };
 
-/// [`DynStr`] with a capacity limited by `u7`.
-pub type DynStrU7<const N: usize> = DynStr<U7Len, N>;
-/// [`DynStr`] with a capacity limited by `u15`.
-pub type DynStrU15<const N: usize> = DynStr<U15Len, N>;
-/// [`DynStr`] with a capacity limited by `u31`.
-pub type DynStrU31<const N: usize> = DynStr<U31Len, N>;
+/// [`DynStr`] with a capacity limited by `u8`.
+pub type DynStrU8<const N: usize> = DynStr<u8, N>;
+/// [`DynStr`] with a capacity limited by `u16`.
+pub type DynStrU16<const N: usize> = DynStr<u16, N>;
+/// [`DynStr`] with a capacity limited by `u32`.
+pub type DynStrU32<const N: usize> = DynStr<u32, N>;
 
 /// A `String`-like container that can store a small number of elements in the stack.
 pub struct DynStr<L, const N: usize>(DynVector<L, u8, N>)
 where
-  L: SparseLinearStorageLen;
+  L: LinearStorageLen;
 
 impl<L, const N: usize> DynStr<L, N>
 where
-  L: SparseLinearStorageLen,
+  L: LinearStorageLen,
 {
-  #[doc = from_iter_doc!("DynStrU7::<16>", "\"123\".chars()", "\"123\"")]
+  #[doc = from_iter_doc!("DynStrU8::<16>", "\"123\".chars()", "\"123\"")]
   #[inline]
   pub fn from_iterator(iter: impl IntoIterator<Item = char>) -> crate::Result<Self> {
     let mut this = Self::new();
@@ -44,7 +42,7 @@ where
   ///
   /// ```rust
   /// use wtx::collections::LinearStorageLen;
-  /// let string = wtx::collections::DynStrU7::<16>::new();
+  /// let string = wtx::collections::DynStrU8::<16>::new();
   /// assert_eq!(string.len().usize(), 0);
   /// ```
   #[inline]
@@ -54,8 +52,8 @@ where
 
   /// Constructs a new, empty instance with at least the specified capacity.
   #[inline]
-  pub fn with_capacity(capacity: L::Storage) -> crate::Result<Self> {
-    Ok(Self(DynVector::with_capacity(capacity)?))
+  pub fn with_capacity(cap: L) -> crate::Result<Self> {
+    Ok(Self(DynVector::with_capacity(cap)?))
   }
 
   /// Returns the contents of this instance as a byte slice.
@@ -64,51 +62,51 @@ where
     self.0.as_slice()
   }
 
-  #[doc = as_slice_doc!("DynStrU7::<16>", "\"123\".chars()", "\"123\"")]
+  #[doc = as_slice_doc!("DynStrU8::<16>", "\"123\".chars()", "\"123\"")]
   #[inline]
   pub fn as_slice(&self) -> &str {
     self.as_str()
   }
 
-  #[doc = as_slice_mut_doc!("DynStrU7::<16>", "\"123\".chars()", "\"123\"")]
+  #[doc = as_slice_mut_doc!("DynStrU8::<16>", "\"123\".chars()", "\"123\"")]
   #[inline]
   pub fn as_slice_mut(&mut self) -> &mut str {
     self.as_str_mut()
   }
 
-  #[doc = as_str_doc!("DynStrU7::<16>", "\"123\".chars()", "\"123\"")]
+  #[doc = as_str_doc!("DynStrU8::<16>", "\"123\".chars()", "\"123\"")]
   #[inline]
   pub fn as_str(&self) -> &str {
     // SAFETY: All constructors and mutating methods preserve valid UTF-8
     unsafe { str::from_utf8_unchecked(self.0.as_slice()) }
   }
 
-  #[doc = as_str_mut_doc!("DynStrU7::<16>")]
+  #[doc = as_str_mut_doc!("DynStrU8::<16>")]
   #[inline]
   pub fn as_str_mut(&mut self) -> &mut str {
     // SAFETY: All constructors and mutating methods preserve valid UTF-8
     unsafe { str::from_utf8_unchecked_mut(self.0.as_slice_mut()) }
   }
 
-  #[doc = capacity_doc!("DynStrU7::<16>", "\"123\".chars()")]
+  #[doc = capacity_doc!("DynStrU8::<16>", "\"123\".chars()")]
   #[inline]
-  pub fn capacity(&self) -> L {
-    self.0.capacity()
+  pub fn cap(&self) -> L {
+    self.0.cap()
   }
 
-  #[doc = clear_doc!("DynStrU7::<16>", "\"123\".chars()")]
+  #[doc = clear_doc!("DynStrU8::<16>", "\"123\".chars()")]
   #[inline]
   pub fn clear(&mut self) {
     self.0.clear();
   }
 
-  #[doc = len_doc!("DynStrU7::<16>", "\"123\".chars()")]
+  #[doc = len_doc!("DynStrU8::<16>", "\"123\".chars()")]
   #[inline]
   pub fn len(&self) -> L {
     self.0.len()
   }
 
-  #[doc = push_doc!("DynStrU7::<16>", "'1'", "\"1\"")]
+  #[doc = push_doc!("DynStrU8::<16>", "'1'", "\"1\"")]
   #[inline]
   pub fn push(&mut self, elem: char) -> crate::Result<()> {
     self.0.extend_from_copyable_slice(char_slice(&mut [0; 4], elem).as_bytes())
@@ -120,34 +118,34 @@ where
     self.0.extend_from_copyable_slice(other.as_bytes())
   }
 
-  #[doc = remaining_capacity_doc!("DynStrU7::<16>", "'1'")]
+  #[doc = remaining_capacity_doc!("DynStrU8::<16>", "'1'")]
   #[inline]
   pub fn remaining_capacity(&self) -> L {
     self.0.remaining_capacity()
   }
 
-  #[doc = remaining_capacity_max_doc!("DynStrU7::<16>", "\"123\".chars()", "wtx::collections::U7Len::MAX.get() as usize - 3")]
+  #[doc = remaining_capacity_max_doc!("DynStrU8::<16>")]
   #[inline]
   pub fn remaining_capacity_max(&self) -> L {
     self.0.remaining_capacity_max()
   }
 
-  #[doc = reserve_doc!("DynStrU7::<16>")]
+  #[doc = reserve_doc!("DynStrU8::<16>")]
   #[inline]
-  pub fn reserve(&mut self, additional: L::Storage) -> crate::Result<()> {
+  pub fn reserve(&mut self, additional: L) -> crate::Result<()> {
     self.0.reserve(additional)
   }
 
-  #[doc = reserve_exact_doc!("DynStrU7::<16>")]
+  #[doc = reserve_exact_doc!("DynStrU8::<16>")]
   #[inline]
-  pub fn reserve_exact(&mut self, additional: L::Storage) -> crate::Result<()> {
+  pub fn reserve_exact(&mut self, additional: L) -> crate::Result<()> {
     self.0.reserve_exact(additional)
   }
 }
 
 impl<L, const N: usize> AsRef<str> for DynStr<L, N>
 where
-  L: SparseLinearStorageLen,
+  L: LinearStorageLen,
 {
   #[inline]
   fn as_ref(&self) -> &str {
@@ -157,7 +155,7 @@ where
 
 impl<L, const N: usize> Borrow<str> for DynStr<L, N>
 where
-  L: SparseLinearStorageLen,
+  L: LinearStorageLen,
 {
   #[inline]
   fn borrow(&self) -> &str {
@@ -167,7 +165,7 @@ where
 
 impl<L, const N: usize> Clone for DynStr<L, N>
 where
-  L: SparseLinearStorageLen,
+  L: LinearStorageLen,
 {
   #[inline]
   fn clone(&self) -> Self {
@@ -177,7 +175,7 @@ where
 
 impl<L, const N: usize> Debug for DynStr<L, N>
 where
-  L: SparseLinearStorageLen,
+  L: LinearStorageLen,
 {
   #[inline]
   fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
@@ -187,7 +185,7 @@ where
 
 impl<L, const N: usize> Default for DynStr<L, N>
 where
-  L: SparseLinearStorageLen,
+  L: LinearStorageLen,
 {
   #[inline]
   fn default() -> Self {
@@ -197,7 +195,7 @@ where
 
 impl<L, const N: usize> Deref for DynStr<L, N>
 where
-  L: SparseLinearStorageLen,
+  L: LinearStorageLen,
 {
   type Target = str;
 
@@ -209,7 +207,7 @@ where
 
 impl<L, const N: usize> DerefMut for DynStr<L, N>
 where
-  L: SparseLinearStorageLen,
+  L: LinearStorageLen,
 {
   #[inline]
   fn deref_mut(&mut self) -> &mut Self::Target {
@@ -219,7 +217,7 @@ where
 
 impl<L, const N: usize> Display for DynStr<L, N>
 where
-  L: SparseLinearStorageLen,
+  L: LinearStorageLen,
 {
   #[inline]
   fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
@@ -227,11 +225,11 @@ where
   }
 }
 
-impl<L, const N: usize> Eq for DynStr<L, N> where L: SparseLinearStorageLen {}
+impl<L, const N: usize> Eq for DynStr<L, N> where L: LinearStorageLen {}
 
 impl<L, const N: usize> FromStr for DynStr<L, N>
 where
-  L: SparseLinearStorageLen,
+  L: LinearStorageLen,
 {
   type Err = crate::Error;
 
@@ -243,7 +241,7 @@ where
 
 impl<L, const N: usize> Hash for DynStr<L, N>
 where
-  L: SparseLinearStorageLen,
+  L: LinearStorageLen,
 {
   #[inline]
   fn hash<H>(&self, state: &mut H)
@@ -256,7 +254,7 @@ where
 
 impl<L, const N: usize> Lease<[u8]> for DynStr<L, N>
 where
-  L: SparseLinearStorageLen,
+  L: LinearStorageLen,
 {
   #[inline]
   fn lease(&self) -> &[u8] {
@@ -266,7 +264,7 @@ where
 
 impl<L, const N: usize> Lease<str> for DynStr<L, N>
 where
-  L: SparseLinearStorageLen,
+  L: LinearStorageLen,
 {
   #[inline]
   fn lease(&self) -> &str {
@@ -276,7 +274,7 @@ where
 
 impl<L, const N: usize> LeaseMut<str> for DynStr<L, N>
 where
-  L: SparseLinearStorageLen,
+  L: LinearStorageLen,
 {
   #[inline]
   fn lease_mut(&mut self) -> &mut str {
@@ -286,7 +284,7 @@ where
 
 impl<L, const N: usize> PartialEq for DynStr<L, N>
 where
-  L: SparseLinearStorageLen,
+  L: LinearStorageLen,
 {
   #[inline]
   fn eq(&self, other: &Self) -> bool {
@@ -296,7 +294,7 @@ where
 
 impl<L, const N: usize> PartialEq<String> for DynStr<L, N>
 where
-  L: SparseLinearStorageLen,
+  L: LinearStorageLen,
 {
   #[inline]
   fn eq(&self, other: &String) -> bool {
@@ -306,7 +304,7 @@ where
 
 impl<L, const N: usize> PartialEq<[u8]> for DynStr<L, N>
 where
-  L: SparseLinearStorageLen,
+  L: LinearStorageLen,
 {
   #[inline]
   fn eq(&self, other: &[u8]) -> bool {
@@ -316,7 +314,7 @@ where
 
 impl<L, const N: usize> PartialEq<&[u8]> for DynStr<L, N>
 where
-  L: SparseLinearStorageLen,
+  L: LinearStorageLen,
 {
   #[inline]
   fn eq(&self, other: &&[u8]) -> bool {
@@ -326,7 +324,7 @@ where
 
 impl<L, const N: usize> PartialEq<str> for DynStr<L, N>
 where
-  L: SparseLinearStorageLen,
+  L: LinearStorageLen,
 {
   #[inline]
   fn eq(&self, other: &str) -> bool {
@@ -336,7 +334,7 @@ where
 
 impl<L, const N: usize> PartialEq<&str> for DynStr<L, N>
 where
-  L: SparseLinearStorageLen,
+  L: LinearStorageLen,
 {
   #[inline]
   fn eq(&self, other: &&str) -> bool {
@@ -346,7 +344,7 @@ where
 
 impl<L, const N: usize> PartialOrd for DynStr<L, N>
 where
-  L: SparseLinearStorageLen,
+  L: LinearStorageLen,
 {
   #[inline]
   fn ge(&self, other: &Self) -> bool {
@@ -376,7 +374,7 @@ where
 
 impl<L, const N: usize> Ord for DynStr<L, N>
 where
-  L: SparseLinearStorageLen,
+  L: LinearStorageLen,
 {
   #[inline]
   fn cmp(&self, other: &Self) -> Ordering {
@@ -386,7 +384,7 @@ where
 
 impl<L, const N: usize> Truncate for DynStr<L, N>
 where
-  L: SparseLinearStorageLen,
+  L: LinearStorageLen,
 {
   #[inline]
   fn truncate(&mut self, input: usize) {
@@ -400,7 +398,7 @@ where
 
 impl<'args, L, const N: usize> TryFrom<Arguments<'args>> for DynStr<L, N>
 where
-  L: SparseLinearStorageLen,
+  L: LinearStorageLen,
 {
   type Error = crate::Error;
 
@@ -414,7 +412,7 @@ where
 
 impl<L, const N: usize> TryFrom<&[u8]> for DynStr<L, N>
 where
-  L: SparseLinearStorageLen,
+  L: LinearStorageLen,
 {
   type Error = crate::Error;
 
@@ -428,7 +426,7 @@ where
 
 impl<L, const N: usize> TryFrom<&str> for DynStr<L, N>
 where
-  L: SparseLinearStorageLen,
+  L: LinearStorageLen,
 {
   type Error = crate::Error;
 
@@ -442,7 +440,7 @@ where
 
 impl<L, const N: usize> Write for DynStr<L, N>
 where
-  L: SparseLinearStorageLen,
+  L: LinearStorageLen,
 {
   #[inline]
   fn write_char(&mut self, c: char) -> fmt::Result {

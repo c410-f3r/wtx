@@ -2,7 +2,7 @@
 
 use crate::{
   MAX_PAYLOAD_LEN,
-  collections::{ArrayVectorU16, SingleTypeStorage, VectorUsize},
+  collections::{ArrayVectorU8, SingleTypeStorage, VectorUsize},
   futures::JoinArrayVector,
   http::{Headers, HttpError, StatusCode},
   http2::{Http2Error, Http2ErrorCode, Http2RecvStatus, ServerStream, misc::protocol_err},
@@ -54,7 +54,7 @@ where
   /// Closes the stream as well as the WebSocket connection.
   #[inline]
   pub async fn close(&mut self) -> crate::Result<()> {
-    self.write_frame(&mut Frame::new(true, OpCode::Close, &mut [], 0)).await?;
+    self.write_frame(Frame::new(true, OpCode::Close, &mut [], 0)).await?;
     self.stream.lease_mut().common().send_reset(Http2ErrorCode::NoError).await;
     Ok(())
   }
@@ -92,14 +92,14 @@ where
 
   /// Writes a frame to the stream.
   #[inline]
-  pub async fn write_frame<P>(&mut self, frame: &mut Frame<P>) -> crate::Result<()>
+  pub async fn write_frame<P>(&mut self, mut frame: Frame<P>) -> crate::Result<()>
   where
     P: LeaseMut<[u8]>,
   {
-    mask_frame::<_, _, false>(frame, self.no_masking, &mut self.rng);
+    mask_frame::<_, _, false>(&mut frame, self.no_masking, &mut self.rng);
     let (header, payload) = frame.header_and_payload();
     let common_stream = self.stream.lease_mut().common();
-    let results = JoinArrayVector::new(ArrayVectorU16::<_, 2>::from_array([
+    let results = JoinArrayVector::new(ArrayVectorU8::<_, 2>::from_array([
       common_stream.send_data(header, false),
       common_stream.send_data(payload.lease(), false),
     ]))
@@ -168,7 +168,7 @@ where
   TCX: TlsCtx,
 {
   let common_stream = stream.common();
-  let results = JoinArrayVector::new(ArrayVectorU16::<_, 2>::from_array([
+  let results = JoinArrayVector::new(ArrayVectorU8::<_, 2>::from_array([
     common_stream.send_data(header, false),
     common_stream.send_data(payload, false),
   ]))

@@ -187,7 +187,7 @@ pub struct SessionManagerInner<CS, E, RNG> {
 }
 
 impl<CS, E, RNG> SessionManagerInner<CS, E, RNG> {
-  pub(crate) fn new(
+  pub(crate) const fn new(
     grace_period: Duration,
     lifetime: Option<Duration>,
     #[cfg(feature = "http2-server-framework")] session_cookie_name: CookieNameTy,
@@ -203,7 +203,7 @@ impl<CS, E, RNG> SessionManagerInner<CS, E, RNG> {
   }
 
   #[cfg(feature = "http2-server-framework")]
-  pub(crate) fn session_cookie_name(&self) -> &CookieNameTy {
+  pub(crate) const fn session_cookie_name(&self) -> &CookieNameTy {
     &self.session_cookie_name
   }
 }
@@ -222,7 +222,7 @@ where
   E: From<crate::Error>,
   RNG: CryptoRng,
 {
-  pub(crate) fn new(
+  pub(crate) const fn new(
     cookie_def: SetCookieGeneric<ShortBoxStrU8, VectorU16<u8>>,
     lifetime_ub: Option<Duration>,
     rng: RNG,

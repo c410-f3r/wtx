@@ -15,6 +15,8 @@ jobs:
         include:
           - script: fuzz.sh
             install-crate: cargo-fuzz
+          - script: kani.sh
+            install-crate: kani-verifier
           - script: internal-tests0.sh
           - script: internal-tests1.sh
           - script: internal-tests2.sh
@@ -34,6 +36,8 @@ jobs:
           components: clippy, rustfmt
           toolchain: nightly-2026-11-16
       - uses: Swatinem/rust-cache@v2
+      - if: matrix.script == 'kani.sh'
+        run: cargo kani setup
       - run: .scripts/${{ matrix.script }}
 
   integration-tests:

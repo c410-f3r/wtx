@@ -14,26 +14,26 @@ use crate::{
   },
   collections::{ExpansionTy, LinearStorageLen, Vector},
   crypto::{AEAD_NONCE_LEN, AEAD_TAG_LEN, CryptoError, dummy_crypto_call},
-  misc::SensitiveBytes,
+  misc::{SensitiveBytes, memset_slice_volatile},
 };
-use core::{marker::PhantomData, range::Range};
+use core::{marker::PhantomData, mem::DropGuard, range::Range, str};
 
 /// Authenticated Encryption with Associated Data
 pub trait Aead {
   /// Secret
   type Secret;
 
-  /// Decrypts data in-place with the associated affixes
-  fn decrypt_parts<'data>(
-    associated_data: &[u8],
+  /// Decrypts data in-place using the provided associated data (`aad`).
+  fn decrypt_in_place_parts<'data>(
+    aad: &[u8],
     data: &'data mut [u8],
     nonce: [u8; AEAD_NONCE_LEN],
     secret: &Self::Secret,
   ) -> crate::Result<&'data mut [u8]>;
 
   /// Encrypts plaintext content with the associated nonce.
-  fn encrypt_parts(
-    associated_data: &[u8],
+  fn encrypt_in_place_parts(
+    aad: &[u8],
     nonce: [u8; AEAD_NONCE_LEN],
     plaintext: &mut [u8],
     secret: &Self::Secret,
@@ -44,7 +44,7 @@ pub trait Aead {
   /// Decrypts a base64 encoded string, using the provided buffer for the output.
   #[inline]
   fn decrypt_base64_to_buffer<'buffer, L>(
-    associated_data: &[u8],
+    aad: &[u8],
     buffer: &'buffer mut Vector<L, u8>,
     data: &[u8],
     secret: &Self::Secret,
@@ -58,11 +58,7 @@ pub trait Aead {
     let buffer_slice = buffer.get_mut(begin.usize()..).unwrap_or_default();
     let len = base64_decode(Base64Alphabet::UrlNoPad, data, buffer_slice)?.len();
     buffer.truncate(begin.wrapping_add(L::from_usize(len)?));
-    Self::decrypt_in_place(
-      associated_data,
-      buffer.get_mut(begin.usize()..).unwrap_or_default(),
-      secret,
-    )
+    Self::decrypt_in_place(aad, buffer.get_mut(begin.usize()..).unwrap_or_default(), secret)
   }
 
   /// Decrypts data in-place.
@@ -70,23 +66,23 @@ pub trait Aead {
   /// `data` should contain any associated affix.
   #[inline]
   fn decrypt_in_place<'data>(
-    associated_data: &[u8],
+    aad: &[u8],
     data: &'data mut [u8],
     secret: &Self::Secret,
   ) -> crate::Result<(&'data mut [u8], Range<usize>)> {
     let Some((nonce, payload)) = data.split_first_chunk_mut() else {
       return Err(CryptoError::InvalidAesData.into());
     };
-    let plaintext = Self::decrypt_parts(associated_data, payload, *nonce, secret)?;
+    let plaintext = Self::decrypt_in_place_parts(aad, payload, *nonce, secret)?;
     let begin_idx: usize = AEAD_NONCE_LEN;
     let end_idx = begin_idx.wrapping_add(plaintext.len());
     Ok((plaintext, Range { start: begin_idx, end: end_idx }))
   }
 
-  /// Encrypts data into a dedicated buffer
+  /// Encrypts data into a dedicated buffer.
   #[inline]
   fn encrypt_to_buffer<'buffer, L>(
-    associated_data: &[u8],
+    aad: &[u8],
     buffer: &'buffer mut Vector<L, u8>,
     nonce: [u8; AEAD_NONCE_LEN],
     plaintext: &[u8],
@@ -95,24 +91,32 @@ pub trait Aead {
   where
     L: LinearStorageLen,
   {
+    let nonce_len = L::from_usize(AEAD_NONCE_LEN)?;
+    let tag_len = L::from_usize(AEAD_TAG_LEN)?;
     let begin = buffer.len();
     let _ = buffer.extend_from_copyable_slices([
       nonce.as_slice(),
       plaintext,
       [0; AEAD_TAG_LEN].as_slice(),
     ])?;
-    let plaintext_begin = begin.wrapping_add(L::from_usize(AEAD_NONCE_LEN)?);
-    let plaintext_end = buffer.len().wrapping_sub(L::from_usize(AEAD_TAG_LEN)?);
-    let tag = Self::encrypt_parts(
-      associated_data,
+    let added_len = buffer.len().wrapping_sub(begin);
+    let mut guard = DropGuard::new(buffer, |local| {
+      memset_slice_volatile(local.get_mut(begin.usize()..).unwrap_or_default(), 0);
+      local.truncate(begin);
+    });
+    let plaintext_begin = begin.wrapping_add(nonce_len);
+    let plaintext_end = begin.wrapping_add(added_len).wrapping_sub(tag_len);
+    let tag = Self::encrypt_in_place_parts(
+      aad,
       nonce,
-      buffer.get_mut(plaintext_begin.usize()..plaintext_end.usize()).unwrap_or_default(),
+      guard.get_mut(plaintext_begin.usize()..plaintext_end.usize()).unwrap_or_default(),
       secret,
     )?;
-    if let Some(elem) = buffer.last_chunk_mut::<AEAD_TAG_LEN>() {
+    let final_buffer = DropGuard::dismiss(guard);
+    if let Some(elem) = final_buffer.last_chunk_mut::<AEAD_TAG_LEN>() {
       elem.copy_from_slice(&tag);
     }
-    Ok(buffer.get_mut(begin.usize()..).unwrap_or_default())
+    Ok(final_buffer.get_mut(begin.usize()..).unwrap_or_default())
   }
 
   /// Encrypts `plaintext`, appending the base64 encoded result into `buffer`.
@@ -120,7 +124,7 @@ pub trait Aead {
   // Buffer allocates two areas: one for the resulting base64 and another for intermediary work.
   #[inline]
   fn encrypt_to_buffer_base64<'buffer, L>(
-    associated_data: &[u8],
+    aad: &[u8],
     buffer: &'buffer mut Vector<L, u8>,
     nonce: [u8; AEAD_NONCE_LEN],
     plaintext: &[u8],
@@ -129,6 +133,8 @@ pub trait Aead {
   where
     L: LinearStorageLen,
   {
+    let nonce_len = L::from_usize(AEAD_NONCE_LEN)?;
+    let tag_len = L::from_usize(AEAD_TAG_LEN)?;
     let begin = buffer.len();
     let data_len = AEAD_NONCE_LEN.wrapping_add(plaintext.len()).wrapping_add(AEAD_TAG_LEN);
     let base64_len = L::from_usize(base64_encoded_len(data_len, true).unwrap_or(usize::MAX))?;
@@ -138,29 +144,35 @@ pub trait Aead {
       plaintext,
       [0; AEAD_TAG_LEN].as_slice(),
     ])?;
-    let plaintext_begin =
-      begin.wrapping_add(base64_len).wrapping_add(L::from_usize(AEAD_NONCE_LEN)?);
-    let plaintext_end = buffer.len().wrapping_sub(L::from_usize(AEAD_TAG_LEN)?);
-    let tag = Self::encrypt_parts(
-      associated_data,
+    let added_len = buffer.len().wrapping_sub(begin);
+    let mut guard = DropGuard::new(buffer, |local| {
+      memset_slice_volatile(local.get_mut(begin.usize()..).unwrap_or_default(), 0);
+      local.truncate(begin);
+    });
+    let plaintext_begin = begin.wrapping_add(base64_len).wrapping_add(nonce_len);
+    let plaintext_end = begin.wrapping_add(added_len).wrapping_sub(tag_len);
+    let tag = Self::encrypt_in_place_parts(
+      aad,
       nonce,
-      buffer.get_mut(plaintext_begin.usize()..plaintext_end.usize()).unwrap_or_default(),
+      guard.get_mut(plaintext_begin.usize()..plaintext_end.usize()).unwrap_or_default(),
       secret,
     )?;
-    if let Some(elem) = buffer.last_chunk_mut::<AEAD_TAG_LEN>() {
+    let final_buffer = DropGuard::dismiss(guard);
+    if let Some(elem) = final_buffer.last_chunk_mut::<AEAD_TAG_LEN>() {
       elem.copy_from_slice(&tag);
     }
-    let slice_mut =
-      buffer.get_mut(begin.usize()..).and_then(|el| el.split_at_mut_checked(base64_len.usize()));
+    let slice_mut = final_buffer
+      .get_mut(begin.usize()..)
+      .and_then(|el| el.split_at_mut_checked(base64_len.usize()));
     let Some((base64, content)) = slice_mut else {
       return Ok("");
     };
     let base64_idx = base64_encode(Base64Alphabet::UrlNoPad, content, base64)?.len();
     drop(SensitiveBytes::new(content));
-    buffer.truncate(begin.wrapping_add(L::from_usize(base64_idx)?));
-    let bytes = buffer.get_mut(begin.usize()..).unwrap_or_default();
+    final_buffer.truncate(begin.wrapping_add(L::from_usize(base64_idx)?));
+    let bytes = final_buffer.get_mut(begin.usize()..).unwrap_or_default();
     // SAFETY: Base64 is ASCII.
-    Ok(unsafe { core::str::from_utf8_unchecked(bytes) })
+    Ok(unsafe { str::from_utf8_unchecked(bytes) })
   }
 }
 
@@ -172,7 +184,7 @@ impl<S> Aead for AeadDummy<S> {
   type Secret = S;
 
   #[inline]
-  fn decrypt_parts<'data>(
+  fn decrypt_in_place_parts<'data>(
     _: &[u8],
     _: &'data mut [u8],
     _: [u8; AEAD_NONCE_LEN],
@@ -182,7 +194,7 @@ impl<S> Aead for AeadDummy<S> {
   }
 
   #[inline]
-  fn encrypt_parts(
+  fn encrypt_in_place_parts(
     _: &[u8],
     _: [u8; AEAD_NONCE_LEN],
     _: &mut [u8],

@@ -35,20 +35,20 @@ impl CipherSuite {
   #[inline]
   pub(crate) fn aes_decrypt<'data>(
     self,
-    associated_data: &[u8],
+    aad: &[u8],
     data: &'data mut [u8],
     nonce: [u8; 12],
     secret: &[u8],
   ) -> crate::Result<&'data mut [u8]> {
     match self {
       CipherSuite::Aes128GcmSha256 => {
-        Aes128GcmGlobal::decrypt_parts(associated_data, data, nonce, secret.try_into()?)
+        Aes128GcmGlobal::decrypt_in_place_parts(aad, data, nonce, secret.try_into()?)
       }
       CipherSuite::Aes256GcmSha384 => {
-        Aes256GcmGlobal::decrypt_parts(associated_data, data, nonce, secret.try_into()?)
+        Aes256GcmGlobal::decrypt_in_place_parts(aad, data, nonce, secret.try_into()?)
       }
       CipherSuite::Chacha20Poly1305Sha256 => {
-        Chacha20Poly1305Global::decrypt_parts(associated_data, data, nonce, secret.try_into()?)
+        Chacha20Poly1305Global::decrypt_in_place_parts(aad, data, nonce, secret.try_into()?)
       }
     }
   }
@@ -56,20 +56,20 @@ impl CipherSuite {
   #[inline]
   pub(crate) fn aes_encrypt(
     self,
-    associated_data: &[u8],
+    aad: &[u8],
     data: &mut [u8],
     nonce: [u8; 12],
     secret: &[u8],
   ) -> crate::Result<[u8; AEAD_TAG_LEN]> {
     match self {
       CipherSuite::Aes128GcmSha256 => {
-        Aes128GcmGlobal::encrypt_parts(associated_data, nonce, data, secret.try_into()?)
+        Aes128GcmGlobal::encrypt_in_place_parts(aad, nonce, data, secret.try_into()?)
       }
       CipherSuite::Aes256GcmSha384 => {
-        Aes256GcmGlobal::encrypt_parts(associated_data, nonce, data, secret.try_into()?)
+        Aes256GcmGlobal::encrypt_in_place_parts(aad, nonce, data, secret.try_into()?)
       }
       CipherSuite::Chacha20Poly1305Sha256 => {
-        Chacha20Poly1305Global::encrypt_parts(associated_data, nonce, data, secret.try_into()?)
+        Chacha20Poly1305Global::encrypt_in_place_parts(aad, nonce, data, secret.try_into()?)
       }
     }
   }

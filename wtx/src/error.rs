@@ -336,6 +336,15 @@ impl From<!> for Error {
   }
 }
 
+// FIXME(UPSTREAM): Wait for the update of the kani toolchain
+#[cfg(kani)]
+impl From<core::convert::Infallible> for Error {
+  #[inline]
+  fn from(value: core::convert::Infallible) -> Self {
+    match value {}
+  }
+}
+
 impl From<Error> for () {
   #[inline]
   fn from(_: Error) -> Self {}

@@ -29,9 +29,9 @@ async fn echo(
   let (mut common, mut reader, mut writer) = ws.split_mut();
   loop {
     let origin = WebSocketPayloadOrigin::Adaptive;
-    let mut frame = reader.read_frame(&mut buffer, &mut common, origin).await?;
+    let frame = reader.read_frame(&mut buffer, &mut common, origin).await?;
     match frame.op_code() {
-      OpCode::Binary | OpCode::Text => writer.write_frame(&mut common, &mut frame).await?,
+      OpCode::Binary | OpCode::Text => writer.write_frame(&mut common, frame).await?,
       OpCode::Close => break,
       _ => {}
     }

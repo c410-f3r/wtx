@@ -41,12 +41,26 @@ where
 
   /// Throws an error if the length is greater than the chosen capacity.
   #[inline]
-  pub fn new(data: Box<[T]>) -> crate::Result<Self> {
+  pub fn from_box(data: Box<[T]>) -> crate::Result<Self> {
     const { Self::CHECK_LEN }
-    let len = L::from_usize(data.len())?;
+    let _len = L::from_usize(data.len())?;
+    // SAFETY: The length has been checked aboved.
+    Ok(unsafe { Self::from_box_unchecked(data) })
+  }
+
+  /// Constructs a new instance around the elements of `data`.
+  ///
+  /// # Safety
+  ///
+  /// * `data` must be within the bounds of the chosen capacity.
+  #[inline]
+  pub unsafe fn from_box_unchecked(data: Box<[T]>) -> Self {
+    const { Self::CHECK_LEN }
+    // SAFETY: Up to the user
+    let len = unsafe { L::from_usize(data.len()).unwrap_unchecked() };
     // SAFETY: `Box` is guaranteed to be non-null.
     let ptr = unsafe { NonNull::new_unchecked(Box::into_raw(data).cast()) };
-    Ok(Self { ptr, len })
+    Self { ptr, len }
   }
 
   /// If there are no elements
@@ -321,7 +335,7 @@ where
 
   #[inline]
   fn try_from(value: Box<[T]>) -> Result<Self, Self::Error> {
-    Self::new(value)
+    Self::from_box(value)
   }
 }
 
@@ -333,7 +347,7 @@ where
 
   #[inline]
   fn try_from(value: Vec<T>) -> Result<Self, Self::Error> {
-    Self::new(value.into())
+    Self::from_box(value.into())
   }
 }
 
@@ -363,7 +377,7 @@ mod tests {
   #[test]
   fn new() {
     let data = [1, 2];
-    let instance = ShortBoxSliceU8::new(Box::new(data)).unwrap();
+    let instance = ShortBoxSliceU8::from_box(Box::new(data)).unwrap();
     assert_eq!(&*instance, data);
   }
 }

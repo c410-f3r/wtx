@@ -11,7 +11,7 @@ fn main() -> wtx::Result<()> {
   let mut data = env::args()
     .nth(1)
     .ok_or_else(|| wtx::Error::GenericStatic("No data".try_into().unwrap_or_default()))?;
-  let secret = Secret::new(data.as_mut_str())?;
+  let secret = Secret::from_mut(data.as_mut_str())?;
   let _rslt = SECRET.set(secret);
   std::thread::spawn(|| {
     let _bytes = SECRET.wait().peek()?;

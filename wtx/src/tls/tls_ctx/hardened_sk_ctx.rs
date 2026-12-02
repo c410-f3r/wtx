@@ -72,7 +72,7 @@ impl TlsCtxSkLoader for HardenedSkCtx {
     let mut vector = VectorUsize::new();
     for pem in input {
       let (mut secret_key, key_ty) = secret_key_from_pem(pem.peek()?.as_bytes())?;
-      vector.push((Secret::new(&mut *secret_key)?, key_ty))?;
+      vector.push((Secret::from_mut(&mut *secret_key)?, key_ty))?;
     }
     Ok(Self(vector.try_into()?))
   }

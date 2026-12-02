@@ -33,23 +33,23 @@ impl Aead for Aes128GcmGlobal {
   type Secret = <Aes128GcmTy as Aead>::Secret;
 
   #[inline]
-  fn decrypt_parts<'data>(
-    associated_data: &[u8],
+  fn decrypt_in_place_parts<'data>(
+    aad: &[u8],
     data: &'data mut [u8],
     nonce: [u8; AEAD_NONCE_LEN],
     secret: &Self::Secret,
   ) -> crate::Result<&'data mut [u8]> {
-    Aes128GcmTy::decrypt_parts(associated_data, data, nonce, secret)
+    Aes128GcmTy::decrypt_in_place_parts(aad, data, nonce, secret)
   }
 
   #[inline]
-  fn encrypt_parts(
-    associated_data: &[u8],
+  fn encrypt_in_place_parts(
+    aad: &[u8],
     nonce: [u8; AEAD_NONCE_LEN],
     plaintext: &mut [u8],
     secret: &Self::Secret,
   ) -> crate::Result<[u8; AEAD_TAG_LEN]> {
-    Aes128GcmTy::encrypt_parts(associated_data, nonce, plaintext, secret)
+    Aes128GcmTy::encrypt_in_place_parts(aad, nonce, plaintext, secret)
   }
 }
 
@@ -61,23 +61,23 @@ impl Aead for Aes256GcmGlobal {
   type Secret = <Aes256GcmTy as Aead>::Secret;
 
   #[inline]
-  fn decrypt_parts<'data>(
-    associated_data: &[u8],
+  fn decrypt_in_place_parts<'data>(
+    aad: &[u8],
     data: &'data mut [u8],
     nonce: [u8; AEAD_NONCE_LEN],
     secret: &Self::Secret,
   ) -> crate::Result<&'data mut [u8]> {
-    Aes256GcmTy::decrypt_parts(associated_data, data, nonce, secret)
+    Aes256GcmTy::decrypt_in_place_parts(aad, data, nonce, secret)
   }
 
   #[inline]
-  fn encrypt_parts(
-    associated_data: &[u8],
+  fn encrypt_in_place_parts(
+    aad: &[u8],
     nonce: [u8; AEAD_NONCE_LEN],
     plaintext: &mut [u8],
     secret: &Self::Secret,
   ) -> crate::Result<[u8; AEAD_TAG_LEN]> {
-    Aes256GcmTy::encrypt_parts(associated_data, nonce, plaintext, secret)
+    Aes256GcmTy::encrypt_in_place_parts(aad, nonce, plaintext, secret)
   }
 }
 
@@ -89,22 +89,22 @@ impl Aead for Chacha20Poly1305Global {
   type Secret = <Chacha20Poly1305Ty as Aead>::Secret;
 
   #[inline]
-  fn decrypt_parts<'data>(
-    associated_data: &[u8],
+  fn decrypt_in_place_parts<'data>(
+    aad: &[u8],
     data: &'data mut [u8],
     nonce: [u8; AEAD_NONCE_LEN],
     secret: &Self::Secret,
   ) -> crate::Result<&'data mut [u8]> {
-    Chacha20Poly1305Ty::decrypt_parts(associated_data, data, nonce, secret)
+    Chacha20Poly1305Ty::decrypt_in_place_parts(aad, data, nonce, secret)
   }
 
   #[inline]
-  fn encrypt_parts(
-    associated_data: &[u8],
+  fn encrypt_in_place_parts(
+    aad: &[u8],
     nonce: [u8; AEAD_NONCE_LEN],
     plaintext: &mut [u8],
     secret: &Self::Secret,
   ) -> crate::Result<[u8; AEAD_TAG_LEN]> {
-    Chacha20Poly1305Ty::encrypt_parts(associated_data, nonce, plaintext, secret)
+    Chacha20Poly1305Ty::encrypt_in_place_parts(aad, nonce, plaintext, secret)
   }
 }

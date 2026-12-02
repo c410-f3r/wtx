@@ -1,67 +1,67 @@
-use crate::misc::{LeaseMut, memset_slice_volatile};
+use crate::misc::WriteZeros;
 use core::{
-  fmt::Debug,
+  fmt::{Debug, Formatter},
   ops::{Deref, DerefMut},
 };
 
 /// Bytes that are zeroed when dropped. See `Secret` for a more confidential container.
-pub struct SensitiveBytes<B>
+pub struct SensitiveBytes<WZ>
 where
-  B: LeaseMut<[u8]> + ?Sized,
+  WZ: WriteZeros + ?Sized,
 {
-  bytes: B,
+  data: WZ,
 }
 
-impl<B> SensitiveBytes<B>
+impl<WZ> SensitiveBytes<WZ>
 where
-  B: LeaseMut<[u8]>,
+  WZ: WriteZeros,
 {
   /// New instance
   #[inline]
-  pub const fn new(bytes: B) -> Self {
-    Self { bytes }
+  pub const fn new(data: WZ) -> Self {
+    Self { data }
   }
 }
 
-impl<B> Debug for SensitiveBytes<B>
+impl<WZ> Debug for SensitiveBytes<WZ>
 where
-  B: LeaseMut<[u8]>,
+  WZ: WriteZeros,
 {
   #[inline]
-  fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+  fn fmt(&self, f: &mut Formatter<'_>) -> core::fmt::Result {
     f.debug_tuple("SensitiveBytes").finish()
   }
 }
 
-impl<B> Deref for SensitiveBytes<B>
+impl<WZ> Deref for SensitiveBytes<WZ>
 where
-  B: LeaseMut<[u8]>,
+  WZ: WriteZeros,
 {
-  type Target = B;
+  type Target = WZ;
 
   #[inline]
   fn deref(&self) -> &Self::Target {
-    &self.bytes
+    &self.data
   }
 }
 
-impl<B> DerefMut for SensitiveBytes<B>
+impl<WZ> DerefMut for SensitiveBytes<WZ>
 where
-  B: LeaseMut<[u8]>,
+  WZ: WriteZeros,
 {
   #[inline]
   fn deref_mut(&mut self) -> &mut Self::Target {
-    &mut self.bytes
+    &mut self.data
   }
 }
 
-impl<B> Drop for SensitiveBytes<B>
+impl<WZ> Drop for SensitiveBytes<WZ>
 where
-  B: LeaseMut<[u8]> + ?Sized,
+  WZ: WriteZeros + ?Sized,
 {
   #[inline]
   fn drop(&mut self) {
-    memset_slice_volatile(self.bytes.lease_mut(), 0);
+    self.data.write_zeros();
   }
 }
 
@@ -70,35 +70,35 @@ mod database {
   use crate::{
     codec::{Decode, Encode},
     database::{Database, Typed},
-    misc::{LeaseMut, SensitiveBytes},
+    misc::{SensitiveBytes, WriteZeros},
   };
 
-  impl<'de, B, DB> Decode<'de, DB> for SensitiveBytes<B>
+  impl<'de, WZ, DB> Decode<'de, DB> for SensitiveBytes<WZ>
   where
-    B: Decode<'de, DB> + LeaseMut<[u8]>,
+    WZ: Decode<'de, DB> + WriteZeros,
     DB: Database,
   {
     #[inline]
     fn decode(dw: &mut DB::DecodeWrapper<'de, '_, '_>) -> Result<Self, DB::Error> {
-      let data: B = Decode::<'_, DB>::decode(dw)?;
+      let data: WZ = Decode::<'_, DB>::decode(dw)?;
       Ok(Self::new(data))
     }
   }
 
-  impl<B, DB> Encode<DB> for SensitiveBytes<B>
+  impl<WZ, DB> Encode<DB> for SensitiveBytes<WZ>
   where
-    B: Encode<DB> + LeaseMut<[u8]>,
+    WZ: Encode<DB> + WriteZeros,
     DB: Database,
   {
     #[inline]
     fn encode(&self, ew: &mut DB::EncodeWrapper<'_, '_, '_>) -> Result<(), DB::Error> {
-      <B as Encode<DB>>::encode(self, ew)
+      <WZ as Encode<DB>>::encode(self, ew)
     }
   }
 
-  impl<B, DB> Typed<DB> for SensitiveBytes<B>
+  impl<WZ, DB> Typed<DB> for SensitiveBytes<WZ>
   where
-    B: LeaseMut<[u8]> + Typed<DB>,
+    WZ: WriteZeros + Typed<DB>,
     DB: Database,
   {
     #[inline]

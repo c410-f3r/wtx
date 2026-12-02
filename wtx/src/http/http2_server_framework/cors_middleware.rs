@@ -87,10 +87,11 @@ impl CorsMiddleware {
   ///
   /// Wildcard is only allowed in requests without credentials.
   #[inline]
-  pub fn allow_headers(
+  #[track_caller]
+  pub fn allow_headers<'specifics>(
     mut self,
     is_wildcard: bool,
-    specifics: impl IntoIterator<Item = ShortBoxStrU8>,
+    specifics: impl IntoIterator<Item = &'specifics str>,
   ) -> crate::Result<Self> {
     if is_wildcard {
       self.allow_headers.0 = true;
@@ -98,8 +99,9 @@ impl CorsMiddleware {
     } else {
       self.allow_headers.0 = false;
       self.allow_headers.1.clear();
-      let iter = specifics.into_iter();
-      self.allow_headers.1.extend_from_iter(iter)?;
+      for elem in specifics {
+        self.allow_headers.1.push(elem.try_into()?)?;
+      }
     }
     self.manage_local_params()?;
     Ok(self)
@@ -131,10 +133,11 @@ impl CorsMiddleware {
   ///
   /// Wildcard is only allowed in requests without credentials.
   #[inline]
-  pub fn allow_origins(
+  #[track_caller]
+  pub fn allow_origins<'specifics>(
     mut self,
     is_wildcard: bool,
-    specifics: impl IntoIterator<Item = ShortBoxStrU8>,
+    specifics: impl IntoIterator<Item = &'specifics str>,
   ) -> crate::Result<Self> {
     if is_wildcard {
       self.allow_origins.0 = true;
@@ -142,8 +145,9 @@ impl CorsMiddleware {
     } else {
       self.allow_origins.0 = false;
       self.allow_origins.1.clear();
-      let iter = specifics.into_iter();
-      self.allow_origins.1.extend_from_iter(iter)?;
+      for elem in specifics {
+        self.allow_origins.1.push(elem.try_into()?)?;
+      }
     }
     self.manage_local_params()?;
     Ok(self)
@@ -153,10 +157,11 @@ impl CorsMiddleware {
   ///
   /// Wildcard is only allowed in requests without credentials.
   #[inline]
-  pub fn expose_headers(
+  #[track_caller]
+  pub fn expose_headers<'specifics>(
     mut self,
     is_wildcard: bool,
-    specifics: impl IntoIterator<Item = ShortBoxStrU8>,
+    specifics: impl IntoIterator<Item = &'specifics str>,
   ) -> crate::Result<Self> {
     if is_wildcard {
       self.expose_headers.0 = true;
@@ -164,8 +169,9 @@ impl CorsMiddleware {
     } else {
       self.expose_headers.0 = false;
       self.expose_headers.1.clear();
-      let iter = specifics.into_iter();
-      self.expose_headers.1.extend_from_iter(iter)?;
+      for elem in specifics {
+        self.expose_headers.1.push(elem.try_into()?)?;
+      }
     }
     self.manage_local_params()?;
     Ok(self)

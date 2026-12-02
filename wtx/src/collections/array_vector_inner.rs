@@ -150,7 +150,7 @@ where
   }
 
   #[inline]
-  fn capacity(&self) -> Self::Len {
+  fn cap(&self) -> Self::Len {
     L::from_usize(N).unwrap_or_default()
   }
 

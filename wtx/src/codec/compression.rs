@@ -145,7 +145,7 @@ mod zlib_rs {
           }
           Status::BufError | Status::Ok => {}
         }
-        let local_additional = L::from_usize((output.capacity().usize() / 2).max(64))?;
+        let local_additional = L::from_usize((output.cap().usize() / 2).max(64))?;
         output.reserve(local_additional)?;
       }
     }

@@ -4,14 +4,14 @@ macro_rules! common_aead_functions {
     #[inline]
     fn local_decrypt<'data, const S: usize>(
       algorithm: &'static Algorithm,
-      associated_data: &[u8],
+      aad: &[u8],
       data: &'data mut [u8],
       error: CryptoError,
       nonce: [u8; AEAD_NONCE_LEN],
       secret: &[u8; S],
     ) -> crate::Result<&'data mut [u8]> {
       let bytes = LessSafeKey::new(UnboundKey::new(algorithm, secret).map_err(|_err| error)?)
-        .open_in_place(Nonce::assume_unique_for_key(nonce), Aad::from(associated_data), data)
+        .open_in_place(Nonce::assume_unique_for_key(nonce), Aad::from(aad), data)
         .map_err(|_err| error)?;
       Ok(bytes)
     }
@@ -19,18 +19,14 @@ macro_rules! common_aead_functions {
     #[inline]
     fn local_encrypt_vectored_data<const S: usize>(
       algorithm: &'static Algorithm,
-      associated_data: &[u8],
+      aad: &[u8],
       error: CryptoError,
       nonce: [u8; AEAD_NONCE_LEN],
       plaintext: &mut [u8],
       secret: &[u8; S],
     ) -> crate::Result<[u8; AEAD_TAG_LEN]> {
       let tag = LessSafeKey::new(UnboundKey::new(algorithm, secret).map_err(|_err| error)?)
-        .seal_in_place_separate_tag(
-          Nonce::assume_unique_for_key(nonce),
-          Aad::from(associated_data),
-          plaintext,
-        )
+        .seal_in_place_separate_tag(Nonce::assume_unique_for_key(nonce), Aad::from(aad), plaintext)
         .map_err(|_err| error)?
         .as_ref()
         .try_into()?;

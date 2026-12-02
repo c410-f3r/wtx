@@ -50,7 +50,7 @@ impl<L, const N: usize> ArrayStr<L, N>
 where
   L: LinearStorageLen,
 {
-  /// See [`Self::capacity`].
+  /// See [`Self::cap`].
   pub const CAPACITY: usize = N;
 
   const INSTANCE_CHECK: () = {
@@ -172,8 +172,8 @@ where
 
   #[doc = capacity_doc!("ArrayStrUsize::<16>", "\"123\".chars()")]
   #[inline]
-  pub fn capacity(&self) -> L {
-    self.0.capacity()
+  pub fn cap(&self) -> L {
+    self.0.cap()
   }
 
   #[doc = clear_doc!("ArrayStrUsize::<16>", "\"123\".chars()")]
@@ -578,7 +578,7 @@ where
   }
 
   #[inline]
-  fn capacity(&self) -> Self::Len {
+  fn cap(&self) -> Self::Len {
     L::from_usize(N).unwrap_or_default()
   }
 

@@ -365,8 +365,7 @@ impl Headers {
   ) {
     if header.is_sensitive {
       *sensitive_headers = sensitive_headers.wrapping_sub(1);
-      // SAFETY: Zeros are ASCII
-      drop(SensitiveBytes::new(unsafe { header.value.as_bytes_mut() }));
+      drop(SensitiveBytes::new(&mut header.value));
     }
   }
 

@@ -16,6 +16,13 @@ impl ProtectedChunk {
   }
 }
 
+impl AsRef<[u8]> for ProtectedChunk {
+  #[inline]
+  fn as_ref(&self) -> &[u8] {
+    self
+  }
+}
+
 impl Clone for ProtectedChunk {
   #[inline]
   fn clone(&self) -> Self {

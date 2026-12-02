@@ -1,5 +1,5 @@
 use crate::{
-  collections::{SingleTypeStorage, VectorU8, VectorUsize},
+  collections::{VectorU8, VectorUsize},
   misc::LeaseMut,
   net::{BufStreamReader, ConnectionState, Stream},
   rng::Xorshift64,
@@ -140,7 +140,7 @@ where
   pub async fn write_frame<P>(
     &mut self,
     common: &mut WebSocketCommonMut<'instance, NC, S, TCX, IS_CLIENT>,
-    frame: &mut Frame<P>,
+    frame: Frame<P>,
   ) -> crate::Result<()>
   where
     P: LeaseMut<[u8]>,
@@ -160,16 +160,15 @@ where
 
   /// Writes multiple frames to the stream.
   #[inline]
-  pub async fn write_frames<F, P>(
+  pub async fn write_frames<P>(
     &mut self,
     common: &mut WebSocketCommonMut<'instance, NC, S, TCX, IS_CLIENT>,
-    frames: impl IntoIterator<Item = F>,
+    frames: impl IntoIterator<Item = Frame<P>>,
   ) -> crate::Result<()>
   where
-    F: LeaseMut<Frame<P>> + SingleTypeStorage<Item = P>,
     P: LeaseMut<[u8]>,
   {
-    write_frames::<_, _, _, _, _, IS_CLIENT>(
+    write_frames::<_, _, _, _, IS_CLIENT>(
       frames,
       common.nc_rsv1,
       common.nc,

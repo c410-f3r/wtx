@@ -13,9 +13,9 @@ use core::{
 /// at each `push_front` invocation.
 ///
 /// ```rust
-/// use wtx::collections::{Deque, backward_deque_idx};
+/// use wtx::collections::{DequeU8, backward_deque_idx};
 ///
-/// let mut deque = Deque::new();
+/// let mut deque = DequeU8::new();
 ///
 /// let idx_of_first_elem = 0;
 /// deque.push_front(1).unwrap();
@@ -33,8 +33,11 @@ use core::{
 /// assert_eq!(deque.get(backward_deque_idx(idx_of_third_elem, idx_of_third_elem)), Some(&3));
 /// ```
 #[inline]
-pub const fn backward_deque_idx(elem_idx: usize, elem_idx_last: usize) -> usize {
-  elem_idx_last.wrapping_sub(elem_idx) % (usize::MAX >> 1)
+pub fn backward_deque_idx<L>(elem_idx: L, elem_idx_last: L) -> L
+where
+  L: LinearStorageLen,
+{
+  elem_idx_last.wrapping_sub(elem_idx).checked_rem(L::UPPER_BOUND).unwrap_or_default()
 }
 
 /// Concatenates all slices into a single contiguous chunk of memory.
@@ -85,15 +88,10 @@ where
   #[inline]
   pub(crate) const unsafe fn new<E>(
     allocator: &'alloc A,
-    capacity: usize,
+    cap: usize,
     pointer: NonNull<u8>,
   ) -> Self {
-    Self {
-      align: align_of::<E>(),
-      allocator,
-      len_bytes: capacity.wrapping_mul(size_of::<E>()),
-      pointer,
-    }
+    Self { align: align_of::<E>(), allocator, len_bytes: cap.wrapping_mul(size_of::<E>()), pointer }
   }
 }
 
@@ -113,6 +111,29 @@ where
       self.allocator.deallocate(self.pointer, layout);
     }
   }
+}
+
+#[inline]
+pub(crate) fn allocate_heap<L, T>(cap: L) -> Option<NonNull<u8>>
+where
+  L: LinearStorageLen,
+{
+  if size_of::<T>() == 0 {
+    return Some(NonNull::<T>::dangling().cast());
+  }
+  debug_assert!(cap != L::ZERO);
+  let layout = Layout::array::<T>(cap.usize()).ok()?;
+  Some(Global.allocate(layout).ok()?.cast())
+}
+
+#[inline]
+pub(crate) unsafe fn deallocate_heap<L, T>(cap: L, pointer: NonNull<u8>)
+where
+  L: LinearStorageLen,
+{
+  debug_assert!(cap != L::ZERO && size_of::<T>() != 0);
+  // SAFETY: up to the caller
+  drop(unsafe { HeapDeallocator::new::<T>(&Global, cap.usize(), pointer) });
 }
 
 pub(crate) fn is_char_boundary(idx: usize, slice: &[u8]) -> bool {
@@ -196,7 +217,39 @@ where
 }
 
 #[inline]
-pub(crate) fn reserve_new_capacity<L>(additional: L, cap: L, len: L) -> Option<L>
+pub(crate) unsafe fn grow_or_allocate_heap<L, T>(
+  new_capacity: L,
+  old_capacity: L,
+  ptr: NonNull<u8>,
+) -> Option<NonNull<u8>>
+where
+  L: LinearStorageLen,
+{
+  if size_of::<T>() == 0 {
+    return Some(NonNull::<T>::dangling().cast());
+  }
+  if old_capacity == L::ZERO {
+    allocate_heap::<L, T>(new_capacity)
+  } else {
+    // SAFETY: up to the caller
+    Some(unsafe { grow_heap::<L, T>(new_capacity, old_capacity, ptr)?.cast() })
+  }
+}
+
+// Took from the standard library. The people behind this code probably know better.
+#[inline]
+pub(crate) const fn min_non_zero_cap(size: usize) -> usize {
+  if size == 1 {
+    8
+  } else if size <= 1024 {
+    4
+  } else {
+    1
+  }
+}
+
+#[inline]
+pub(crate) fn reserve_new_capacity<L>(additional: L, cap: L, len: L, min_capacity: L) -> Option<L>
 where
   L: LinearStorageLen,
 {
@@ -205,17 +258,20 @@ where
     return Some(cap);
   }
   let double_capacity = cap.saturating_mul(L::TWO);
-  let target = required.max(double_capacity);
+  let target = required.max(double_capacity).max(min_capacity);
   if target > L::UPPER_BOUND {
     return None;
   }
-  Some(target.checked_next_power_of_two().unwrap_or(target))
+  Some(target)
 }
 
 #[cfg(test)]
 mod tests {
   use crate::{
-    collections::{ArrayVectorU8, VectorUsize, misc::drop_elements},
+    collections::{
+      ArrayVectorU8, VectorUsize,
+      misc::{drop_elements, min_non_zero_cap, reserve_new_capacity},
+    },
     sync::{Arc, AtomicUsize},
   };
   use core::sync::atomic::Ordering;
@@ -291,5 +347,24 @@ mod tests {
     }
     assert_eq!(buffer.len(), 2);
     assert_eq!(dpm.counter(), 3);
+  }
+
+  #[test]
+  fn min_non_zero_capacity_has_default_values() {
+    assert_eq!(min_non_zero_cap(0), 4);
+    assert_eq!(min_non_zero_cap(1), 8);
+    assert_eq!(min_non_zero_cap(2), 4);
+    assert_eq!(min_non_zero_cap(1024), 4);
+    assert_eq!(min_non_zero_cap(1025), 1);
+  }
+
+  #[test]
+  fn reserve_new_capacity_has_default_values() {
+    assert_eq!(reserve_new_capacity(1u16, 0, 0, 1), Some(1));
+    assert_eq!(reserve_new_capacity(1u16, 0, 0, 4), Some(4));
+    assert_eq!(reserve_new_capacity(1u16, 0, 0, 8), Some(8));
+    assert_eq!(reserve_new_capacity(1u16, 4, 4, 4), Some(8));
+    assert_eq!(reserve_new_capacity(1u16, 8, 8, 8), Some(16));
+    assert_eq!(reserve_new_capacity(1u16, 16, 0, 8), Some(16));
   }
 }

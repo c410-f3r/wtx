@@ -256,7 +256,7 @@ where
   vector.clear();
   assert_eq!(size_of::<T>(), size_of::<U>());
   assert_eq!(align_of::<T>(), align_of::<U>());
-  let cap = vector.capacity();
+  let cap = vector.cap();
   let ptr = vector.as_mut_ptr().cast();
   mem::forget(vector);
   // SAFETY: storage comes from the non-dropped vector
@@ -271,12 +271,7 @@ fn evaluate_test_case<'bytes>(
   trusted_certs: &mut VectorUsize<CvTrustAnchor<&'bytes [u8]>>,
   untrusted_intermediates: &mut VectorUsize<CvCertificate<&'bytes [u8], false>>,
 ) {
-  let unsupported = [
-    "bettertls::pathbuilding::tc71",
-    "bettertls::pathbuilding::tc77",
-    "online::fastly.com",
-    "webpki",
-  ];
+  let unsupported = ["online::fastly.com", "webpki"];
   if unsupported.iter().any(|el| testcase.id.starts_with(el)) {
     return;
   }
@@ -400,7 +395,7 @@ where
   match rslt {
     Ok(elem) => Some(elem),
     Err(wtx::Error::Asn1(Asn1Error::LargeData))
-    | Err(wtx::Error::Vector(VectorError::StdConversionOverflow))
+    | Err(wtx::Error::Vector(VectorError::ReserveOverflow { .. }))
     | Err(wtx::Error::X509(X509Error::InvalidCertificateVersion))
     | Err(wtx::Error::X509(X509Error::InvalidExtendedKeyUsage))
     | Err(wtx::Error::X509(X509Error::InvalidExtensionKeyUsage))

@@ -78,7 +78,7 @@ impl SessionManagerBuilder {
   {
     let mut data = [0u8; 16];
     rng.fill_slice(&mut data);
-    let session_secret = SecretArray::new(&mut data)?;
+    let session_secret = SecretArray::from_mut(&mut data)?;
     Self::build_with_key(self, rng, session_secret, session_store)
   }
 
@@ -141,10 +141,10 @@ impl SessionManagerBuilder {
 
   /// Defines the host to which the cookie will be sent.
   #[inline]
-  #[must_use = must_use_itself_generic_doc!()]
-  pub fn domain(mut self, elem: ShortBoxStrU8) -> Self {
-    self.cookie_def.domain = elem;
-    self
+  #[track_caller]
+  pub fn domain(mut self, elem: &str) -> crate::Result<Self> {
+    self.cookie_def.domain = elem.try_into()?;
+    Ok(self)
   }
 
   /// Amount of time that a rotated session key remains valid.
@@ -190,6 +190,7 @@ impl SessionManagerBuilder {
 
   /// Cookie name.
   #[inline]
+  #[track_caller]
   pub fn name(mut self, elem: &str) -> crate::Result<Self> {
     self.cookie_def.name = elem.try_into()?;
     Ok(self)
@@ -198,16 +199,16 @@ impl SessionManagerBuilder {
   /// Indicates the path that must exist in the requested URL for the browser to send the Cookie
   /// header.
   #[inline]
-  #[must_use = must_use_itself_generic_doc!()]
-  pub fn path(mut self, elem: ShortBoxStrU8) -> Self {
-    self.cookie_def.path = elem;
-    self
+  #[track_caller]
+  pub fn path(mut self, elem: &str) -> crate::Result<Self> {
+    self.cookie_def.path = elem.try_into()?;
+    Ok(self)
   }
 
   /// Uses a custom set of parameters for long-lived sessions.
   #[inline]
   #[must_use = must_use_itself_generic_doc!()]
-  pub fn remember_me(mut self, elem: RememberMe) -> Self {
+  pub const fn remember_me(mut self, elem: RememberMe) -> Self {
     self.remember_me = Some(elem);
     self
   }

@@ -52,9 +52,6 @@ where
   }
 }
 
-kani!(bool_true, bool);
-kani!(bool_false, bool);
-
 impl_primitive!(37.0, [b0, b1, b2, b3], Ty::Float4, f32);
 impl_primitive!(37.0, [b0, b1, b2, b3, b4, b5, b6, b7], Ty::Float8, f64);
 

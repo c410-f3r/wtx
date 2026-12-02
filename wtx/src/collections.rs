@@ -52,17 +52,13 @@ pub use clear::Clear;
 pub use collections_error::CollectionsError;
 pub use csr::{Csr, CsrError, CsrLineBuilder, CsrRow, CsrRowIter, CsrU8, CsrU16, CsrU32, CsrUsize};
 pub use deque::{Deque, DequeU8, DequeU16, DequeU32, DequeUsize, DequeueError};
-pub use dyn_str::{DynStr, DynStrU7, DynStrU15, DynStrU31};
-pub use dyn_vector::{DynVector, DynVectorError, DynVectorU7, DynVectorU15, DynVectorU31};
+pub use dyn_str::{DynStr, DynStrU8, DynStrU16, DynStrU32};
+pub use dyn_vector::{DynVector, DynVectorError, DynVectorU8, DynVectorU16, DynVectorU32};
 pub use expansion_ty::ExpansionTy;
 pub use fixed_str::{FixedStr, FixedStrError};
 #[cfg(feature = "hashbrown")]
 pub use hashbrown::{HashMap, HashSet, hash_map, hash_set};
-#[cfg(target_pointer_width = "64")]
-pub use linear_storage::linear_storage_len::U63Len;
-pub use linear_storage::linear_storage_len::{
-  LinearStorageLen, SparseLinearStorageLen, U7Len, U15Len, U31Len,
-};
+pub use linear_storage::linear_storage_len::LinearStorageLen;
 pub use maybe_uninit_slice::MaybeUninitSlice;
 pub use misc::{backward_deque_idx, concat_slices};
 pub use short_box_slice::{ShortBoxSlice, ShortBoxSliceU8, ShortBoxSliceU16};

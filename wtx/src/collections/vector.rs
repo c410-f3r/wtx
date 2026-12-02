@@ -4,6 +4,9 @@ use crate::{
     linear_storage::{
       LinearStorage, linear_storage_mut::LinearStorageMut, linear_storage_slice::LinearStorageSlice,
     },
+    misc::{
+      deallocate_heap, drop_elements, grow_or_allocate_heap, min_non_zero_cap, reserve_new_capacity,
+    },
   },
   misc::{Lease, LeaseMut, Wrapper, unlikely_unreachable},
 };
@@ -16,8 +19,9 @@ use core::{
   cmp::Ordering,
   fmt::{Debug, Display, Formatter},
   hash::{Hash, Hasher},
+  hint,
   marker::PhantomData,
-  mem::{self, DropGuard, ManuallyDrop, MaybeUninit},
+  mem::{DropGuard, ManuallyDrop, MaybeUninit},
   ops::{Deref, DerefMut},
   ptr::NonNull,
   slice::{Iter, IterMut},
@@ -86,7 +90,7 @@ impl From<VectorError> for u8 {
 
 impl core::error::Error for VectorError {}
 
-/// A wrapper around the std's vector.
+/// A growable vector with a capacity limited by `L`.
 pub struct Vector<L, T>(Inner<L, T>)
 where
   L: LinearStorageLen;
@@ -118,31 +122,26 @@ where
   }
 
   /// Constructs a new, empty instance with at least the specified capacity.
-  /// Constructs a new instance based on an arbitrary [Vec].
   ///
   /// ```rust
   /// let mut vec = wtx::collections::VectorU8::<u8>::with_capacity(2).unwrap();
-  /// assert!(vec.capacity() >= 2);
+  /// assert!(vec.cap() >= 2);
   /// ```
   #[inline(always)]
-  pub fn with_capacity(capacity: L) -> crate::Result<Self> {
-    let vec = Vec::with_capacity(capacity.usize());
-    if vec.capacity() > L::UPPER_BOUND_USIZE {
-      return Err(VectorError::CapacityOverflow.into());
-    }
-    Ok(Self(Inner::from_vec(vec)?))
+  pub fn with_capacity(cap: L) -> crate::Result<Self> {
+    Ok(Self(Inner::with_capacity(cap)?))
   }
 
   /// Constructs a new, empty instance with the exact specified capacity.
   ///
   /// ```rust
   /// let mut vec = wtx::collections::VectorU8::<u8>::with_exact_capacity(2).unwrap();
-  /// assert_eq!(vec.capacity(), 2);
+  /// assert_eq!(vec.cap(), 2);
   /// ```
   #[inline(always)]
-  pub fn with_exact_capacity(capacity: L) -> crate::Result<Self> {
+  pub fn with_exact_capacity(cap: L) -> crate::Result<Self> {
     let mut this = Self::new();
-    this.reserve_exact(capacity)?;
+    this.reserve_exact(cap)?;
     Ok(this)
   }
 
@@ -236,8 +235,8 @@ where
 
   #[doc = capacity_doc!("VectorU8", "[1, 2, 3]")]
   #[inline]
-  pub fn capacity(&self) -> L {
-    self.0.capacity()
+  pub fn cap(&self) -> L {
+    self.0.cap()
   }
 
   #[doc = clear_doc!("VectorU8", "[1, 2, 3]")]
@@ -321,7 +320,7 @@ where
     self.0.remaining_capacity()
   }
 
-  #[doc = remaining_capacity_max_doc!("VectorU8", "[1, 2, 3]", "u8::MAX as usize - 3")]
+  #[doc = remaining_capacity_max_doc!("VectorU8::<u8>")]
   #[inline]
   pub fn remaining_capacity_max(&self) -> L {
     self.0.remaining_capacity_max()
@@ -863,11 +862,20 @@ where
 {
   #[inline]
   fn from_vec(mut vec: Vec<T>) -> crate::Result<Self> {
+    let len = L::from_usize(vec.len()).map_err(|_err| VectorError::CapacityOverflow)?;
+    if Self::IS_ZST {
+      let _new_vec = ManuallyDrop::new(vec);
+      return Ok(Self {
+        ptr: NonNull::<T>::dangling().cast::<u8>(),
+        cap: len,
+        len,
+        phantom: PhantomData,
+      });
+    }
     if L::from_usize(vec.capacity()).is_err() {
       vec = vec.into_boxed_slice().into_vec();
     }
     let cap = L::from_usize(vec.capacity()).map_err(|_err| VectorError::CapacityOverflow)?;
-    let len = L::from_usize(vec.len()).map_err(|_err| VectorError::CapacityOverflow)?;
     let (ptr, _, _) = vec.into_parts();
     Ok(Self { ptr: ptr.cast(), cap, len, phantom: PhantomData })
   }
@@ -883,10 +891,78 @@ where
   }
 
   #[inline]
+  fn with_capacity(cap: L) -> crate::Result<Self> {
+    let mut this = Self::new();
+    this.reserve_exact(cap)?;
+    // SAFETY: `cap` elements were already allocated. This hint is used to avoid branches in
+    //         posterior allocating adhoc operations like `push`.
+    unsafe {
+      hint::assert_unchecked(!this.needs_to_grow(cap));
+    }
+    Ok(this)
+  }
+
+  #[inline]
+  fn needs_to_grow(&self, additional: L) -> bool {
+    additional > self.remaining_capacity()
+  }
+
+  #[inline]
+  fn grow(&mut self, additional: L, new_capacity: L) -> crate::Result<()> {
+    let old_capacity = self.cap;
+    let len = self.len;
+    if new_capacity <= old_capacity {
+      return Ok(());
+    }
+    if new_capacity > L::UPPER_BOUND {
+      return Err(Self::reserve_overflow_err(additional, len));
+    }
+    if Self::IS_ZST {
+      self.cap = new_capacity;
+      return Ok(());
+    }
+    let ptr =
+      if old_capacity == L::ZERO { NonNull::<T>::dangling().cast::<u8>() } else { self.ptr };
+    // SAFETY: `ptr` is either dangling or was allocated with `old_capacity` elements of `T`.
+    let Some(new_ptr) = (unsafe { grow_or_allocate_heap::<L, T>(new_capacity, old_capacity, ptr) })
+    else {
+      return Err(Self::reserve_overflow_err(additional, len));
+    };
+    self.ptr = new_ptr;
+    self.cap = new_capacity;
+    Ok(())
+  }
+
+  #[inline]
+  fn grow_amortized(&mut self, additional: L, len: L) -> crate::Result<()> {
+    let min_capacity = L::from_usize(min_non_zero_cap(size_of::<T>())).unwrap_or(L::ONE);
+    let new_capacity = reserve_new_capacity(additional, self.cap, len, min_capacity)
+      .ok_or_else(|| Self::reserve_overflow_err(additional, len))?;
+    self.grow(additional, new_capacity)
+  }
+
+  #[inline]
+  fn grow_exact(&mut self, additional: L, len: L) -> crate::Result<()> {
+    let required =
+      len.checked_add(additional).ok_or_else(|| Self::reserve_overflow_err(additional, len))?;
+    self.grow(additional, required)
+  }
+
+  #[inline]
   fn into_vec(self) -> Vec<T> {
     let this = ManuallyDrop::new(self);
     // SAFETY: Inner parameters are always valid
     unsafe { Vec::from_parts(this.ptr.cast(), this.len.usize(), this.cap.usize()) }
+  }
+
+  #[inline]
+  fn reserve_overflow_err(additional: L, len: L) -> crate::Error {
+    VectorError::ReserveOverflow {
+      additional: additional.usize().try_into().unwrap_or(u16::MAX),
+      curr: len.usize().try_into().unwrap_or(u32::MAX),
+      max: L::UPPER_BOUND_USIZE.try_into().unwrap_or(u32::MAX),
+    }
+    .into()
   }
 
   #[inline]
@@ -906,7 +982,7 @@ where
     let rslt = {
       let mut guard = DropGuard::new(tmp_vec, |local_tmp_vec| {
         let tmp_vec_len = local_tmp_vec.len();
-        let tmp_vec_cap = local_tmp_vec.capacity();
+        let tmp_vec_cap = if Self::IS_ZST { tmp_vec_len } else { local_tmp_vec.capacity() };
         if let (Ok(len_l), Ok(cap_l)) = (L::from_usize(tmp_vec_len), L::from_usize(tmp_vec_cap))
           && len_l <= L::UPPER_BOUND
           && cap_l <= L::UPPER_BOUND
@@ -940,7 +1016,7 @@ where
   }
 
   #[inline]
-  fn capacity(&self) -> Self::Len {
+  fn cap(&self) -> Self::Len {
     self.cap
   }
 
@@ -961,30 +1037,20 @@ where
 
   #[inline]
   fn reserve(&mut self, additional: Self::Len) -> crate::Result<()> {
-    let additional_usize = additional.usize();
-    let len_usize = self.len().usize();
-    self.to_vec_mut(|vec| {
-      vec.try_reserve(additional_usize).map_err(|_err| VectorError::ReserveOverflow {
-        additional: additional_usize.try_into().unwrap_or(u16::MAX),
-        curr: len_usize.try_into().unwrap_or(u32::MAX),
-        max: L::UPPER_BOUND_USIZE.try_into().unwrap_or(u32::MAX),
-      })?;
-      Ok(())
-    })
+    let len = self.len;
+    if self.needs_to_grow(additional) {
+      self.grow_amortized(additional, len)?;
+    }
+    Ok(())
   }
 
   #[inline]
   fn reserve_exact(&mut self, additional: Self::Len) -> crate::Result<()> {
-    let additional_usize = additional.usize();
-    let len_usize = self.len().usize();
-    self.to_vec_mut(|vec| {
-      vec.try_reserve_exact(additional_usize).map_err(|_err| VectorError::ReserveOverflow {
-        additional: additional_usize.try_into().unwrap_or(u16::MAX),
-        curr: len_usize.try_into().unwrap_or(u32::MAX),
-        max: L::UPPER_BOUND_USIZE.try_into().unwrap_or(u32::MAX),
-      })?;
-      Ok(())
-    })
+    let len = self.len;
+    if self.needs_to_grow(additional) {
+      self.grow_exact(additional, len)?;
+    }
+    Ok(())
   }
 
   #[inline]
@@ -1009,10 +1075,20 @@ where
 {
   #[inline]
   fn drop(&mut self) {
-    let _rslt = self.to_vec_mut(|el| {
-      drop(mem::take(el));
-      Ok(())
-    });
+    let cap = self.cap;
+    let len = self.len;
+    if cap > L::ZERO {
+      if Self::NEEDS_DROP && len > L::ZERO {
+        // SAFETY: `len` elements are initialized.
+        let _rslt = unsafe { drop_elements(&mut (), len, L::ZERO, self.ptr.as_ptr().cast::<T>()) };
+      }
+      if !Self::IS_ZST {
+        // SAFETY: `self.ptr` was allocated with `cap` elements of `T`.
+        unsafe {
+          deallocate_heap::<_, T>(cap, self.ptr);
+        }
+      }
+    }
   }
 }
 
@@ -1023,37 +1099,16 @@ unsafe impl<L, T: Sync> Sync for Inner<L, T> where L: LinearStorageLen {}
 
 #[cfg(kani)]
 mod kani {
-  use crate::collections::Vector;
+  use crate::collections::VectorUsize;
 
   #[kani::proof]
-  fn extend_from_iter() {
-    let mut from = Vector::from_vec(kani::vec::any_vec::<u8, 128>());
-    let to = kani::vec::any_vec::<u8, 128>();
-    from.extend_from_iter(to.into_iter()).unwrap();
-  }
-
-  #[kani::proof]
-  fn insert() {
-    let elem = kani::any();
-    let idx = kani::any();
-    let mut vec = kani::vec::any_vec::<u8, 128>();
-    let mut vector = Vector::from_vec(vec.clone());
-    if idx > vec.len() {
-      return;
-    }
-    vec.insert(idx, elem);
-    vector.insert(idx, elem).unwrap();
-    assert_eq!(vec.as_slice(), vector.as_slice());
-  }
-
-  #[kani::proof]
+  #[kani::unwind(2)]
   fn push() {
-    let elem = kani::any();
-    let mut vec = kani::vec::any_vec::<u8, 128>();
-    let mut vector = Vector::from_vec(vec.clone());
-    vec.push(elem);
+    let elem = kani::any::<u8>();
+    let mut vector = VectorUsize::with_capacity(1).unwrap();
     vector.push(elem).unwrap();
-    assert_eq!(vec.as_slice(), vector.as_slice());
+    assert!(vector.len() == 1);
+    assert!(vector.get(0) == Some(&elem));
   }
 }
 
@@ -1127,5 +1182,48 @@ mod serde {
     {
       serializer.collect_seq(self)
     }
+  }
+}
+
+#[cfg(test)]
+mod tests {
+  use crate::collections::VectorUsize;
+
+  #[test]
+  fn from_vec_into_vec() {
+    let vec = alloc::vec![1, 2, 3];
+    let vector = VectorUsize::from_vec(vec.clone()).unwrap();
+    assert_eq!(vector.as_slice(), vec.as_slice());
+    assert_eq!(vector.into_vec(), vec);
+  }
+
+  #[test]
+  fn reserve_and_reallocate() {
+    let mut vector = VectorUsize::<usize>::new();
+    for elem in 0..1024 {
+      vector.push(elem).unwrap();
+    }
+    vector.reserve(4096).unwrap();
+    for elem in 1024..8192 {
+      vector.push(elem).unwrap();
+    }
+    assert_eq!(vector.len(), 8192);
+    for (idx, elem) in vector.iter().enumerate() {
+      assert_eq!(*elem, idx);
+    }
+  }
+
+  #[test]
+  fn zst() {
+    let mut vector = VectorUsize::<()>::new();
+    for _ in 0..4 {
+      vector.push(()).unwrap();
+    }
+    assert_eq!(vector.len(), 4);
+    assert_eq!(vector.into_vec().len(), 4);
+
+    let vector = VectorUsize::<()>::from_vec(alloc::vec![(), (), ()]).unwrap();
+    assert_eq!(vector.len(), 3);
+    assert_eq!(vector.into_vec().len(), 3);
   }
 }

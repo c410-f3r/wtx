@@ -779,10 +779,13 @@ where
     return None;
   }
 
-  if let Some(elem) = &cert.extended_key_usage
-    && validate_eku::<false>(elem.extension(), &intermediate.extended_key_usage).is_err()
-  {
-    return None;
+  if intermediate.extended_key_usage.is_some() {
+    let Some(elem) = &cert.extended_key_usage else {
+      return None;
+    };
+    if validate_eku::<false>(elem.extension(), &intermediate.extended_key_usage).is_err() {
+      return None;
+    }
   }
 
   if !validate_chain_signature(cert, last_err, &intermediate.subject_public_key_info) {

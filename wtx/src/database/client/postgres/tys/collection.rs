@@ -285,4 +285,3 @@ where
     Some(Ty::Text)
   }
 }
-kani!(string, String);

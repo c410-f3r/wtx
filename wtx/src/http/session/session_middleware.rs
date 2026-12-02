@@ -269,6 +269,6 @@ where
 }
 
 #[inline]
-fn should_expire<CS>(state: &SessionState<CS>, now: u64) -> bool {
+const fn should_expire<CS>(state: &SessionState<CS>, now: u64) -> bool {
   state.expires_at <= now || state.expires_at_ub <= now
 }

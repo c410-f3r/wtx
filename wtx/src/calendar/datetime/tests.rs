@@ -64,20 +64,20 @@ fn add_days_with_tzs() {
   let west = DynTz::from_minutes(-5 * 60).unwrap();
 
   assert_eq!(
-    &base(east).add(IDuration::from_days(5).unwrap()).unwrap().iso8601(true),
+    &base(east).add(IDuration::from_days(5).unwrap()).unwrap().iso8601(),
     "2014-05-11T07:08:09+09:00"
   );
   assert_eq!(
-    &base(west).add(IDuration::from_days(5).unwrap()).unwrap().iso8601(true),
+    &base(west).add(IDuration::from_days(5).unwrap()).unwrap().iso8601(),
     "2014-05-11T07:08:09-05:00"
   );
 
   assert_eq!(
-    &base(east).add(IDuration::from_days(35).unwrap()).unwrap().iso8601(true),
+    &base(east).add(IDuration::from_days(35).unwrap()).unwrap().iso8601(),
     "2014-06-10T07:08:09+09:00"
   );
   assert_eq!(
-    &base(west).add(IDuration::from_days(35).unwrap()).unwrap().iso8601(true),
+    &base(west).add(IDuration::from_days(35).unwrap()).unwrap().iso8601(),
     "2014-06-10T07:08:09-05:00"
   );
 }
@@ -106,7 +106,7 @@ fn from_timestamp_secs() {
   ];
   for (timestamp, str) in elements {
     let instance = Datetime::from_timestamp_secs(timestamp).unwrap();
-    assert_eq!(instance.iso8601(true).as_str(), str);
+    assert_eq!(instance.iso8601().as_str(), str);
     assert_eq!(instance.timestamp_secs_and_ns().0, timestamp);
   }
 }
@@ -135,21 +135,21 @@ fn iso8601() {
   let edt = DynTz::from_minutes(-4 * 60).unwrap();
   let kst = DynTz::from_minutes(9 * 60).unwrap();
 
-  assert_eq!(&base0(Utc).iso8601(true), "2014-05-06T07:08:09Z");
-  assert_eq!(&base0(edt).iso8601(true), "2014-05-06T07:08:09-04:00");
-  assert_eq!(&base0(kst).iso8601(true), "2014-05-06T07:08:09+09:00");
+  assert_eq!(&base0(Utc).iso8601(), "2014-05-06T07:08:09Z");
+  assert_eq!(&base0(edt).iso8601(), "2014-05-06T07:08:09-04:00");
+  assert_eq!(&base0(kst).iso8601(), "2014-05-06T07:08:09+09:00");
 
-  assert_eq!(&base1(Utc).iso8601(true), "2014-05-06T00:00:00Z");
-  assert_eq!(&base1(edt).iso8601(true), "2014-05-06T00:00:00-04:00");
-  assert_eq!(&base1(kst).iso8601(true), "2014-05-06T00:00:00+09:00");
+  assert_eq!(&base1(Utc).iso8601(), "2014-05-06T00:00:00Z");
+  assert_eq!(&base1(edt).iso8601(), "2014-05-06T00:00:00-04:00");
+  assert_eq!(&base1(kst).iso8601(), "2014-05-06T00:00:00+09:00");
 
-  assert_eq!(&base2(Utc).iso8601(true), "2014-05-06T23:59:59Z");
-  assert_eq!(&base2(edt).iso8601(true), "2014-05-06T23:59:59-04:00");
-  assert_eq!(&base2(kst).iso8601(true), "2014-05-06T23:59:59+09:00");
+  assert_eq!(&base2(Utc).iso8601(), "2014-05-06T23:59:59Z");
+  assert_eq!(&base2(edt).iso8601(), "2014-05-06T23:59:59-04:00");
+  assert_eq!(&base2(kst).iso8601(), "2014-05-06T23:59:59+09:00");
 
-  assert_eq!(Datetime::MIN.iso8601(true).as_str(), "-32767-01-01T00:00:00Z");
-  assert_eq!(Datetime::MAX.iso8601(true).as_str(), "32767-12-31T23:59:59.999999999Z");
-  assert_eq!(_2025_04_20_14_20_30_1234().iso8601(true).as_str(), "2025-04-20T14:20:30.000001234Z");
+  assert_eq!(Datetime::MIN.iso8601().as_str(), "-32767-01-01T00:00:00Z");
+  assert_eq!(Datetime::MAX.iso8601().as_str(), "32767-12-31T23:59:59.999999999Z");
+  assert_eq!(_2025_04_20_14_20_30_1234().iso8601().as_str(), "2025-04-20T14:20:30.000001234Z");
 }
 
 #[test]

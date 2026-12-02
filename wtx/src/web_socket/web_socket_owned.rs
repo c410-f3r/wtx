@@ -1,5 +1,5 @@
 use crate::{
-  collections::{SingleTypeStorage, VectorU8, VectorUsize},
+  collections::{VectorU8, VectorUsize},
   misc::LeaseMut,
   net::{BufStreamReader, ConnectionState, StreamReader, StreamWriter},
   rng::Xorshift64,
@@ -143,14 +143,20 @@ where
   pub async fn manage_bridge_data(&mut self, data: WebSocketBridgeData) -> crate::Result<bool> {
     let should_stop = match (data.tls, data.ws) {
       (None, None) => true,
-      (None, Some(mut ws)) => {
-        self.write_frame(&mut ws).await?;
-        ws.op_code().is_close()
+      (None, Some(ws)) => {
+        self.write_frame(ws).await?;
+        // `write_frame` already calls `connection_state` internally and it could theoretically
+        // return a boolean. However, this method is rarely called so the overhead of another
+        // atomic fetch does not matter.
+        self.stream_writer.connection_state().is_closed()
       }
       (Some(tls), None) => self.stream_writer.manage_bridge_data(tls).await?,
-      (Some(tls), Some(mut ws)) => {
-        self.write_frame(&mut ws).await?;
-        let should_stop_ws = ws.op_code().is_close();
+      (Some(tls), Some(ws)) => {
+        self.write_frame(ws).await?;
+        // `write_frame` already calls `connection_state` internally and it could theoretically
+        // return a boolean. However, this method is rarely called so the overhead of another
+        // atomic fetch does not matter.
+        let should_stop_ws = self.stream_writer.connection_state().is_closed();
         let should_stop_tls = self.stream_writer.manage_bridge_data(tls).await?;
         should_stop_tls || should_stop_ws
       }
@@ -160,7 +166,7 @@ where
 
   /// Writes a frame to the stream.
   #[inline]
-  pub async fn write_frame<P>(&mut self, frame: &mut Frame<P>) -> crate::Result<()>
+  pub async fn write_frame<P>(&mut self, frame: Frame<P>) -> crate::Result<()>
   where
     P: LeaseMut<[u8]>,
   {
@@ -185,15 +191,14 @@ where
 
   /// Writes multiple frames to the stream.
   #[inline]
-  pub async fn write_frames<F, P>(
+  pub async fn write_frames<P>(
     &mut self,
-    frames: impl IntoIterator<Item = F>,
+    frames: impl IntoIterator<Item = Frame<P>>,
   ) -> crate::Result<()>
   where
-    F: LeaseMut<Frame<P>> + SingleTypeStorage<Item = P>,
     P: LeaseMut<[u8]>,
   {
-    write_frames::<_, _, _, _, _, IS_CLIENT>(
+    write_frames::<_, _, _, _, IS_CLIENT>(
       frames,
       self.nc_rsv1,
       &mut self.nc,

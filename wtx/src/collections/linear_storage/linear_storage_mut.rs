@@ -267,12 +267,12 @@ pub(crate) trait LinearStorageMut<T>: LinearStorage<T> {
 
   #[inline]
   fn split_at_spare_mut(&mut self) -> (&mut [T], &mut [MaybeUninit<T>]) {
-    let capacity = self.capacity();
+    let cap = self.cap();
     let len = self.len();
     let ptr = self.as_ptr_mut();
     // SAFETY: `len` is guarantee to have allocated elements
-    let all = unsafe { slice::from_raw_parts_mut(ptr.cast(), capacity.usize()) };
-    // SAFETY: `capacity` is always greater than or equal to `len`
+    let all = unsafe { slice::from_raw_parts_mut(ptr.cast(), cap.usize()) };
+    // SAFETY: `cap` is always greater than or equal to `len`
     let (init, uninit) = unsafe { all.split_at_mut_unchecked(len.usize()) };
     // SAFETY: everything up to `len` is initialized
     unsafe { (init.assume_init_mut(), uninit) }

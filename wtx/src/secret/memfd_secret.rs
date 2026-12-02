@@ -19,11 +19,18 @@ pub struct MemFdSecret {
 }
 
 impl MemFdSecret {
-  /// New instance
+  /// New instance where `bytes` will be zeroed regardless if an error occurred.
   #[inline]
-  pub fn new(bytes: &mut [u8], cloexec: bool) -> Option<Self> {
+  pub fn from_mut(bytes: &mut [u8], cloexec: bool) -> Option<Self> {
     let bytes_sb = SensitiveBytes::new(bytes);
     Self::from_bytes(&bytes_sb, cloexec)
+  }
+
+  /// New instance where `bytes` is not zeroed. However, the source of `bytes` must be zeroed
+  /// afterwards.
+  #[inline]
+  pub fn from_ref(bytes: &[u8], cloexec: bool) -> Option<Self> {
+    Self::from_bytes(bytes, cloexec)
   }
 
   fn from_bytes(bytes: &[u8], cloexec: bool) -> Option<Self> {
@@ -74,6 +81,13 @@ impl MemFdSecret {
       ptr: unsafe { NonNull::new_unchecked(dst_ptr) },
       len,
     })
+  }
+}
+
+impl AsRef<[u8]> for MemFdSecret {
+  #[inline]
+  fn as_ref(&self) -> &[u8] {
+    self
   }
 }
 
@@ -140,6 +154,8 @@ unsafe impl Send for MemFdSecret {}
 unsafe impl Sync for MemFdSecret {}
 
 /// A [`MemFdSecret`] that represents a fixed-size array of secret bytes.
+//
+// The derive of `Default` creates UB and a manual `Default` implementation would panic at runtime.
 #[derive(Clone, Debug)]
 #[repr(transparent)]
 pub struct MemFdSecretArray<const N: usize>(MemFdSecret);
@@ -147,10 +163,16 @@ impl<const N: usize> SecretData for MemFdSecretArray<N> {
   type ReprSrc<'this> = MemFdSecretArrayReprSrc<'this, N>;
 
   #[inline]
-  fn new(data: &mut <Self::ReprSrc<'_> as Deref>::Target) -> crate::Result<Self> {
+  fn from_mut(data: &mut <Self::ReprSrc<'_> as Deref>::Target) -> crate::Result<Self> {
     Ok(Self(
-      MemFdSecret::new(data.as_mut_slice(), true).ok_or(crate::Error::UnsupportedLinuxKernel)?,
+      MemFdSecret::from_mut(data.as_mut_slice(), true)
+        .ok_or(crate::Error::UnsupportedLinuxKernel)?,
     ))
+  }
+
+  #[inline]
+  fn from_ref(data: &<Self::ReprSrc<'_> as Deref>::Target) -> crate::Result<Self> {
+    Ok(Self(MemFdSecret::from_ref(data, true).ok_or(crate::Error::UnsupportedLinuxKernel)?))
   }
 
   #[inline]
@@ -161,6 +183,12 @@ impl<const N: usize> SecretData for MemFdSecretArray<N> {
 /// Temporary plaintext guard for [`MemFdSecretArray`].
 #[derive(Debug)]
 pub struct MemFdSecretArrayReprSrc<'sd, const N: usize>(&'sd MemFdSecret);
+impl<const N: usize> AsRef<[u8; N]> for MemFdSecretArrayReprSrc<'_, N> {
+  #[inline]
+  fn as_ref(&self) -> &[u8; N] {
+    self
+  }
+}
 impl<const N: usize> Deref for MemFdSecretArrayReprSrc<'_, N> {
   type Target = [u8; N];
 
@@ -179,8 +207,13 @@ impl SecretData for MemFdSecretSlice {
   type ReprSrc<'this> = MemFdSecretSliceReprSrc<'this>;
 
   #[inline]
-  fn new(data: &mut <Self::ReprSrc<'_> as Deref>::Target) -> crate::Result<Self> {
-    Ok(Self(MemFdSecret::new(data, true).ok_or(crate::Error::UnsupportedLinuxKernel)?))
+  fn from_mut(data: &mut <Self::ReprSrc<'_> as Deref>::Target) -> crate::Result<Self> {
+    Ok(Self(MemFdSecret::from_mut(data, true).ok_or(crate::Error::UnsupportedLinuxKernel)?))
+  }
+
+  #[inline]
+  fn from_ref(data: &<Self::ReprSrc<'_> as Deref>::Target) -> crate::Result<Self> {
+    Ok(Self(MemFdSecret::from_ref(data, true).ok_or(crate::Error::UnsupportedLinuxKernel)?))
   }
 
   #[inline]
@@ -191,6 +224,12 @@ impl SecretData for MemFdSecretSlice {
 /// Temporary plaintext guard for [`MemFdSecretSlice`].
 #[derive(Debug)]
 pub struct MemFdSecretSliceReprSrc<'sd>(&'sd MemFdSecret);
+impl AsRef<[u8]> for MemFdSecretSliceReprSrc<'_> {
+  #[inline]
+  fn as_ref(&self) -> &[u8] {
+    self
+  }
+}
 impl Deref for MemFdSecretSliceReprSrc<'_> {
   type Target = [u8];
 
@@ -208,11 +247,18 @@ impl SecretData for MemFdSecretStr {
   type ReprSrc<'this> = MemFdSecretStrReprSrc<'this>;
 
   #[inline]
-  fn new(data: &mut <Self::ReprSrc<'_> as Deref>::Target) -> crate::Result<Self> {
+  fn from_mut(data: &mut <Self::ReprSrc<'_> as Deref>::Target) -> crate::Result<Self> {
     // SAFETY: `data` is zeroed by `MemFdSecret` and since are zeros are ASCII, the conversion
     //         is safe.
     let bytes = unsafe { data.as_bytes_mut() };
-    Ok(Self(MemFdSecret::new(bytes, true).ok_or(crate::Error::UnsupportedLinuxKernel)?))
+    Ok(Self(MemFdSecret::from_mut(bytes, true).ok_or(crate::Error::UnsupportedLinuxKernel)?))
+  }
+
+  #[inline]
+  fn from_ref(data: &<Self::ReprSrc<'_> as Deref>::Target) -> crate::Result<Self> {
+    Ok(Self(
+      MemFdSecret::from_ref(data.as_bytes(), true).ok_or(crate::Error::UnsupportedLinuxKernel)?,
+    ))
   }
 
   #[inline]
@@ -223,6 +269,12 @@ impl SecretData for MemFdSecretStr {
 /// Temporary plaintext guard for [`MemFdSecretStr`].
 #[derive(Debug)]
 pub struct MemFdSecretStrReprSrc<'sd>(&'sd MemFdSecret);
+impl AsRef<str> for MemFdSecretStrReprSrc<'_> {
+  #[inline]
+  fn as_ref(&self) -> &str {
+    self
+  }
+}
 impl Deref for MemFdSecretStrReprSrc<'_> {
   type Target = str;
 
@@ -237,6 +289,6 @@ impl TryFrom<String> for MemFdSecretStr {
 
   #[inline]
   fn try_from(mut value: String) -> crate::Result<Self> {
-    Self::new(value.as_mut_str())
+    Self::from_mut(value.as_mut_str())
   }
 }

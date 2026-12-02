@@ -53,7 +53,7 @@ fn main() -> wtx::Result<()> {
     PostgresRMDefault::tokio(
       ChaCha20::from_crypto_rng(&mut rng)?,
       TlsConfig::from_trust_anchors_pem([ROOT_CA])?,
-      SecretStr::new(String::from("postgres://USER:PASSWORD@localhost/DB_NAME").as_mut_str())?,
+      SecretStr::from_mut(String::from("postgres://USER:PASSWORD@localhost/DB_NAME").as_mut_str())?,
     )?,
   );
   let (cleaner, session_manager) = LocalSessionManager::builder()
