@@ -1,6 +1,6 @@
 use crate::{
   codec::nstr::nstr64,
-  collections::{DynVectorU7, TryExtend},
+  collections::{DynVectorU8, TryExtend},
   database::{
     Database, DatabaseError, RecordValues, StmtCmd,
     client::{
@@ -21,13 +21,13 @@ use crate::{
 
 /// Sends multiple statements at once and awaits them when flushed.
 #[derive(Debug)]
-pub struct Batch<'exec, E, S, TCX> {
+pub struct Batch<'exec, E, S, TCX, const N: usize = 4> {
   client: &'exec mut PostgresClient<E, S, TCX>,
   initial_len: usize,
-  stmt_cmd_ids: DynVectorU7<(u64, bool), 4>,
+  stmt_cmd_ids: DynVectorU8<(u64, bool), N>,
 }
 
-impl<'exec, E, S, TCX> Batch<'exec, E, S, TCX>
+impl<'exec, E, S, TCX, const N: usize> Batch<'exec, E, S, TCX, N>
 where
   E: From<crate::Error>,
   S: Stream,
@@ -40,7 +40,7 @@ where
     clear_query_buffers(records_params, values_params);
     let initial_len = read_buffer.buffer_mut().len();
     *read_buffer.forbid_clear_mut() = true;
-    Self { client, initial_len, stmt_cmd_ids: DynVectorU7::new() }
+    Self { client, initial_len, stmt_cmd_ids: DynVectorU8::new() }
   }
 
   /// Combines received results based on previous [`Self::stmt`] calls.
@@ -175,7 +175,7 @@ where
   }
 }
 
-impl<E, S, TCX> Drop for Batch<'_, E, S, TCX> {
+impl<E, S, TCX, const N: usize> Drop for Batch<'_, E, S, TCX, N> {
   #[inline]
   fn drop(&mut self) {
     let read_buffer = &mut self.client.cb.common.read_buffer;

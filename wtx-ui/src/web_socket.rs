@@ -34,7 +34,7 @@ pub(crate) async fn connect(uri: &str, cb: impl Fn(&str)) -> wtx::Result<()> {
       }
       read_rslt = buf_reader.read_until(b'\n', &mut stdin_buffer) => {
         let _ = read_rslt?;
-        ws.write_frame(&mut Frame::new_fin(OpCode::Text, &mut stdin_buffer)?).await?;
+        ws.write_frame(Frame::new_fin(OpCode::Text, &mut stdin_buffer)?).await?;
       }
     }
   }

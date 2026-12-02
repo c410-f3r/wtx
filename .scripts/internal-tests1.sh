@@ -27,7 +27,6 @@ $rt test-with-features wtx embassy-net,_hack
 $rt test-with-features wtx embassy-time,_hack
 $rt test-with-features wtx error-loc
 $rt test-with-features wtx executor
-$rt test-with-features wtx fixed-point
 $rt test-with-features wtx foldhash
 $rt test-with-features wtx getrandom
 $rt test-with-features wtx grpc

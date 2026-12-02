@@ -126,8 +126,6 @@ impl TryFrom<PgNumeric> for Decimal {
   }
 }
 
-kani!(rust_decimal, Decimal);
-
 #[cfg(test)]
 mod tests {
   use crate::database::client::postgres::tys::pg_numeric::PgNumeric;

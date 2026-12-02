@@ -28,7 +28,7 @@ pub(crate) trait LinearStorage<T> {
   fn as_ptr(&self) -> *const T;
 
   /// Returns the total number of elements the vector can hold without reallocating.
-  fn capacity(&self) -> Self::Len;
+  fn cap(&self) -> Self::Len;
 
   /// Returns the number of elements in the vector, also referred to as its `length`.
   fn len(&self) -> Self::Len;
@@ -38,8 +38,8 @@ pub(crate) trait LinearStorage<T> {
   /// The entire allocated region, from zero to the buffer's capacity.
   #[inline]
   fn allocated(&self) -> &[MaybeUninit<T>] {
-    // SAFETY: `self.capacity()` is guarantee to have allocated elements
-    unsafe { slice::from_raw_parts(self.as_ptr().cast(), self.capacity().usize()) }
+    // SAFETY: `self.cap()` is guarantee to have allocated elements
+    unsafe { slice::from_raw_parts(self.as_ptr().cast(), self.cap().usize()) }
   }
 
   /// Extracts a slice containing the entire vector.
@@ -54,7 +54,7 @@ pub(crate) trait LinearStorage<T> {
   #[inline]
   fn remaining_capacity(&self) -> Self::Len {
     use linear_storage_len::LinearStorageLen as _;
-    self.capacity().wrapping_sub(self.len())
+    self.cap().wrapping_sub(self.len())
   }
 
   /// Returns the total number of elements that can be added before reaching the absolute maximum
@@ -76,7 +76,7 @@ impl<T> LinearStorage<T> for alloc::vec::Vec<T> {
   }
 
   #[inline]
-  fn capacity(&self) -> Self::Len {
+  fn cap(&self) -> Self::Len {
     (*self).capacity()
   }
 

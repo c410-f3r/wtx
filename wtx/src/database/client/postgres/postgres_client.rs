@@ -88,9 +88,21 @@ where
   }
 
   /// See [`Batch`].
+  ///
+  /// Uses the default inline capacity. Use [`Self::batch_with`] if a different capacity is wanted.
   #[inline]
   pub fn batch(&mut self) -> Batch<'_, E, S, TCX> {
-    Batch::new(self)
+    self.batch_with()
+  }
+
+  /// See [`Batch`].
+  ///
+  /// `N` should be the number of issued commands within a batch operation. However, this is not a
+  /// hard-rule. For example, if `N = 0` then the internal buffer will heap allocate instead of
+  /// using the stack.
+  #[inline]
+  pub fn batch_with<const N: usize>(&mut self) -> Batch<'_, E, S, TCX, N> {
+    Batch::<_, _, _, N>::new(self)
   }
 
   /// Mutable buffer reference

@@ -157,10 +157,8 @@ where
   NC: NegotiatedWsCompression,
 {
   async fn client(ws: &mut LocalWebSocket<NC, true>) {
-    ws.write_frame(&mut Frame::new_unfin(OpCode::Text, &mut [b'1']).unwrap()).await.unwrap();
-    ws.write_frame(&mut Frame::new_fin(OpCode::Continuation, &mut [b'2', b'3']).unwrap())
-      .await
-      .unwrap();
+    ws.write_frame(Frame::new_unfin(OpCode::Text, &mut [b'1']).unwrap()).await.unwrap();
+    ws.write_frame(Frame::new_fin(OpCode::Continuation, &mut [b'2', b'3']).unwrap()).await.unwrap();
   }
 
   async fn server(ws: &mut LocalWebSocket<NC, false>) {
@@ -179,7 +177,7 @@ where
     let mut buffer = VectorUsize::new();
     let hello = ws.read_frame(&mut buffer, WebSocketPayloadOrigin::Adaptive).await.unwrap();
     assert_eq!((OpCode::Text, "Hello!".as_bytes()), (hello.op_code(), &**hello.payload()));
-    ws.write_frame(&mut Frame::new_fin(OpCode::Text, *b"Goodbye!").unwrap()).await.unwrap();
+    ws.write_frame(Frame::new_fin(OpCode::Text, *b"Goodbye!").unwrap()).await.unwrap();
     assert_eq!(
       ws.read_frame(&mut buffer, WebSocketPayloadOrigin::Adaptive)
         .await
@@ -192,13 +190,13 @@ where
 
   async fn server(ws: &mut LocalWebSocket<NC, false>) {
     let mut buffer = VectorUsize::new();
-    ws.write_frame(&mut Frame::new_fin(OpCode::Text, *b"Hello!").unwrap()).await.unwrap();
+    ws.write_frame(Frame::new_fin(OpCode::Text, *b"Hello!").unwrap()).await.unwrap();
     assert_eq!(
       ws.read_frame(&mut buffer, WebSocketPayloadOrigin::Adaptive).await.unwrap().payload(),
       b"Goodbye!"
     );
     let ps = [3, 232, 80, 83, 58, 32, 115, 50];
-    ws.write_frame(&mut Frame::new_fin(OpCode::Close, ps).unwrap()).await.unwrap();
+    ws.write_frame(Frame::new_fin(OpCode::Close, ps).unwrap()).await.unwrap();
   }
 }
 
@@ -209,32 +207,16 @@ where
 {
   async fn client(ws: &mut LocalWebSocket<NC, true>) {
     let bytes = || VectorUsize::from_vec(alloc::vec![b'1'; 256 * 1024]).unwrap();
-    ws.write_frame(&mut Frame::new_unfin(OpCode::Text, &mut bytes()).unwrap()).await.unwrap();
-    ws.write_frame(&mut Frame::new_unfin(OpCode::Continuation, &mut bytes()).unwrap())
-      .await
-      .unwrap();
-    ws.write_frame(&mut Frame::new_unfin(OpCode::Continuation, &mut bytes()).unwrap())
-      .await
-      .unwrap();
-    ws.write_frame(&mut Frame::new_unfin(OpCode::Continuation, &mut bytes()).unwrap())
-      .await
-      .unwrap();
-    ws.write_frame(&mut Frame::new_unfin(OpCode::Continuation, &mut bytes()).unwrap())
-      .await
-      .unwrap();
-    ws.write_frame(&mut Frame::new_unfin(OpCode::Continuation, &mut bytes()).unwrap())
-      .await
-      .unwrap();
-    ws.write_frame(&mut Frame::new_unfin(OpCode::Continuation, &mut bytes()).unwrap())
-      .await
-      .unwrap();
-    ws.write_frame(&mut Frame::new_unfin(OpCode::Continuation, &mut bytes()).unwrap())
-      .await
-      .unwrap();
-    ws.write_frame(&mut Frame::new_unfin(OpCode::Continuation, &mut bytes()).unwrap())
-      .await
-      .unwrap();
-    ws.write_frame(&mut Frame::new_fin(OpCode::Continuation, &mut bytes()).unwrap()).await.unwrap();
+    ws.write_frame(Frame::new_unfin(OpCode::Text, &mut bytes()).unwrap()).await.unwrap();
+    ws.write_frame(Frame::new_unfin(OpCode::Continuation, &mut bytes()).unwrap()).await.unwrap();
+    ws.write_frame(Frame::new_unfin(OpCode::Continuation, &mut bytes()).unwrap()).await.unwrap();
+    ws.write_frame(Frame::new_unfin(OpCode::Continuation, &mut bytes()).unwrap()).await.unwrap();
+    ws.write_frame(Frame::new_unfin(OpCode::Continuation, &mut bytes()).unwrap()).await.unwrap();
+    ws.write_frame(Frame::new_unfin(OpCode::Continuation, &mut bytes()).unwrap()).await.unwrap();
+    ws.write_frame(Frame::new_unfin(OpCode::Continuation, &mut bytes()).unwrap()).await.unwrap();
+    ws.write_frame(Frame::new_unfin(OpCode::Continuation, &mut bytes()).unwrap()).await.unwrap();
+    ws.write_frame(Frame::new_unfin(OpCode::Continuation, &mut bytes()).unwrap()).await.unwrap();
+    ws.write_frame(Frame::new_fin(OpCode::Continuation, &mut bytes()).unwrap()).await.unwrap();
   }
 
   async fn server(ws: &mut LocalWebSocket<NC, false>) {
@@ -261,7 +243,7 @@ where
     let frame2 = Frame::new_fin(OpCode::Text, *b"2").unwrap();
     let frame3 = Frame::new_fin(OpCode::Text, *b"3").unwrap();
     let frame4 = Frame::new_fin(OpCode::Text, *b"4").unwrap();
-    ws.write_frames([frame0, frame1, frame2, frame3, frame4].into_iter()).await.unwrap();
+    ws.write_frames([frame0, frame1, frame2, frame3, frame4]).await.unwrap();
   }
 
   async fn server(ws: &mut LocalWebSocket<NC, false>) {
@@ -289,8 +271,8 @@ where
 {
   async fn client(ws: &mut LocalWebSocket<NC, true>) {
     let mut buffer = VectorUsize::new();
-    ws.write_frame(&mut Frame::new_fin(OpCode::Ping, *b"123").unwrap()).await.unwrap();
-    ws.write_frame(&mut Frame::new_fin(OpCode::Text, *b"ipat").unwrap()).await.unwrap();
+    ws.write_frame(Frame::new_fin(OpCode::Ping, *b"123").unwrap()).await.unwrap();
+    ws.write_frame(Frame::new_fin(OpCode::Text, *b"ipat").unwrap()).await.unwrap();
     assert_eq!(
       OpCode::Pong,
       ws.read_frame(&mut buffer, WebSocketPayloadOrigin::Adaptive).await.unwrap().op_code()
@@ -313,11 +295,9 @@ where
 {
   async fn client(ws: &mut LocalWebSocket<NC, true>) {
     let mut buffer = VectorUsize::new();
-    ws.write_frame(&mut Frame::new_unfin(OpCode::Text, &mut [b'1']).unwrap()).await.unwrap();
-    ws.write_frame(&mut Frame::new_fin(OpCode::Ping, &mut [b'9']).unwrap()).await.unwrap();
-    ws.write_frame(&mut Frame::new_fin(OpCode::Continuation, &mut [b'2', b'3']).unwrap())
-      .await
-      .unwrap();
+    ws.write_frame(Frame::new_unfin(OpCode::Text, *b"1").unwrap()).await.unwrap();
+    ws.write_frame(Frame::new_fin(OpCode::Ping, *b"9").unwrap()).await.unwrap();
+    ws.write_frame(Frame::new_fin(OpCode::Continuation, *b"23").unwrap()).await.unwrap();
     assert_eq!(
       OpCode::Pong,
       ws.read_frame(&mut buffer, WebSocketPayloadOrigin::Adaptive).await.unwrap().op_code()
@@ -340,13 +320,13 @@ where
 {
   async fn client(ws: &mut LocalWebSocket<NC, true>) {
     let mut buffer = VectorUsize::new();
-    ws.write_frame(&mut Frame::new_fin(OpCode::Ping, *b"0").unwrap()).await.unwrap();
-    ws.write_frame(&mut Frame::new_fin(OpCode::Ping, *b"1").unwrap()).await.unwrap();
+    ws.write_frame(Frame::new_fin(OpCode::Ping, *b"0").unwrap()).await.unwrap();
+    ws.write_frame(Frame::new_fin(OpCode::Ping, *b"1").unwrap()).await.unwrap();
     let zero = ws.read_frame(&mut buffer, WebSocketPayloadOrigin::Adaptive).await.unwrap();
     assert_eq!((OpCode::Pong, "0".as_bytes()), (zero.op_code(), &**zero.payload()));
     let one = ws.read_frame(&mut buffer, WebSocketPayloadOrigin::Adaptive).await.unwrap();
     assert_eq!((OpCode::Pong, "1".as_bytes()), (one.op_code(), &**one.payload()));
-    ws.write_frame(&mut Frame::new_fin(OpCode::Text, *b"2").unwrap()).await.unwrap();
+    ws.write_frame(Frame::new_fin(OpCode::Text, *b"2").unwrap()).await.unwrap();
   }
 
   async fn server(ws: &mut LocalWebSocket<NC, false>) {

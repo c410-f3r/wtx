@@ -10,8 +10,8 @@ impl Aead for Aes128GcmRuco {
   type Secret = [u8; 16];
 
   #[inline]
-  fn decrypt_parts<'encrypted>(
-    associated_data: &[u8],
+  fn decrypt_in_place_parts<'encrypted>(
+    aad: &[u8],
     data: &'encrypted mut [u8],
     nonce: [u8; AEAD_NONCE_LEN],
     secret: &Self::Secret,
@@ -19,7 +19,7 @@ impl Aead for Aes128GcmRuco {
     let (content, tag) = split_content_tag(data, CryptoError::InvalidAes128GcmData)?;
     <Aes128Gcm as KeyInit>::new(&(*secret).into()).decrypt_inout_detached(
       &(nonce.into()),
-      associated_data,
+      aad,
       content.into(),
       &(tag).into(),
     )?;
@@ -27,14 +27,14 @@ impl Aead for Aes128GcmRuco {
   }
 
   #[inline]
-  fn encrypt_parts(
-    associated_data: &[u8],
+  fn encrypt_in_place_parts(
+    aad: &[u8],
     nonce: [u8; AEAD_NONCE_LEN],
     plaintext: &mut [u8],
     secret: &Self::Secret,
   ) -> crate::Result<[u8; AEAD_TAG_LEN]> {
     let tag = <Aes128Gcm as KeyInit>::new(&(*secret).into())
-      .encrypt_inout_detached(&(nonce.into()), associated_data, plaintext.into())?
+      .encrypt_inout_detached(&(nonce.into()), aad, plaintext.into())?
       .into();
     Ok(tag)
   }
@@ -44,8 +44,8 @@ impl Aead for Aes256GcmRuco {
   type Secret = [u8; 32];
 
   #[inline]
-  fn decrypt_parts<'encrypted>(
-    associated_data: &[u8],
+  fn decrypt_in_place_parts<'encrypted>(
+    aad: &[u8],
     data: &'encrypted mut [u8],
     nonce: [u8; AEAD_NONCE_LEN],
     secret: &Self::Secret,
@@ -53,7 +53,7 @@ impl Aead for Aes256GcmRuco {
     let (content, tag) = split_content_tag(data, CryptoError::InvalidAes256GcmData)?;
     <Aes256Gcm as KeyInit>::new(&(*secret).into()).decrypt_inout_detached(
       &(nonce.into()),
-      associated_data,
+      aad,
       content.into(),
       &(tag).into(),
     )?;
@@ -61,14 +61,14 @@ impl Aead for Aes256GcmRuco {
   }
 
   #[inline]
-  fn encrypt_parts(
-    associated_data: &[u8],
+  fn encrypt_in_place_parts(
+    aad: &[u8],
     nonce: [u8; AEAD_NONCE_LEN],
     plaintext: &mut [u8],
     secret: &Self::Secret,
   ) -> crate::Result<[u8; AEAD_TAG_LEN]> {
     let tag = <Aes256Gcm as KeyInit>::new(&(*secret).into())
-      .encrypt_inout_detached(&(nonce.into()), associated_data, plaintext.into())?
+      .encrypt_inout_detached(&(nonce.into()), aad, plaintext.into())?
       .into();
     Ok(tag)
   }
@@ -78,8 +78,8 @@ impl Aead for Chacha20Poly1305Ruco {
   type Secret = [u8; 32];
 
   #[inline]
-  fn decrypt_parts<'encrypted>(
-    associated_data: &[u8],
+  fn decrypt_in_place_parts<'encrypted>(
+    aad: &[u8],
     data: &'encrypted mut [u8],
     nonce: [u8; AEAD_NONCE_LEN],
     secret: &Self::Secret,
@@ -87,7 +87,7 @@ impl Aead for Chacha20Poly1305Ruco {
     let (content, tag) = split_content_tag(data, CryptoError::InvalidChacha20Poly1305Data)?;
     <ChaCha20Poly1305 as KeyInit>::new(secret.into()).decrypt_inout_detached(
       &(nonce.into()),
-      associated_data,
+      aad,
       content.into(),
       &(tag.into()),
     )?;
@@ -95,14 +95,14 @@ impl Aead for Chacha20Poly1305Ruco {
   }
 
   #[inline]
-  fn encrypt_parts(
-    associated_data: &[u8],
+  fn encrypt_in_place_parts(
+    aad: &[u8],
     nonce: [u8; AEAD_NONCE_LEN],
     plaintext: &mut [u8],
     secret: &Self::Secret,
   ) -> crate::Result<[u8; AEAD_TAG_LEN]> {
     let tag = <ChaCha20Poly1305 as KeyInit>::new(secret.into())
-      .encrypt_inout_detached(&(nonce.into()), associated_data, plaintext.into())?
+      .encrypt_inout_detached(&(nonce.into()), aad, plaintext.into())?
       .into();
     Ok(tag)
   }

@@ -12,7 +12,6 @@ pub(crate) const fn boolusize(val: bool) -> usize {
   val as usize
 }
 
-#[cfg(feature = "fixed-point")]
 pub(crate) const fn i8i32(val: i8) -> i32 {
   val as i32
 }
@@ -29,12 +28,10 @@ pub(crate) const fn i32i64(val: i32) -> i64 {
   val as i64
 }
 
-#[cfg(feature = "fixed-point")]
 pub(crate) const fn i32i128(val: i32) -> i128 {
   val as i128
 }
 
-#[cfg(feature = "fixed-point")]
 pub(crate) const fn i32f64(val: i32) -> f64 {
   val as f64
 }
@@ -81,6 +78,10 @@ pub(crate) const fn u16u32(val: u16) -> u32 {
 
 pub(crate) const fn u16u64(val: u16) -> u64 {
   val as u64
+}
+
+pub(crate) const fn u16usize(val: u16) -> usize {
+  val as usize
 }
 
 pub(crate) const fn u32i64(val: u32) -> i64 {

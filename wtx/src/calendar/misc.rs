@@ -18,7 +18,7 @@ where
   S: serde::Serializer,
   TZ: TimeZone,
 {
-  serializer.serialize_str(&datetime.iso8601(false))
+  serializer.serialize_str(&datetime.iso8601_without_tz())
 }
 
 /// Serializes an optional datetime as an ISO 8601 string without timezone information.
@@ -33,7 +33,7 @@ where
   TZ: TimeZone,
 {
   match datetime {
-    Some(elem) => serializer.serialize_str(&elem.iso8601(false)),
+    Some(elem) => serializer.serialize_str(&elem.iso8601_without_tz()),
     None => serializer.serialize_none(),
   }
 }

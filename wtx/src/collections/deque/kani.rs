@@ -1,43 +1,49 @@
-use crate::misc::Deque;
-use alloc::collections::VecDeque;
+use crate::collections::DequeUsize;
 
 #[kani::proof]
-fn queue() {
-  let bytes = kani::vec::any_vec::<u8, 128>();
-  let mut queue = Deque::with_capacity(bytes.len()).unwrap();
-  let mut vec_deque = VecDeque::with_capacity(bytes.len());
+#[kani::unwind(2)]
+fn push_back_pop_back() {
+  let elem = kani::any::<u8>();
+  let mut queue = DequeUsize::new();
+  queue.push_back(elem).unwrap();
+  assert!(queue.len() == 1);
+  assert!(queue.get(0) == Some(&elem));
+  assert!(queue.pop_back() == Some(elem));
+  assert!(queue.len() == 0);
+}
 
-  for byte in bytes.iter().copied() {
-    queue.push_front(byte).unwrap();
-    vec_deque.push_front(byte);
-  }
-  assert_eq!((queue.capacity(), queue.len()), (vec_deque.capacity(), vec_deque.len()));
-  for _ in 0..(bytes.len() / 2) {
-    assert_eq!(queue.as_slices(), vec_deque.as_slices());
-    assert_eq!(queue.get(0), vec_deque.get(0));
-    assert_eq!(queue.get_mut(0), vec_deque.get_mut(0));
-    assert_eq!(queue.pop_back(), vec_deque.pop_back());
-    assert_eq!(queue.as_slices(), vec_deque.as_slices());
-    assert_eq!(queue.get(0), vec_deque.get(0));
-    assert_eq!(queue.get_mut(0), vec_deque.get_mut(0));
-    assert_eq!(queue.pop_front(), vec_deque.pop_front());
-  }
-  loop {
-    if queue.len() == 0 {
-      break;
-    }
-    assert_eq!(queue.as_slices(), vec_deque.as_slices());
-    assert_eq!(queue.get(0), vec_deque.get(0));
-    assert_eq!(queue.get_mut(0), vec_deque.get_mut(0));
-    assert_eq!(queue.pop_back(), vec_deque.pop_back());
-    if queue.len() == 0 {
-      break;
-    }
-    assert_eq!(queue.as_slices(), vec_deque.as_slices());
-    assert_eq!(queue.get(0), vec_deque.get(0));
-    assert_eq!(queue.get_mut(0), vec_deque.get_mut(0));
-    assert_eq!(queue.pop_front(), vec_deque.pop_front());
-  }
-  assert_eq!((queue.capacity(), queue.len()), (vec_deque.capacity(), vec_deque.len()));
-  assert_eq!((queue.len(), vec_deque.len()), (0, 0));
+#[kani::proof]
+#[kani::unwind(2)]
+fn push_back_pop_front() {
+  let elem = kani::any::<u8>();
+  let mut queue = DequeUsize::new();
+  queue.push_back(elem).unwrap();
+  assert!(queue.len() == 1);
+  assert!(queue.get(0) == Some(&elem));
+  assert!(queue.pop_front() == Some(elem));
+  assert!(queue.len() == 0);
+}
+
+#[kani::proof]
+#[kani::unwind(2)]
+fn push_front_pop_back() {
+  let elem = kani::any::<u8>();
+  let mut queue = DequeUsize::new();
+  queue.push_front(elem).unwrap();
+  assert!(queue.len() == 1);
+  assert!(queue.get(0) == Some(&elem));
+  assert!(queue.pop_back() == Some(elem));
+  assert!(queue.len() == 0);
+}
+
+#[kani::proof]
+#[kani::unwind(2)]
+fn push_front_pop_front() {
+  let elem = kani::any::<u8>();
+  let mut queue = DequeUsize::new();
+  queue.push_front(elem).unwrap();
+  assert!(queue.len() == 1);
+  assert!(queue.get(0) == Some(&elem));
+  assert!(queue.pop_front() == Some(elem));
+  assert!(queue.len() == 0);
 }

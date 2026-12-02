@@ -1,6 +1,6 @@
 use crate::{
   calendar::{CalendarToken, Datetime, Utc},
-  collections::{Clear, DynVectorU7},
+  collections::{Clear, DynVectorU8},
   http::{Header, Headers, KnownHeaderName, SameSite, cookie::CookieNameTy},
   misc::Lease,
 };
@@ -31,7 +31,7 @@ static FMT1: &[CalendarToken] = &[
 /// A piece of persistent data send from Client to Server.
 #[derive(Debug)]
 pub struct CookieGeneric<V> {
-  pub(crate) values: DynVectorU7<(CookieNameTy, V), 2>,
+  pub(crate) values: DynVectorU8<(CookieNameTy, V), 2>,
 }
 
 impl<V> Display for CookieGeneric<V>

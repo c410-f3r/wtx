@@ -1,6 +1,6 @@
 use crate::{
   AFTER_CLOSE_TIMEOUT_MS,
-  collections::{ArrayVectorU8, ArrayVectorU16, VectorUsize},
+  collections::{ArrayVectorU8, VectorUsize},
   futures::{Sleep, TryJoinArrayVector},
   http::{Headers, StatusCode, U31},
   http2::{
@@ -224,7 +224,7 @@ where
     let mut remaining = iter.len();
     let mut status = None;
     while remaining > 0 {
-      let mut futures = ArrayVectorU16::<_, N>::new();
+      let mut futures = ArrayVectorU8::<_, N>::new();
       let batch_size = remaining.min(N);
       for _ in 0..batch_size {
         let Some(elem) = iter.next() else {

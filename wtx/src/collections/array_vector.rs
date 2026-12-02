@@ -59,7 +59,7 @@ impl<L, T, const N: usize> ArrayVector<L, T, N>
 where
   L: LinearStorageLen,
 {
-  /// See [`Self::capacity`].
+  /// See [`Self::cap`].
   pub const CAPACITY: usize = N;
 
   const INSTANCE_CHECK: () = {
@@ -193,8 +193,8 @@ where
 
   #[doc = capacity_doc!("ArrayVectorUsize::<_, 16>", "[1, 2, 3]")]
   #[inline]
-  pub fn capacity(&self) -> L {
-    self.0.capacity()
+  pub fn cap(&self) -> L {
+    self.0.cap()
   }
 
   #[doc = clear_doc!("ArrayVectorUsize::<_, 16>", "[1, 2, 3]")]

@@ -2,7 +2,7 @@
 
 use crate::{
   codec::CompressionFlush,
-  collections::{ArrayVectorCopy, ArrayVectorU8, SingleTypeStorage, VectorUsize},
+  collections::{ArrayVectorCopy, ArrayVectorU8, VectorUsize},
   misc::{Lease, LeaseMut},
   net::{MAX_VECTORED_WRITES, StreamWriter},
   rng::Rng,
@@ -33,7 +33,7 @@ pub(crate) fn mask_frame<P, R, const IS_CLIENT: bool>(
 }
 
 pub(crate) async fn write_frame<C, P, R, SW, const IS_CLIENT: bool>(
-  frame: &mut Frame<P>,
+  mut frame: Frame<P>,
   no_masking: bool,
   nc: &mut C,
   nc_rsv1: u8,
@@ -48,15 +48,15 @@ where
   R: Rng,
   SW: StreamWriter,
 {
-  if manage_compression::<C, _>(frame, nc_rsv1) {
+  if manage_compression::<C, _>(&mut frame, nc_rsv1) {
     writer_buffer.clear();
-    let mut cf = compress_frame(frame, nc, nc_rsv1, writer_buffer)?;
+    let mut cf = compress_frame(&frame, nc, nc_rsv1, writer_buffer)?;
     mask_compressed_frame::<_, IS_CLIENT>(&mut cf, no_masking, rng, writer_buffer);
     let header = cf.header.as_slice();
     let payload = writer_buffer.get(cf.begin..cf.end).unwrap_or_default();
     stream_writer.write_all_vectored(&[header, payload]).await?;
   } else {
-    mask_frame::<_, _, IS_CLIENT>(frame, no_masking, rng);
+    mask_frame::<_, _, IS_CLIENT>(&mut frame, no_masking, rng);
     let (header, payload) = frame.header_and_payload_mut();
     stream_writer.write_all_vectored(&[header, payload.lease()]).await?;
   }
@@ -67,8 +67,8 @@ where
   Ok(())
 }
 
-pub(crate) async fn write_frames<C, F, P, R, SW, const IS_CLIENT: bool>(
-  frames: impl IntoIterator<Item = F>,
+pub(crate) async fn write_frames<C, P, R, SW, const IS_CLIENT: bool>(
+  frames: impl IntoIterator<Item = Frame<P>>,
   nc_rsv1: u8,
   nc: &mut C,
   no_masking: bool,
@@ -79,7 +79,6 @@ pub(crate) async fn write_frames<C, F, P, R, SW, const IS_CLIENT: bool>(
 ) -> crate::Result<()>
 where
   C: WebSocketCompression,
-  F: LeaseMut<Frame<P>> + SingleTypeStorage<Item = P>,
   P: LeaseMut<[u8]>,
   R: Rng,
   SW: StreamWriter,

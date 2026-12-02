@@ -50,10 +50,17 @@ impl<SD> Secret<SD>
 where
   SD: SecretData,
 {
-  /// `data` will be internally zeroed regardless if an error occurred.
+  /// New instance where `data` will be zeroed regardless if an error occurred.
   #[inline]
-  pub fn new(data: &mut <SD::ReprSrc<'_> as Deref>::Target) -> crate::Result<Self> {
-    Ok(Self(SD::new(data)?))
+  pub fn from_mut(data: &mut <SD::ReprSrc<'_> as Deref>::Target) -> crate::Result<Self> {
+    Ok(Self(SD::from_mut(data)?))
+  }
+
+  /// New instance where `data` is not zeroed. However, the source of `data` must be zeroed
+  /// afterwards.
+  #[inline]
+  pub fn from_ref(data: &<SD::ReprSrc<'_> as Deref>::Target) -> crate::Result<Self> {
+    Ok(Self(SD::from_ref(data)?))
   }
 
   /// Should be dropped as soon as possible and the associated result shouldn't be
@@ -70,7 +77,7 @@ impl TryFrom<String> for SecretStr {
 
   #[inline]
   fn try_from(mut value: String) -> crate::Result<Self> {
-    Self::new(value.as_mut_str())
+    Self::from_mut(value.as_mut_str())
   }
 }
 
@@ -84,7 +91,7 @@ mod tests {
   #[test]
   fn clone() {
     let mut data = DATA;
-    let secret = SecretSlice::new(&mut data).unwrap();
+    let secret = SecretSlice::from_mut(&mut data).unwrap();
     let cloned = secret.clone();
     assert_eq!(&*secret.peek().unwrap(), &DATA);
     assert_eq!(&*cloned.peek().unwrap(), &DATA);
@@ -94,7 +101,7 @@ mod tests {
   #[test]
   fn peek() {
     let mut data = DATA;
-    let secret = SecretSlice::new(&mut data).unwrap();
+    let secret = SecretSlice::from_mut(&mut data).unwrap();
     assert_eq!(&*secret.peek().unwrap(), &DATA);
   }
 }

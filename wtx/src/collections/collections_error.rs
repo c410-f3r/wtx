@@ -5,4 +5,6 @@ pub enum CollectionsError {
   InsufficientOptionCapacity,
   /// An index that cuts an UTF-8 string makes the sequence invalid.
   InvalidUTF8Bound,
+  /// The requested length exceeds the maximum supported value.
+  LinearStorageLenOverflow,
 }

@@ -1,6 +1,6 @@
 use crate::{
   codec::PercentDecode,
-  collections::{DynVectorU7, VectorUsize},
+  collections::{DynVectorU8, VectorUsize},
   http::cookie::CookieGeneric,
   misc::{AsciiGraphic, from_utf8_basic, str_split_once1, str_split1},
 };
@@ -24,8 +24,8 @@ impl<'str> CookieStr<'str> {
     'local_str: 'str,
     'vector: 'str,
   {
-    let mut generic = CookieGeneric { values: DynVectorU7::new() };
-    let mut parsed = DynVectorU7::<_, 8>::new();
+    let mut generic = CookieGeneric { values: DynVectorU8::new() };
+    let mut parsed = DynVectorU8::<_, 8>::new();
 
     for semicolon in str_split1(str, AsciiGraphic::SEMICOLON) {
       let (name, value) = if let Some(elem) = str_split_once1(semicolon, AsciiGraphic::EQUAL) {

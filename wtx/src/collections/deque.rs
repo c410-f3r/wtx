@@ -35,28 +35,28 @@
 
 macro_rules! as_slices {
   ($empty:expr, $ptr:ident, $slice:ident, $this:expr, $($ref:tt)*) => {{
-    let capacity = $this.data.capacity();
+    let cap = $this.data.cap();
     let head = $this.head;
     let len = $this.data.len();
     let ptr = $this.data.$ptr();
-    let tail = $this.tail;
+    let front_len = front_len(cap, head, len);
+    let back_len = len.wrapping_sub(front_len);
     // SAFETY: inner data is expected to point to valid memory
     let head_ptr = unsafe { ptr.add(head.usize()) };
-    if is_wrapping(head, len, tail) {
-      let front_len = capacity.wrapping_sub(head);
-      // SAFETY: `ìf` check ensures bounds
-      let front = unsafe { $($ref)* *ptr::$slice(head_ptr, front_len.usize()) };
-      // SAFETY: `ìf` check ensures bounds
-      let back = unsafe { $($ref)* *ptr::$slice(ptr, tail.usize()) };
-      (front, back)
+    // SAFETY: `front_len` is within bounds
+    let front = unsafe { $($ref)* *ptr::$slice(head_ptr, front_len.usize()) };
+    let back = if back_len.usize() == 0 {
+      $empty
     } else {
-      // SAFETY: inner data is expected to point to valid memory
-      let front = unsafe { $($ref)* *ptr::$slice(head_ptr, len.usize()) };
-      (front, $empty)
-    }
+      // SAFETY: `back_len` is within bounds
+      unsafe { $($ref)* *ptr::$slice(ptr, back_len.usize()) }
+    };
+    (front, back)
   }}
 }
 
+#[cfg(all(feature = "_bench", test))]
+mod bench;
 #[cfg(kani)]
 mod kani;
 #[cfg(test)]
@@ -97,20 +97,15 @@ pub enum DequeueError {
 // # Illustration
 //
 // |   |   | A | B | C | D |   |   |   |   |
-//         |               |               |--> data.capacity()
-//         |               |
-//         |               |------------------> tail
+//         |               |               |--> data.cap()
 //         |
 //         |----------------------------------> head
-//
-// The vector length is a shortcut for the sum of head and tail elements.
 pub struct Deque<L, T>
 where
   L: LinearStorageLen,
 {
   data: Vector<L, T>,
   head: L,
-  tail: L,
 }
 
 impl<L, T> Deque<L, T>
@@ -122,26 +117,24 @@ where
   /// Creates a new empty instance.
   #[inline]
   pub const fn new() -> Self {
-    Self { data: Vector::new(), head: L::ZERO, tail: L::ZERO }
+    Self { data: Vector::new(), head: L::ZERO }
   }
 
   /// Constructs a new, empty instance with at least the specified capacity.
   #[inline]
-  pub fn with_capacity(capacity: L) -> crate::Result<Self> {
+  pub fn with_capacity(cap: L) -> crate::Result<Self> {
     Ok(Self {
-      data: Vector::with_capacity(capacity).map_err(|_err| DequeueError::WithCapacityOverflow)?,
+      data: Vector::with_capacity(cap).map_err(|_err| DequeueError::WithCapacityOverflow)?,
       head: L::ZERO,
-      tail: L::ZERO,
     })
   }
 
   /// Constructs a new, empty instance with the specified capacity.
   #[inline]
-  pub fn with_exact_capacity(capacity: L) -> crate::Result<Self> {
+  pub fn with_exact_capacity(cap: L) -> crate::Result<Self> {
     Ok(Self {
-      data: Vector::with_capacity(capacity).map_err(|_err| DequeueError::WithCapacityOverflow)?,
+      data: Vector::with_capacity(cap).map_err(|_err| DequeueError::WithCapacityOverflow)?,
       head: L::ZERO,
-      tail: L::ZERO,
     })
   }
 
@@ -189,8 +182,8 @@ where
 
   /// Returns the number of elements the queue can hold without reallocating.
   #[inline]
-  pub fn capacity(&self) -> L {
-    self.data.capacity()
+  pub fn cap(&self) -> L {
+    self.data.cap()
   }
 
   /// Clears the queue, removing all values.
@@ -222,7 +215,6 @@ where
     unsafe {
       self.expand(additional, rr.begin, new_len, value);
     }
-    self.tail = rr.begin.wrapping_add(additional);
     Ok(additional)
   }
 
@@ -300,7 +292,7 @@ where
     if idx >= self.data.len() {
       return None;
     }
-    idx = wrap_add_idx(self.data.capacity(), self.head, idx);
+    idx = wrap_add_idx(self.data.cap(), self.head, idx);
     // SAFETY: `idx` points to valid memory
     let rslt = unsafe { self.data.as_ptr().add(idx.usize()) };
     // SAFETY: `idx` points to valid memory
@@ -320,7 +312,7 @@ where
     if idx >= self.data.len() {
       return None;
     }
-    idx = wrap_add_idx(self.data.capacity(), self.head, idx);
+    idx = wrap_add_idx(self.data.cap(), self.head, idx);
     // SAFETY: `idx` points to valid memory
     let rslt = unsafe { self.data.as_ptr_mut().add(idx.usize()) };
     // SAFETY: `idx` points to valid memory
@@ -361,10 +353,10 @@ where
     front.iter_mut().chain(back)
   }
 
-  /// Indicates whether the internal data as organized as a contiguous slice of memory.
+  /// Indicates whether the internal data wraps around the end of the buffer.
   #[inline]
   pub fn is_wrapping(&self) -> bool {
-    is_wrapping(self.head, self.data.len(), self.tail)
+    is_wrapping(self.data.cap(), self.head, self.data.len())
   }
 
   /// Returns the last element.
@@ -397,14 +389,13 @@ where
   #[inline]
   pub fn pop_back(&mut self) -> Option<T> {
     let new_len = self.data.len().checked_sub(L::ONE)?;
-    let curr_tail = wrap_sub_idx(self.data.capacity(), self.tail, L::ONE);
-    self.tail = curr_tail;
+    let idx = wrap_add_idx(self.data.cap(), self.head, new_len);
     // SAFETY: is within bounds
     unsafe {
       self.data.set_len(new_len);
     }
     // SAFETY: `idx` points to valid memory
-    let src = unsafe { self.data.as_ptr_mut().add(curr_tail.usize()) };
+    let src = unsafe { self.data.as_ptr_mut().add(idx.usize()) };
     // SAFETY: `src` points to valid memory
     Some(unsafe { ptr::read(src) })
   }
@@ -422,7 +413,7 @@ where
   pub fn pop_front(&mut self) -> Option<T> {
     let new_len = self.data.len().checked_sub(L::ONE)?;
     let prev_head = self.head;
-    self.head = wrap_add_idx(self.data.capacity(), prev_head, L::ONE);
+    self.head = wrap_add_idx(self.data.cap(), prev_head, L::ONE);
     // SAFETY: is within bounds
     unsafe {
       self.data.set_len(new_len);
@@ -445,10 +436,9 @@ where
   pub fn push_back(&mut self, value: T) -> crate::Result<()> {
     let _ = self.reserve_back(L::ONE).map_err(|_err| DequeueError::PushFrontOverflow)?;
     let len = self.data.len();
-    let tail = wrap_idx(self.data.capacity(), self.tail);
-    self.tail = wrap_add_idx(self.data.capacity(), self.tail, L::ONE);
-    // SAFETY: `tail` is within bounds
-    let dst = unsafe { self.data.as_ptr_mut().add(tail.usize()) };
+    let idx = wrap_add_idx(self.data.cap(), self.head, len);
+    // SAFETY: `idx` is within bounds
+    let dst = unsafe { self.data.as_ptr_mut().add(idx.usize()) };
     // SAFETY: `dst` points to valid memory
     unsafe {
       ptr::write(dst, value);
@@ -472,7 +462,7 @@ where
   pub fn push_front(&mut self, value: T) -> crate::Result<()> {
     let _ = self.reserve_front(L::ONE).map_err(|_err| DequeueError::PushFrontOverflow)?;
     let len = self.data.len();
-    self.head = wrap_sub_idx(self.data.capacity(), self.head, L::ONE);
+    self.head = wrap_sub_idx(self.data.cap(), self.head, L::ONE);
     // SAFETY: `self.head` points to valid memory
     let dst = unsafe { self.data.as_ptr_mut().add(self.head.usize()) };
     // SAFETY: `dst` points to valid memory
@@ -527,46 +517,30 @@ where
     B: TryExtend<[T; 1]>,
   {
     let len = self.data.len();
-    let diff = if let Some(elem) = len.checked_sub(new_len)
-      && elem > L::ZERO
-    {
-      elem
-    } else {
+    if new_len >= len {
       return Ok(());
-    };
-    if is_wrapping(self.head, len, self.tail) {
-      if let Some(back_begin) = self.tail.checked_sub(diff) {
-        if Self::NEEDS_DROP {
-          // SAFETY: indices are within bounds
-          unsafe {
-            drop_elements(buffer, diff, back_begin, self.data.as_ptr_mut())?;
-          }
-        }
-        self.tail = if self.tail == diff { L::ZERO } else { back_begin };
-      } else {
-        let front_len = diff.wrapping_sub(self.tail);
-        let front_begin = self.data.capacity().wrapping_sub(front_len);
-        if Self::NEEDS_DROP {
-          // SAFETY: indices are within bounds
-          unsafe {
-            drop_elements(buffer, self.tail, L::ZERO, self.data.as_ptr_mut())?;
-          }
-          // SAFETY: indices are within bounds
-          unsafe {
-            drop_elements(buffer, front_len, front_begin, self.data.as_ptr_mut())?;
-          }
-        }
-        self.tail = front_begin;
-      }
-    } else {
-      let curr_tail = self.tail.wrapping_sub(diff);
-      if Self::NEEDS_DROP {
+    }
+    let cap = self.data.cap();
+    let old_front_len = front_len(cap, self.head, len);
+    let old_back_len = len.wrapping_sub(old_front_len);
+    let new_front_len = front_len(cap, self.head, new_len);
+    let new_back_len = new_len.wrapping_sub(new_front_len);
+    let removed_back = old_back_len.wrapping_sub(new_back_len);
+    let removed_front = old_front_len.wrapping_sub(new_front_len);
+    if Self::NEEDS_DROP {
+      if removed_back > L::ZERO {
         // SAFETY: indices are within bounds
         unsafe {
-          drop_elements(buffer, diff, curr_tail, self.data.as_ptr_mut())?;
+          drop_elements(buffer, removed_back, new_back_len, self.data.as_ptr_mut())?;
         }
       }
-      self.tail = curr_tail;
+      if removed_front > L::ZERO {
+        let front_begin = wrap_add_idx(cap, self.head, new_front_len);
+        // SAFETY: indices are within bounds
+        unsafe {
+          drop_elements(buffer, removed_front, front_begin, self.data.as_ptr_mut())?;
+        }
+      }
     }
     // SAFETY: is within bounds
     unsafe {
@@ -607,40 +581,25 @@ where
     } else {
       return Ok(());
     };
-    if is_wrapping(self.head, len, self.tail) {
-      let front_slots = self.data.capacity().wrapping_sub(self.head);
-      if front_slots >= diff {
-        if Self::NEEDS_DROP {
-          // SAFETY: indices are within bounds
-          unsafe {
-            drop_elements(buffer, diff, self.head, self.data.as_ptr_mut())?;
-          }
-        }
-        self.head = if front_slots == diff { L::ZERO } else { self.head.wrapping_add(diff) }
-      } else {
-        let back_len = diff.wrapping_sub(front_slots);
-        if Self::NEEDS_DROP {
-          // SAFETY: indices are within bounds
-          unsafe {
-            drop_elements(buffer, front_slots, self.head, self.data.as_ptr_mut())?;
-          }
-          // SAFETY: indices are within bounds
-          unsafe {
-            drop_elements(buffer, back_len, L::ZERO, self.data.as_ptr_mut())?;
-          }
-        }
-        self.head = back_len;
-      }
-    } else {
-      let prev_head = self.head;
-      if Self::NEEDS_DROP {
+    let cap = self.data.cap();
+    let front_len = front_len(cap, self.head, len);
+    let removed_front = front_len.min(diff);
+    let removed_back = diff.wrapping_sub(removed_front);
+    if Self::NEEDS_DROP {
+      if removed_front > L::ZERO {
         // SAFETY: indices are within bounds
         unsafe {
-          drop_elements(buffer, diff, prev_head, self.data.as_ptr_mut())?;
+          drop_elements(buffer, removed_front, self.head, self.data.as_ptr_mut())?;
         }
       }
-      self.head = prev_head.wrapping_add(diff);
+      if removed_back > L::ZERO {
+        // SAFETY: indices are within bounds
+        unsafe {
+          drop_elements(buffer, removed_back, L::ZERO, self.data.as_ptr_mut())?;
+        }
+      }
     }
+    self.head = wrap_add_idx(cap, self.head, diff);
     // SAFETY: is within bounds
     unsafe {
       self.data.set_len(new_len);
@@ -669,11 +628,11 @@ where
   }
 
   fn prolong_back(&mut self, additional: L) -> crate::Result<ReserveRslt<L>> {
-    reserve::<_, _, true>(additional, &mut self.data, &mut self.head, &mut self.tail)
+    reserve::<_, _, true>(additional, &mut self.data, &mut self.head)
   }
 
   fn prolong_front(&mut self, additional: L) -> crate::Result<ReserveRslt<L>> {
-    reserve::<_, _, false>(additional, &mut self.data, &mut self.head, &mut self.tail)
+    reserve::<_, _, false>(additional, &mut self.data, &mut self.head)
   }
 
   fn slices_len<'iter>(iter: impl Iterator<Item = &'iter [T]>) -> crate::Result<L>
@@ -728,7 +687,6 @@ where
     unsafe {
       self.data.set_len(self.data.len().wrapping_add(others_len));
     }
-    self.tail = rr.begin.wrapping_add(others_len);
     Ok(others_len)
   }
 
@@ -854,39 +812,23 @@ where
   }
 }
 
-/// All wrapping structures must have at least 1 element.
-///
-/// ```txt
-/// H = Head (inclusive)
-/// T = Tail (exclusive)
-///
-/// ***** T(8) DOES NOT EXIST *****
-///
-/// # No wrapping
-///
-/// H(0) = T(0): . . . . . . . . (no wrapping)
-/// H(1) = T(1): . . . . . . . . (no wrapping)
-///
-/// H(0) < T(1): H . . . . . . . (no wrapping)
-/// H(0) < T(2): H T . . . . . . (no wrapping)
-/// H(3) < T(6): . . . H * T . . (no wrapping)
-///
-/// # Wrapping
-///
-/// H(0) = T(0): H * * * * * * T (wrapping)
-/// H(2) = T(2): * T H * * * * * (wrapping)
-/// H(7) = T(7): * * * * * * T H (wrapping)
-///
-/// H(6) > T(0): . . . . . . H * (wrapping)
-/// H(6) > T(4): * * * T . . H * (wrapping)
-/// H(7) > T(0): . . . . . . . H (wrapping)
-/// H(7) > T(1): T . . . . . . H (wrapping)
-/// ```
-fn is_wrapping<L>(head: L, len: L, tail: L) -> bool
+#[inline(always)]
+fn front_len<L>(cap: L, head: L, len: L) -> L
 where
   L: LinearStorageLen,
 {
-  if tail > head { false } else { len > L::ZERO }
+  cap.wrapping_sub(head).min(len)
+}
+
+/// All wrapping structures must have at least 1 element.
+///
+/// A deque wraps when its logical end, `head + len`, reaches or passes the capacity.
+#[inline(always)]
+fn is_wrapping<L>(cap: L, head: L, len: L) -> bool
+where
+  L: LinearStorageLen,
+{
+  len > L::ZERO && len >= cap.wrapping_sub(head)
 }
 
 /// Allocates `additional` capacity for the contiguous insertion of back or front elements. This
@@ -896,57 +838,55 @@ fn reserve<L, T, const IS_BACK: bool>(
   additional: L,
   data: &mut Vector<L, T>,
   head: &mut L,
-  tail: &mut L,
 ) -> crate::Result<ReserveRslt<L>>
 where
   L: LinearStorageLen,
 {
   let len = data.len();
-  let prev_cap = data.capacity();
+  let prev_cap = data.cap();
   data.reserve(additional).map_err(|_err| DequeueError::ReserveOverflow)?;
-  let curr_cap = data.capacity();
+  let curr_cap = data.cap();
   let prev_head = prev_cap.min(*head);
-  let prev_tail = prev_cap.min(*tail);
   if len == L::ZERO {
     *head = L::ZERO;
-    *tail = L::ZERO;
     return Ok(if IS_BACK {
       ReserveRslt::new(L::ZERO, L::ZERO)
     } else {
       ReserveRslt::new(curr_cap.wrapping_sub(additional), L::ZERO)
     });
   }
-  if is_wrapping(prev_head, len, prev_tail) {
-    let free_slots = prev_head.wrapping_sub(prev_tail);
+  let prev_front_len = front_len(prev_cap, prev_head, len);
+  let prev_back_len = len.wrapping_sub(prev_front_len);
+  if is_wrapping(prev_cap, prev_head, len) {
+    let free_slots = prev_cap.wrapping_sub(len);
     if free_slots >= additional {
       return Ok(if IS_BACK {
-        ReserveRslt::new(prev_tail, L::ZERO)
+        ReserveRslt::new(prev_back_len, L::ZERO)
       } else {
         ReserveRslt::new(prev_head.wrapping_sub(additional), L::ZERO)
       });
     }
-    let front_len = prev_cap.wrapping_sub(prev_head);
-    let curr_head = curr_cap.wrapping_sub(front_len);
+    let curr_head = curr_cap.wrapping_sub(prev_front_len);
     // SAFETY: `prev_head` is equal or less than the current capacity
     let src = unsafe { data.as_ptr_mut().add(prev_head.usize()) };
     // SAFETY: `curr_head` is equal or less than the current capacity
     let dst = unsafe { data.as_ptr_mut().add(curr_head.usize()) };
     // SAFETY: memory has been allocated
     unsafe {
-      ptr::copy(src, dst, front_len.usize());
+      ptr::copy(src, dst, prev_front_len.usize());
     }
     *head = curr_head;
     Ok(if IS_BACK {
-      ReserveRslt::new(prev_tail, L::ZERO)
+      ReserveRslt::new(prev_back_len, L::ZERO)
     } else {
       ReserveRslt::new(curr_head.saturating_sub(additional), curr_cap.wrapping_sub(prev_cap))
     })
   } else {
     let left_free = prev_head;
-    let right_free = curr_cap.wrapping_sub(prev_tail);
+    let right_free = curr_cap.wrapping_sub(prev_head).wrapping_sub(len);
     if IS_BACK {
       if right_free >= additional {
-        return Ok(ReserveRslt::new(prev_tail, L::ZERO));
+        return Ok(ReserveRslt::new(prev_head.wrapping_add(len), L::ZERO));
       }
       if right_free == L::ZERO && left_free >= additional {
         return Ok(ReserveRslt::new(L::ZERO, L::ZERO));
@@ -957,10 +897,8 @@ where
       unsafe {
         ptr::copy(src, data.as_ptr_mut(), len.usize());
       }
-      let curr_tail = len;
       *head = L::ZERO;
-      *tail = curr_tail;
-      Ok(ReserveRslt::new(curr_tail, L::ZERO))
+      Ok(ReserveRslt::new(len, L::ZERO))
     } else {
       if left_free >= additional {
         return Ok(ReserveRslt::new(prev_head.wrapping_sub(additional), L::ZERO));
@@ -978,7 +916,6 @@ where
         ptr::copy(src, dst, len.usize());
       }
       *head = curr_head;
-      *tail = curr_cap;
       Ok(ReserveRslt::new(curr_head.wrapping_sub(additional), right_free))
     }
   }
@@ -988,19 +925,17 @@ fn wrap_add_idx<L>(bound: L, idx: L, offset: L) -> L
 where
   L: LinearStorageLen,
 {
-  wrap_idx(bound, idx.wrapping_add(offset))
-}
-
-fn wrap_idx<L>(bound: L, idx: L) -> L
-where
-  L: LinearStorageLen,
-{
-  idx.checked_sub(bound).unwrap_or(idx)
+  let remaining = bound.wrapping_sub(idx);
+  if offset < remaining { idx.wrapping_add(offset) } else { offset.wrapping_sub(remaining) }
 }
 
 fn wrap_sub_idx<L>(bound: L, idx: L, offset: L) -> L
 where
   L: LinearStorageLen,
 {
-  wrap_idx(bound, idx.wrapping_sub(offset).wrapping_add(bound))
+  if offset <= idx {
+    idx.wrapping_sub(offset)
+  } else {
+    bound.wrapping_sub(offset.wrapping_sub(idx))
+  }
 }

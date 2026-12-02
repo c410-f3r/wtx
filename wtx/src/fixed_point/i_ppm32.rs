@@ -91,7 +91,7 @@ impl IPpm32 {
     Self(value)
   }
 
-  /// For example, if Ppm is 2%, then its complement value is 98% in its decimal form
+  /// For example, if `IPpm32` is 2%, then its complement value is 98% in its decimal form
   #[inline]
   #[cfg(feature = "rust_decimal")]
   pub fn complement_decimal_decimal(self) -> Decimal {

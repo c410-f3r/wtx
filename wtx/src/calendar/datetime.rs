@@ -178,16 +178,24 @@ where
     elem
   }
 
-  /// ISO-8601 string representation
+  /// ISO-8601 string representation with timezone
   #[inline]
-  pub fn iso8601(self, tz: bool) -> ArrayStrU8<38> {
+  pub fn iso8601(self) -> ArrayStrU8<37> {
     let mut rslt = ArrayStr::new();
     let _rslt0 = rslt.push_str(&self.date().iso8601());
     let _rslt1 = rslt.push('T');
     let _rslt2 = rslt.push_str(&self.time().iso8601());
-    if tz {
-      let _rslt3 = rslt.push_str(&self.tz.iso8601());
-    }
+    let _rslt3 = rslt.push_str(&self.tz.iso8601());
+    rslt
+  }
+
+  /// ISO-8601 string representation without timezone
+  #[inline]
+  pub fn iso8601_without_tz(self) -> ArrayStrU8<31> {
+    let mut rslt = ArrayStr::new();
+    let _rslt0 = rslt.push_str(&self.date().iso8601());
+    let _rslt1 = rslt.push('T');
+    let _rslt2 = rslt.push_str(&self.time().iso8601());
     rslt
   }
 
@@ -338,7 +346,7 @@ where
 {
   #[inline]
   fn fmt(&self, f: &mut Formatter<'_>) -> core::fmt::Result {
-    f.write_str(&self.iso8601(true))
+    f.write_str(&self.iso8601())
   }
 }
 
@@ -355,7 +363,7 @@ where
 {
   #[inline]
   fn fmt(&self, f: &mut Formatter<'_>) -> core::fmt::Result {
-    f.write_str(&self.iso8601(true))
+    f.write_str(&self.iso8601())
   }
 }
 
@@ -420,7 +428,7 @@ mod serde {
     where
       S: Serializer,
     {
-      serializer.serialize_str(&self.iso8601(true))
+      serializer.serialize_str(&self.iso8601())
     }
   }
 }

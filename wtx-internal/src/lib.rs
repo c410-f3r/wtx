@@ -47,7 +47,7 @@ pub async fn autobahn_close(host: &str) -> wtx::Result<()> {
         .await?,
     )
     .await?
-    .write_frame(&mut Frame::new_fin(OpCode::Close, &mut [])?)
+    .write_frame(Frame::new_fin(OpCode::Close, &mut [])?)
     .await
 }
 
@@ -69,6 +69,6 @@ pub async fn autobahn_get_case_count(buffer: &mut VectorUsize<u8>, host: &str) -
     .text_payload()
     .unwrap_or_default()
     .parse()?;
-  ws.write_frame(&mut Frame::new_fin(OpCode::Close, &mut [])?).await?;
+  ws.write_frame(Frame::new_fin(OpCode::Close, &mut [])?).await?;
   Ok(rslt)
 }

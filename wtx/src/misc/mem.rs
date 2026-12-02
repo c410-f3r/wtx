@@ -110,10 +110,10 @@ mod tests {
   fn mlock_and_munlock() {
     let mut data = VectorUsize::with_capacity(1024).unwrap();
     unsafe {
-      mlock(data.as_mut_ptr(), data.capacity()).unwrap();
+      mlock(data.as_mut_ptr(), data.cap()).unwrap();
     }
     unsafe {
-      munlock(data.as_mut_ptr(), data.capacity()).unwrap();
+      munlock(data.as_mut_ptr(), data.cap()).unwrap();
     }
   }
 

@@ -75,7 +75,7 @@ fn impossible_instances() {
     let _ = deque.pop_front().unwrap();
     let _ = deque.pop_front().unwrap();
     let _ = deque.pop_front().unwrap();
-    assert_eq!((deque.head, deque.tail, deque.as_slices()), (4, 0, (&[1][..], &[][..])));
+    assert_eq!((deque.head, deque_tail(&deque), deque.as_slices()), (4, 0, (&[1][..], &[][..])));
   }
   // H * * * T (0-5)
   {
@@ -86,7 +86,7 @@ fn impossible_instances() {
     deque.push_back(4).unwrap();
     deque.push_back(5).unwrap();
     assert_eq!(
-      (deque.head, deque.tail, deque.as_slices()),
+      (deque.head, deque_tail(&deque), deque.as_slices()),
       (0, 0, (&[1, 2, 3, 4, 5][..], &[][..]))
     );
   }
@@ -152,7 +152,7 @@ fn push_back_with_reserve() {
   deque.push_back(1).unwrap();
   deque.push_back(2).unwrap();
   let _ = deque.reserve_front(2).unwrap();
-  assert_eq!(deque.capacity(), 5);
+  assert_eq!(deque.cap(), 5);
   deque.push_back(3).unwrap();
   assert_eq!(deque.as_slices(), (&[1, 2, 3][..], &[][..]));
 }
@@ -183,11 +183,11 @@ fn push_when_full() {
 #[test]
 fn reserve() {
   let mut deque = DequeUsize::<u8>::new();
-  assert_eq!(deque.capacity(), 0);
+  assert_eq!(deque.cap(), 0);
   let _ = deque.reserve_back(10).unwrap();
-  assert!(deque.capacity() >= 10);
+  assert!(deque.cap() >= 10);
   let _ = deque.reserve_front(20).unwrap();
-  assert!(deque.capacity() >= 20);
+  assert!(deque.cap() >= 20);
 }
 
 fn instances(
@@ -250,9 +250,9 @@ fn instances(
 
 #[track_caller]
 fn verify_instance(deque: &DequeUsize<i32>, head: usize, tail: usize, front: &[i32], back: &[i32]) {
-  assert_eq!((deque.head, deque.tail, deque.as_slices()), (head, tail, (front, back)));
+  assert_eq!((deque.head, deque_tail(deque), deque.as_slices()), (head, tail, (front, back)));
   assert_eq!(deque.len(), front.len() + back.len());
-  if is_wrapping(deque.head, deque.data.len(), deque.tail) {
+  if is_wrapping(deque.data.cap(), deque.head, deque.data.len()) {
     assert!(!front.is_empty());
   } else {
     assert!(back.is_empty());
@@ -274,7 +274,7 @@ fn push_back_n(deque: &mut DequeUsize<i32>, n: i32) {
 /// H(0) = T(0): . . . . . . . . (no wrapping)
 fn no_wrapping_00() -> DequeUsize<i32> {
   let deque = DequeUsize::with_capacity(8).unwrap();
-  assert_eq!((deque.head, deque.tail, deque.len(), deque.is_wrapping()), (0, 0, 0, false));
+  assert_eq!((deque.head, deque_tail(&deque), deque.len(), deque.is_wrapping()), (0, 0, 0, false));
   deque
 }
 
@@ -282,7 +282,7 @@ fn no_wrapping_00() -> DequeUsize<i32> {
 fn no_wrapping_01() -> DequeUsize<i32> {
   let mut deque = DequeUsize::with_capacity(8).unwrap();
   push_back_n(&mut deque, 1);
-  assert_eq!((deque.head, deque.tail, deque.len(), deque.is_wrapping()), (0, 1, 1, false));
+  assert_eq!((deque.head, deque_tail(&deque), deque.len(), deque.is_wrapping()), (0, 1, 1, false));
   deque
 }
 
@@ -290,7 +290,7 @@ fn no_wrapping_01() -> DequeUsize<i32> {
 fn no_wrapping_02() -> DequeUsize<i32> {
   let mut deque = DequeUsize::with_capacity(8).unwrap();
   push_back_n(&mut deque, 2);
-  assert_eq!((deque.head, deque.tail, deque.len(), deque.is_wrapping()), (0, 2, 2, false));
+  assert_eq!((deque.head, deque_tail(&deque), deque.len(), deque.is_wrapping()), (0, 2, 2, false));
   deque
 }
 
@@ -299,7 +299,7 @@ fn no_wrapping_11() -> DequeUsize<i32> {
   let mut deque = DequeUsize::with_capacity(8).unwrap();
   deque.push_back(1).unwrap();
   let _ = deque.pop_front().unwrap();
-  assert_eq!((deque.head, deque.tail, deque.len(), deque.is_wrapping()), (1, 1, 0, false));
+  assert_eq!((deque.head, deque_tail(&deque), deque.len(), deque.is_wrapping()), (1, 1, 0, false));
   deque
 }
 
@@ -308,7 +308,7 @@ fn no_wrapping_36() -> DequeUsize<i32> {
   let mut deque = DequeUsize::with_capacity(8).unwrap();
   push_back_n(&mut deque, 6);
   pop_front_n(&mut deque, 3);
-  assert_eq!((deque.head, deque.tail, deque.len(), deque.is_wrapping()), (3, 6, 3, false));
+  assert_eq!((deque.head, deque_tail(&deque), deque.len(), deque.is_wrapping()), (3, 6, 3, false));
   deque
 }
 
@@ -329,7 +329,7 @@ fn truncate_back() {
 fn wrapping_00() -> DequeUsize<i32> {
   let mut deque = DequeUsize::with_capacity(8).unwrap();
   push_back_n(&mut deque, 8);
-  assert_eq!((deque.head, deque.tail, deque.len(), deque.is_wrapping()), (0, 0, 8, true));
+  assert_eq!((deque.head, deque_tail(&deque), deque.len(), deque.is_wrapping()), (0, 0, 8, true));
   deque
 }
 
@@ -344,7 +344,7 @@ fn wrapping_22() -> DequeUsize<i32> {
   deque.push_front(1).unwrap();
   deque.push_back(7).unwrap();
   deque.push_back(8).unwrap();
-  assert_eq!((deque.head, deque.tail, deque.len(), deque.is_wrapping()), (2, 2, 8, true));
+  assert_eq!((deque.head, deque_tail(&deque), deque.len(), deque.is_wrapping()), (2, 2, 8, true));
   deque
 }
 
@@ -353,7 +353,7 @@ fn wrapping_60() -> DequeUsize<i32> {
   let mut deque = DequeUsize::with_capacity(8).unwrap();
   push_back_n(&mut deque, 8);
   pop_front_n(&mut deque, 6);
-  assert_eq!((deque.head, deque.tail, deque.len(), deque.is_wrapping()), (6, 0, 2, true));
+  assert_eq!((deque.head, deque_tail(&deque), deque.len(), deque.is_wrapping()), (6, 0, 2, true));
   deque
 }
 
@@ -366,7 +366,7 @@ fn wrapping_64() -> DequeUsize<i32> {
   deque.push_back(4).unwrap();
   deque.push_back(5).unwrap();
   deque.push_back(6).unwrap();
-  assert_eq!((deque.head, deque.tail, deque.len(), deque.is_wrapping()), (6, 4, 6, true));
+  assert_eq!((deque.head, deque_tail(&deque), deque.len(), deque.is_wrapping()), (6, 4, 6, true));
   deque
 }
 
@@ -374,7 +374,7 @@ fn wrapping_64() -> DequeUsize<i32> {
 fn wrapping_70() -> DequeUsize<i32> {
   let mut deque = DequeUsize::with_capacity(8).unwrap();
   deque.push_front(1).unwrap();
-  assert_eq!((deque.head, deque.tail, deque.len(), deque.is_wrapping()), (7, 0, 1, true));
+  assert_eq!((deque.head, deque_tail(&deque), deque.len(), deque.is_wrapping()), (7, 0, 1, true));
   deque
 }
 
@@ -383,7 +383,7 @@ fn wrapping_71() -> DequeUsize<i32> {
   let mut deque = DequeUsize::with_capacity(8).unwrap();
   deque.push_front(1).unwrap();
   deque.push_back(2).unwrap();
-  assert_eq!((deque.head, deque.tail, deque.len(), deque.is_wrapping()), (7, 1, 2, true));
+  assert_eq!((deque.head, deque_tail(&deque), deque.len(), deque.is_wrapping()), (7, 1, 2, true));
   deque
 }
 
@@ -398,6 +398,19 @@ fn wrapping_77() -> DequeUsize<i32> {
   deque.push_back(6).unwrap();
   deque.push_back(7).unwrap();
   deque.push_back(8).unwrap();
-  assert_eq!((deque.head, deque.tail, deque.len(), deque.is_wrapping()), (7, 7, 8, true));
+  assert_eq!((deque.head, deque_tail(&deque), deque.len(), deque.is_wrapping()), (7, 7, 8, true));
   deque
+}
+
+fn deque_tail(deque: &DequeUsize<i32>) -> usize {
+  let cap = deque.data.cap();
+  let head = deque.head;
+  let len = deque.len();
+  if len == 0 {
+    head
+  } else if len >= cap.wrapping_sub(head) {
+    len.wrapping_sub(cap.wrapping_sub(head))
+  } else {
+    head.wrapping_add(len)
+  }
 }

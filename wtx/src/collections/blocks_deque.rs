@@ -6,8 +6,8 @@ macro_rules! do_get {
     let relative_offset = metadata.offset.wrapping_sub($logical_begin);
 
     let head = data.head();
-    let capacity = data.capacity();
-    let physical_begin = head.wrapping_add(relative_offset).checked_rem(capacity);
+    let cap = data.cap();
+    let physical_begin = head.wrapping_add(relative_offset).checked_rem(cap);
 
     $block {
       data: if let Some(elem) = physical_begin {
@@ -128,7 +128,7 @@ where
   /// Returns the number of blocks the queue can hold without reallocating.
   #[inline]
   pub fn blocks_capacity(&self) -> L {
-    self.metadata.capacity()
+    self.metadata.cap()
   }
 
   /// Returns the number of blocks.
@@ -149,7 +149,7 @@ where
   /// Returns the number of elements the queue can hold without reallocating.
   #[inline]
   pub fn elements_capacity(&self) -> L {
-    self.data.capacity()
+    self.data.cap()
   }
 
   /// Returns the number of elements.

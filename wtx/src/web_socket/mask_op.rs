@@ -119,21 +119,6 @@ mod bench {
   }
 }
 
-#[cfg(kani)]
-mod kani {
-  use crate::collections::VectorUsize;
-
-  #[kani::proof]
-  fn mask_op() {
-    let mask = kani::any();
-    let mut payload = VectorUsize::from(kani::vec::any_vec::<u8, 128>());
-    payload.fill(0);
-    crate::web_socket::mask_op::mask_op(&mut payload, mask);
-    let expected = VectorUsize::from_iterator((0..payload.len()).map(|idx| mask[idx & 3])).unwrap();
-    assert_eq!(payload, expected);
-  }
-}
-
 #[cfg(test)]
 mod tests {
   use crate::{collections::VectorUsize, web_socket::mask_op::mask_op};

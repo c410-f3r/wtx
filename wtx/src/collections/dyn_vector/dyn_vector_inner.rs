@@ -1,18 +1,17 @@
 use crate::collections::{
-  DynVectorError, SparseLinearStorageLen,
+  DynVectorError, LinearStorageLen,
   dyn_vector::dyn_vector_data::DynVectorData,
   linear_storage::{LinearStorage, linear_storage_mut::LinearStorageMut},
-  misc::{HeapDeallocator, drop_elements, grow_heap, reserve_new_capacity},
+  misc::{
+    allocate_heap, deallocate_heap, drop_elements, grow_or_allocate_heap, min_non_zero_cap,
+    reserve_new_capacity,
+  },
 };
-use alloc::alloc::Global;
-use core::{
-  alloc::{Allocator as _, Layout},
-  ptr,
-};
+use core::ptr;
 
 pub(crate) struct DynVectorInner<L, T, const N: usize>
 where
-  L: SparseLinearStorageLen,
+  L: LinearStorageLen,
 {
   data: DynVectorData<T, N>,
   cap: L,
@@ -21,7 +20,7 @@ where
 
 impl<L, T, const N: usize> DynVectorInner<L, T, N>
 where
-  L: SparseLinearStorageLen,
+  L: LinearStorageLen,
 {
   #[inline]
   pub(crate) const fn new() -> Self {
@@ -30,7 +29,7 @@ where
 
   #[inline]
   pub(crate) fn is_heap(&self) -> bool {
-    self.cap.has_spare_bit()
+    !Self::IS_ZST && self.cap.usize() > N
   }
 
   #[inline]
@@ -49,24 +48,16 @@ where
       self.cap = new_capacity;
       return Ok(());
     }
-    let cap = self.capacity();
+    let cap = self.cap();
     let len = self.len();
     let requires_heap = new_capacity > Self::capacity_upper_bound_stack();
     if requires_heap {
       let opt = self.grow_heap(new_capacity);
       if opt.is_some() {
         self.cap = new_capacity;
-        self.turn_into_heap();
         Ok(())
       } else {
-        Err(
-          DynVectorError::ReserveOverflow {
-            additional: additional.usize().try_into().unwrap_or(u16::MAX),
-            curr: len.usize().try_into().unwrap_or(u32::MAX),
-            max: L::UPPER_BOUND.usize().try_into().unwrap_or(u32::MAX),
-          }
-          .into(),
-        )
+        Err(reserve_overflow_err(additional, len))
       }
     } else {
       if self.is_stack() {
@@ -85,10 +76,11 @@ where
           len.usize(),
         );
       }
-      // SAFETY: `heap_ptr` was allocated with `cap` elements of `T`.
-      drop(unsafe { HeapDeallocator::new::<T>(&Global, cap.usize(), heap_ptr_nn) });
+      // SAFETY: `heap_ptr_nn` was allocated with `cap` elements of `T`.
+      unsafe {
+        deallocate_heap::<_, T>(cap, heap_ptr_nn);
+      }
       self.cap = new_capacity;
-      self.turn_into_stack();
       Ok(())
     }
   }
@@ -97,9 +89,8 @@ where
   fn grow_heap(&mut self, new_capacity: L) -> Option<()> {
     let len = self.len;
     let is_stack = self.is_stack();
-    let new_layout = Layout::array::<T>(new_capacity.usize()).ok()?;
-    let new_ptr: ptr::NonNull<u8> = if is_stack {
-      let new_ptr = Global.allocate(new_layout).ok()?;
+    let new_ptr = if is_stack {
+      let new_ptr = allocate_heap::<_, T>(new_capacity)?;
       // SAFETY: `new_ptr` points to `new_capacity` allocated elements and the stack holds
       //         `len` initialized elements.
       unsafe {
@@ -109,31 +100,21 @@ where
           len.usize(),
         );
       }
-      new_ptr.cast()
+      new_ptr
     } else {
       // SAFETY: `self.data.heap` is valid because the instance is on the heap.
       let ptr = unsafe { *self.data.as_ptr_mut_heap() };
-      // SAFETY: `ptr` was allocated with `self.capacity()` elements of `T`.
-      unsafe { grow_heap::<_, T>(new_capacity, self.capacity(), ptr)?.cast() }
+      // SAFETY: `ptr` was allocated with `self.cap()` elements of `T`.
+      unsafe { grow_or_allocate_heap::<_, T>(new_capacity, self.cap(), ptr)? }
     };
     self.data.heap = new_ptr;
     Some(())
-  }
-
-  #[inline]
-  fn turn_into_heap(&mut self) {
-    self.cap.set_spare_bit(true);
-  }
-
-  #[inline]
-  fn turn_into_stack(&mut self) {
-    self.cap.set_spare_bit(false);
   }
 }
 
 impl<L, T, const N: usize> LinearStorage<T> for DynVectorInner<L, T, N>
 where
-  L: SparseLinearStorageLen,
+  L: LinearStorageLen,
 {
   type Len = L;
   type Slice = [T];
@@ -150,8 +131,8 @@ where
   }
 
   #[inline]
-  fn capacity(&self) -> Self::Len {
-    self.cap & L::UPPER_BOUND
+  fn cap(&self) -> Self::Len {
+    self.cap
   }
 
   #[inline]
@@ -162,7 +143,7 @@ where
 
 impl<L, T, const N: usize> LinearStorageMut<T> for DynVectorInner<L, T, N>
 where
-  L: SparseLinearStorageLen,
+  L: LinearStorageLen,
 {
   #[inline]
   fn as_ptr_mut(&mut self) -> *mut T {
@@ -176,30 +157,30 @@ where
 
   #[inline]
   fn reserve(&mut self, additional: Self::Len) -> crate::Result<()> {
-    let cap = self.capacity();
+    let cap = self.cap();
     let len = self.len;
-    let new_capacity = reserve_new_capacity(additional, cap, len).ok_or_else(|| {
-      DynVectorError::ReserveOverflow {
-        additional: additional.usize().try_into().unwrap_or(u16::MAX),
-        curr: len.usize().try_into().unwrap_or(u32::MAX),
-        max: L::UPPER_BOUND.usize().try_into().unwrap_or(u32::MAX),
-      }
-    })?;
-    if new_capacity <= cap {
+    let required =
+      len.checked_add(additional).ok_or_else(|| reserve_overflow_err(additional, len))?;
+    if required <= cap {
       return Ok(());
     }
+    let inline_capacity = L::from_usize(N).unwrap_or_default();
+    let min_capacity = if required <= inline_capacity {
+      inline_capacity
+    } else {
+      L::from_usize(min_non_zero_cap(size_of::<T>())).unwrap_or(L::ONE)
+    };
+    let new_capacity = reserve_new_capacity(additional, cap, len, min_capacity)
+      .ok_or_else(|| reserve_overflow_err(additional, len))?;
     self.grow(additional, new_capacity)
   }
 
   #[inline]
   fn reserve_exact(&mut self, additional: Self::Len) -> crate::Result<()> {
-    let cap = self.capacity();
+    let cap = self.cap();
     let len = self.len;
-    let required = len.checked_add(additional).ok_or_else(|| DynVectorError::ReserveOverflow {
-      additional: additional.usize().try_into().unwrap_or(u16::MAX),
-      curr: len.usize().try_into().unwrap_or(u32::MAX),
-      max: L::UPPER_BOUND.usize().try_into().unwrap_or(u32::MAX),
-    })?;
+    let required =
+      len.checked_add(additional).ok_or_else(|| reserve_overflow_err(additional, len))?;
     if required <= cap {
       return Ok(());
     }
@@ -214,7 +195,7 @@ where
 
 impl<L, T, const N: usize> Default for DynVectorInner<L, T, N>
 where
-  L: SparseLinearStorageLen,
+  L: LinearStorageLen,
 {
   #[inline]
   fn default() -> Self {
@@ -224,7 +205,7 @@ where
 
 impl<L, T, const N: usize> Drop for DynVectorInner<L, T, N>
 where
-  L: SparseLinearStorageLen,
+  L: LinearStorageLen,
 {
   #[inline]
   fn drop(&mut self) {
@@ -233,11 +214,13 @@ where
       let _rslt = unsafe { drop_elements(&mut (), self.len, L::ZERO, self.as_ptr_mut()) };
     }
     if self.is_heap() {
-      let cap = self.capacity();
+      let cap = self.cap();
       // SAFETY: `self.data.heap` is valid because the instance is on the heap.
       let heap_ptr = unsafe { *self.data.as_ptr_mut_heap() };
       // SAFETY: `heap_ptr` was allocated with `cap` elements of `T`.
-      drop(unsafe { HeapDeallocator::new::<T>(&Global, cap.usize(), heap_ptr) });
+      unsafe {
+        deallocate_heap::<_, T>(cap, heap_ptr);
+      }
     }
   }
 }
@@ -245,7 +228,7 @@ where
 // SAFETY: there is no immutable method internally operating mutable modifications
 unsafe impl<L, T, const N: usize> Send for DynVectorInner<L, T, N>
 where
-  L: SparseLinearStorageLen,
+  L: LinearStorageLen,
   T: Send,
 {
 }
@@ -253,7 +236,20 @@ where
 // SAFETY: there is no immutable method internally operating mutable modifications
 unsafe impl<L, T, const N: usize> Sync for DynVectorInner<L, T, N>
 where
-  L: SparseLinearStorageLen,
+  L: LinearStorageLen,
   T: Sync,
 {
+}
+
+#[inline]
+fn reserve_overflow_err<L>(additional: L, len: L) -> crate::Error
+where
+  L: LinearStorageLen,
+{
+  DynVectorError::ReserveOverflow {
+    additional: additional.usize().try_into().unwrap_or(u16::MAX),
+    curr: len.usize().try_into().unwrap_or(u32::MAX),
+    max: L::UPPER_BOUND.usize().try_into().unwrap_or(u32::MAX),
+  }
+  .into()
 }

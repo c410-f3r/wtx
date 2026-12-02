@@ -2,13 +2,16 @@
 //
 // `#[inline(always)]` made a huge positive difference in practically all places.
 
-use crate::rng::{CryptoRng, CryptoSeedableRng, Rng};
+use crate::{
+  misc::int_conv::{u16u32, u16usize},
+  rng::{CryptoRng, CryptoSeedableRng, Rng},
+};
 use core::fmt::Debug;
 
 #[cfg(test)]
-const BLOCKS_LEN: usize = 1;
+const BLOCKS_LEN: u16 = 1;
 #[cfg(not(test))]
-const BLOCKS_LEN: usize = _simd! {
+const BLOCKS_LEN: u16 = _simd! {
   4 => { 1 },
   16 => { 4 },
   32 => { 8 },
@@ -17,9 +20,9 @@ const BLOCKS_LEN: usize = _simd! {
   64 => { 8 }
 };
 // 1 iteration = 2 rounds = 8 quarter rounds
-const ITERATIONS: u8 = 10;
-const TOTAL_WORDS: usize = BLOCKS_LEN * WORDS_PER_BLOCK;
-const WORDS_PER_BLOCK: usize = 16;
+const ITERATIONS: u16 = 10;
+const TOTAL_WORDS: u16 = BLOCKS_LEN * WORDS_PER_BLOCK;
+const WORDS_PER_BLOCK: u16 = 16;
 
 /// `ChaCha` block function with 20 rounds and a nonce of 12 bytes as specified in
 /// <https://datatracker.ietf.org/doc/html/rfc7539>.
@@ -35,11 +38,10 @@ pub struct ChaCha20 {
 impl ChaCha20 {
   /// New instance with a zeroed nonce
   #[inline(always)]
-  pub fn from_key(key: [u8; 32]) -> ChaCha20 {
+  pub const fn from_key(key: [u8; 32]) -> ChaCha20 {
     ChaCha20 {
       block: ParBlock::from_key_and_nonce(key, [0; 12]),
-      // FIXME(STABLE): const { TOTAL_WORDS.into() }
-      idx: u16::try_from(TOTAL_WORDS).unwrap_or_default(),
+      idx: TOTAL_WORDS,
       output: ParBlock::new(),
     }
   }
@@ -48,11 +50,10 @@ impl ChaCha20 {
   ///
   /// Ideally, `key` should have a high entropy.
   #[inline(always)]
-  pub fn new(key: [u8; 32], nonce: [u8; 12]) -> ChaCha20 {
+  pub const fn new(key: [u8; 32], nonce: [u8; 12]) -> ChaCha20 {
     ChaCha20 {
       block: ParBlock::from_key_and_nonce(key, nonce),
-      // FIXME(STABLE): const { TOTAL_WORDS.into() }
-      idx: u16::try_from(TOTAL_WORDS).unwrap_or_default(),
+      idx: TOTAL_WORDS,
       output: ParBlock::new(),
     }
   }
@@ -60,14 +61,16 @@ impl ChaCha20 {
   /// Next iteration value
   #[inline]
   pub fn next_value(&mut self) -> u32 {
-    if usize::from(self.idx) >= TOTAL_WORDS {
+    if self.idx >= TOTAL_WORDS {
       block_function::<true>(&self.block, &mut self.output);
       self.idx = 0;
       self.block.increment_counter();
     }
     let idx = usize::from(self.idx);
-    let block_idx = idx % BLOCKS_LEN;
-    let word_idx = idx / BLOCKS_LEN;
+    #[expect(clippy::arithmetic_side_effects, reason = "false-positive")]
+    let block_idx = idx % usize::from(BLOCKS_LEN);
+    #[expect(clippy::arithmetic_side_effects, reason = "false-positive")]
+    let word_idx = idx / usize::from(BLOCKS_LEN);
     let rslt = self
       .output
       .0
@@ -142,18 +145,19 @@ impl Debug for ChaCha20 {
 /// For one block made up of single words, 4 * 16 bytes = 64 bytes = 512 bits
 #[cfg_attr(test, derive(Debug))]
 #[derive(Clone, Copy, Eq, Ord, PartialEq, PartialOrd)]
-struct ParBlock([ParWord; WORDS_PER_BLOCK]);
+struct ParBlock([ParWord; u16usize(WORDS_PER_BLOCK)]);
 
 impl ParBlock {
   #[inline(always)]
-  fn new() -> Self {
-    Self([ParWord::default(); WORDS_PER_BLOCK])
+  const fn new() -> Self {
+    // FIXME(STABLE): Use default implementation
+    Self([ParWord([0; _]); u16usize(WORDS_PER_BLOCK)])
   }
 
   #[cfg(test)]
   #[inline(always)]
-  fn from_words(words: [u32; WORDS_PER_BLOCK]) -> Self {
-    let mut rslt = [ParWord::default(); WORDS_PER_BLOCK];
+  fn from_words(words: [u32; u16usize(WORDS_PER_BLOCK)]) -> Self {
+    let mut rslt = [ParWord::default(); _];
     for (from, to) in words.iter().zip(&mut rslt) {
       to.fill(*from);
     }
@@ -161,7 +165,7 @@ impl ParBlock {
   }
 
   #[inline(always)]
-  fn from_key_and_nonce(key: [u8; 32], nonce: [u8; 12]) -> Self {
+  const fn from_key_and_nonce(key: [u8; 32], nonce: [u8; 12]) -> Self {
     #[rustfmt::skip]
     let [
       k0, k1, k2, k3, k4, k5, k6, k7, k8, k9, k10, k11, k12, k13, k14, k15,
@@ -182,12 +186,15 @@ impl ParBlock {
       ParWord::from_elem(u32::from_le_bytes([k24, k25, k26, k27])),
       ParWord::from_elem(u32::from_le_bytes([k28, k29, k30, k31])),
       ParWord::from_array({
-        let mut idx: u32 = 0;
-        core::array::from_fn(|_| {
-          let rslt = idx;
+        // FIXME(STABLE): Use `array::from_fn`
+        let mut rslt = [0; u16usize(BLOCKS_LEN)];
+        let mut idx = 0;
+        #[expect(clippy::indexing_slicing, reason = "lack of constant indexing")]
+        while idx < BLOCKS_LEN {
+          rslt[u16usize(idx)] = u16u32(idx);
           idx = idx.wrapping_add(1);
-          rslt
-        })
+        }
+        rslt
       }),
       ParWord::from_elem(u32::from_le_bytes([n0, n1, n2, n3])),
       ParWord::from_elem(u32::from_le_bytes([n4, n5, n6, n7])),
@@ -206,8 +213,7 @@ impl ParBlock {
   // Not sure why an implementation would increase the nonces here.
   #[inline(always)]
   fn increment_counter(&mut self) {
-    // FIXME(STABLE): const { BLOCKS_LEN.try_into().unwrap() }
-    let blocks_len = ParWord::from_elem(u32::try_from(BLOCKS_LEN).unwrap_or_default());
+    let blocks_len = ParWord::from_elem(u16u32(BLOCKS_LEN));
     *self.block_counter_mut() = self.block_counter_mut().wrapping_add(&blocks_len);
   }
 
@@ -239,24 +245,25 @@ impl ParBlock {
 /// Represents the word position of one or more blocks
 #[cfg_attr(test, derive(Debug))]
 #[derive(Clone, Copy, Default, Eq, Ord, PartialEq, PartialOrd)]
-struct ParWord([u32; BLOCKS_LEN]);
+struct ParWord([u32; u16usize(BLOCKS_LEN)]);
 
 impl ParWord {
   #[inline(always)]
-  const fn from_array(array: [u32; BLOCKS_LEN]) -> Self {
+  const fn from_array(array: [u32; u16usize(BLOCKS_LEN)]) -> Self {
     Self(array)
   }
 
   #[inline(always)]
-  fn from_elem(n: u32) -> Self {
-    let mut rslt = Self::default();
+  const fn from_elem(n: u32) -> Self {
+    // FIXME(STABLE): Use default implementation
+    let mut rslt = Self([0; _]);
     rslt.fill(n);
     rslt
   }
 
   #[inline(always)]
   const fn fill(&mut self, n: u32) {
-    self.0 = [n; BLOCKS_LEN];
+    self.0 = [n; u16usize(BLOCKS_LEN)];
   }
 
   #[inline(always)]
@@ -379,7 +386,7 @@ mod tests {
     for _ in 0..WORDS_PER_BLOCK {
       let _ = this.u8_4();
     }
-    let mut results = [0u32; WORDS_PER_BLOCK];
+    let mut results = [0u32; _];
     for elem in results.iter_mut() {
       *elem = u32::from_le_bytes(this.u8_4());
     }
@@ -396,7 +403,7 @@ mod tests {
     let mut this = ChaCha20::from_seed([0u8; 32]).unwrap();
     assert_eq!(
       {
-        let mut array = [0; WORDS_PER_BLOCK];
+        let mut array = [0; _];
         for elem in &mut array {
           *elem = u32::from_le_bytes(this.u8_4());
         }
@@ -410,7 +417,7 @@ mod tests {
     );
     assert_eq!(
       {
-        let mut array = [0; WORDS_PER_BLOCK];
+        let mut array = [0; _];
         for elem in &mut array {
           *elem = u32::from_le_bytes(this.u8_4());
         }

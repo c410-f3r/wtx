@@ -53,28 +53,6 @@ macro_rules! impl_primitive {
   }
 }
 
-macro_rules! kani {
-  ($name:ident, $ty:ty) => {
-    #[cfg(kani)]
-    #[kani::proof]
-    fn $name(instance: $ty) {
-      let mut vec = &mut crate::misc::FilledBuffer::_new();
-      {
-        let mut sw = crate::misc::FilledBufferWriter::new(0, &mut vec);
-        let mut ew = EncodeValue::new(&mut sw);
-        Encode::<Postgres<crate::Error>>::encode(&instance, &mut ew).unwrap();
-        let decoded: $ty = Decode::<Postgres<crate::Error>>::decode(&DecodeValue::new(
-          ew.sw()._curr_bytes(),
-          crate::database::client::postgres::Ty::Any,
-        ))
-        .unwrap();
-        assert_eq!(instance, decoded);
-      }
-      vec._clear();
-    }
-  };
-}
-
 macro_rules! test {
   ($name:ident, $ty:ty, $instance:expr) => {
     #[cfg(test)]

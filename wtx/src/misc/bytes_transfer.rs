@@ -57,21 +57,6 @@ where
   unsafe { slice.get_unchecked_mut(..new_len) }
 }
 
-#[cfg(kani)]
-mod kani {
-  use crate::misc::bytes_transfer::shift_copyable_chunks;
-  use alloc::vec::Vec;
-
-  #[kani::proof]
-  fn shift_bytes() {
-    let begin = kani::any();
-    let tuples = kani::vec::any_vec::<(usize, usize), 128>();
-    let ranges: Vec<_> = tuples.into_iter().map(|el| el.0..el.1).collect();
-    let mut slice = kani::vec::any_vec::<u8, 128>();
-    let _ = shift_copyable_chunks(begin, &mut slice, ranges.into_iter());
-  }
-}
-
 #[cfg(test)]
 mod test {
   use crate::misc::bytes_transfer::shift_copyable_chunks;

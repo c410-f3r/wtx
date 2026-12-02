@@ -14,16 +14,16 @@ async fn main() -> wtx::Result<()> {
     let mut ws = autobahn_case_conn(case, host).await.unwrap();
     let (mut common, mut reader, mut writer) = ws.split_mut();
     loop {
-      let mut frame =
+      let frame =
         match reader.read_frame(&mut buffer, &mut common, WebSocketPayloadOrigin::Adaptive).await {
           Err(_err) => {
-            ws.write_frame(&mut Frame::new_fin(OpCode::Close, &mut []).unwrap()).await.unwrap();
+            ws.write_frame(Frame::new_fin(OpCode::Close, &mut []).unwrap()).await.unwrap();
             break;
           }
           Ok(elem) => elem,
         };
       match frame.op_code() {
-        OpCode::Binary | OpCode::Text => writer.write_frame(&mut common, &mut frame).await.unwrap(),
+        OpCode::Binary | OpCode::Text => writer.write_frame(&mut common, frame).await.unwrap(),
         OpCode::Close => break,
         _ => {}
       }

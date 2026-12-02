@@ -15,10 +15,10 @@ libfuzzer_sys::fuzz_target!(|data: (&[u8], &[u8])| {
     let _rslt3 = Datetime::<Utc>::from_timestamp_secs(i64::from_ne_bytes(bytes));
   }
 
-  for chunk in fmt.as_chunks::<2>().0.into_iter().copied() {
+  for chunk in fmt.as_chunks::<2>().0.iter().copied() {
     let Ok(token) = chunk.try_into() else {
       continue;
     };
-    let _rslt4 = Datetime::<Utc>::parse(&value, [token]);
+    let _rslt4 = Datetime::<Utc>::parse(value, [token]);
   }
 });

@@ -12,7 +12,7 @@ use core::{fmt::Debug, hint::cold_path, mem::MaybeUninit};
 ///            |         |           |          |             |
 ///            |         |           |          |             |-> capacity_ub
 ///            |         |           |          |
-///            |         |           |          |---------------> buffer.capacity()
+///            |         |           |          |---------------> buffer.cap()
 ///            |         |           |
 ///            |         |           |--------------------------> buffer.len()
 ///            |         |
@@ -43,8 +43,8 @@ impl BufStreamReader {
 
   /// Empty instance with a pre-allocated buffer.
   #[inline]
-  pub fn with_capacity(capacity: usize) -> crate::Result<Self> {
-    Ok(Self { buffer: VectorUsize::with_capacity(capacity)?, ..Self::new() })
+  pub fn with_capacity(cap: usize) -> crate::Result<Self> {
+    Ok(Self { buffer: VectorUsize::with_capacity(cap)?, ..Self::new() })
   }
 
   /// The antecedent (already consumed) region.
@@ -323,7 +323,7 @@ impl BufStreamReader {
       return Ok(());
     }
     let required_capacity = current_end_idx.wrapping_add(additional);
-    if self.buffer.capacity() >= required_capacity {
+    if self.buffer.cap() >= required_capacity {
       return Ok(());
     }
     if required_capacity <= capacity_ub {

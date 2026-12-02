@@ -79,8 +79,8 @@ where
 
   #[doc = capacity_doc!("StrUsize", "\"123\".chars()")]
   #[inline]
-  pub fn capacity(&self) -> L {
-    self.0.capacity()
+  pub fn cap(&self) -> L {
+    self.0.cap()
   }
 
   #[doc = clear_doc!("StrUsize", "\"123\".chars()")]
@@ -448,8 +448,8 @@ where
   }
 
   #[inline]
-  fn capacity(&self) -> Self::Len {
-    self.0.capacity()
+  fn cap(&self) -> Self::Len {
+    self.0.cap()
   }
 
   #[inline]

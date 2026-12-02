@@ -30,7 +30,7 @@ impl<T, const N: usize> ArrayVectorCopy<T, N>
 where
   T: Copy,
 {
-  /// See [`Self::capacity`].
+  /// See [`Self::cap`].
   pub const CAPACITY: usize = N;
 
   const INSTANCE_CHECK: () = {
@@ -141,8 +141,8 @@ where
 
   #[doc = capacity_doc!("ArrayVectorCopy::<_, 16>", "[1, 2, 3]")]
   #[inline]
-  pub fn capacity(&self) -> u8 {
-    self.0.capacity()
+  pub fn cap(&self) -> u8 {
+    self.0.cap()
   }
 
   #[doc = clear_doc!("ArrayVectorCopy::<_, 16>", "[1, 2, 3]")]

@@ -1,13 +1,13 @@
 use crate::{
   collections::{LinearStorageLen, ShortBoxSlice},
-  misc::{Lease, from_utf8_basic},
+  misc::{Lease, LeaseMut, from_utf8_basic},
 };
 use alloc::{boxed::Box, string::String, vec::Vec};
 use core::{
   borrow::Borrow,
   fmt::{Debug, Display, Formatter},
   hash::{Hash, Hasher},
-  ops::Deref,
+  ops::{Deref, DerefMut},
   str::{self, FromStr},
 };
 
@@ -27,10 +27,28 @@ impl<L> ShortBoxStr<L>
 where
   L: LinearStorageLen,
 {
+  /// Throws an error if the length is greater than the chosen capacity or `data` is not UTF-8,
+  #[inline]
+  pub fn from_box_bytes(data: Box<[u8]>) -> crate::Result<Self> {
+    let _str = from_utf8_basic(&data)?;
+    Ok(Self(ShortBoxSlice::from_box(data)?))
+  }
+
+  /// Constructs a new instance around the elements of `data`.
+  ///
+  /// # SAFETY
+  ///
+  /// * `data` must be within the bounds of the chosen capacity and `data` also must be UTF-8.
+  #[inline]
+  pub unsafe fn from_box_bytes_unchecked(data: Box<[u8]>) -> Self {
+    // SAFETY: Up to the user
+    Self(unsafe { ShortBoxSlice::from_box_unchecked(data) })
+  }
+
   /// Throws an error if the length is greater than the chosen capacity.
   #[inline]
-  pub fn from_box(data: Box<str>) -> crate::Result<Self> {
-    Ok(Self(ShortBoxSlice::new(data.into_boxed_bytes())?))
+  pub fn from_box_str(data: Box<str>) -> crate::Result<Self> {
+    Ok(Self(ShortBoxSlice::from_box(data.into_boxed_bytes())?))
   }
 
   /// As a string slice
@@ -58,6 +76,16 @@ where
 {
   #[inline]
   fn lease(&self) -> &str {
+    self
+  }
+}
+
+impl<L> LeaseMut<str> for ShortBoxStr<L>
+where
+  L: LinearStorageLen,
+{
+  #[inline]
+  fn lease_mut(&mut self) -> &mut str {
     self
   }
 }
@@ -112,6 +140,17 @@ where
   fn deref(&self) -> &Self::Target {
     // SAFETY: Constructors only accept strings
     unsafe { str::from_utf8_unchecked(&self.0) }
+  }
+}
+
+impl<L> DerefMut for ShortBoxStr<L>
+where
+  L: LinearStorageLen,
+{
+  #[inline]
+  fn deref_mut(&mut self) -> &mut Self::Target {
+    // SAFETY: Constructors only accept strings
+    unsafe { str::from_utf8_unchecked_mut(&mut self.0) }
   }
 }
 
@@ -257,7 +296,7 @@ where
 
   #[inline]
   fn try_from(value: Box<str>) -> Result<Self, Self::Error> {
-    Self::from_box(value)
+    Self::from_box_str(value)
   }
 }
 
@@ -269,7 +308,7 @@ where
 
   #[inline]
   fn try_from(value: String) -> Result<Self, Self::Error> {
-    Self::from_box(value.into())
+    Self::from_box_str(value.into())
   }
 }
 

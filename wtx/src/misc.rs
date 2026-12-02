@@ -31,6 +31,7 @@ mod utf8_errors;
 pub(crate) mod waiter;
 pub(crate) mod waiters;
 mod wrapper;
+mod write_zeros;
 
 use crate::collections::ShortStrU8;
 pub use ascii::*;
@@ -57,6 +58,7 @@ pub use try_arithmetic::*;
 pub use usize::Usize;
 pub use utf8_errors::{BasicUtf8Error, ExtUtf8Error, StdUtf8Error};
 pub use wrapper::Wrapper;
+pub use write_zeros::WriteZeros;
 
 /// Hashes a password using the `argon2` algorithm.
 #[cfg(feature = "argon2")]

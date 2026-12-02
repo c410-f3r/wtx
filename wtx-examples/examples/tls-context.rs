@@ -13,7 +13,7 @@ use wtx::{
 #[tokio::main]
 async fn main() -> wtx::Result<()> {
   // Secure connection with an encrypted secret key
-  let _enc_sk = TlsConfig::from_keys_der([], SecretSlice::new(&mut [][..])?)?;
+  let _enc_sk = TlsConfig::from_keys_der([], SecretSlice::from_mut(&mut [][..])?)?;
   // Unencrypted connection
   let _plaintext_ctx = TlsConfig::plaintext();
   // Secure connection with a plaintext secret key

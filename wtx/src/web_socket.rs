@@ -23,7 +23,7 @@ pub(crate) mod write_frame;
 
 use crate::{
   MAX_PAYLOAD_LEN,
-  collections::{SingleTypeStorage, VectorUsize},
+  collections::VectorUsize,
   misc::LeaseMut,
   net::{ConnectionState, Stream},
   rng::{SeedableRng as _, Xorshift64},
@@ -252,7 +252,7 @@ where
 
   /// Writes a frame to the stream.
   #[inline]
-  pub async fn write_frame<P>(&mut self, frame: &mut Frame<P>) -> crate::Result<()>
+  pub async fn write_frame<P>(&mut self, frame: Frame<P>) -> crate::Result<()>
   where
     P: LeaseMut<[u8]>,
   {
@@ -271,15 +271,14 @@ where
 
   /// Writes multiple frames to the stream.
   #[inline]
-  pub async fn write_frames<F, P>(
+  pub async fn write_frames<P>(
     &mut self,
-    frames: impl IntoIterator<Item = F>,
+    frames: impl IntoIterator<Item = Frame<P>>,
   ) -> crate::Result<()>
   where
-    F: LeaseMut<Frame<P>> + SingleTypeStorage<Item = P>,
     P: LeaseMut<[u8]>,
   {
-    write_frame::write_frames::<_, _, _, _, _, IS_CLIENT>(
+    write_frame::write_frames::<_, _, _, _, IS_CLIENT>(
       frames,
       self.nc_rsv1,
       &mut self.nc,

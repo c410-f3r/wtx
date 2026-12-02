@@ -61,11 +61,7 @@ async fn main() -> wtx::Result<()> {
   };
 
   let writer_fut = async {
-    stream_writer_writer
-      .lock()
-      .await
-      .write_frame(&mut Frame::new_fin(OpCode::Close, *b"Bye")?)
-      .await?;
+    stream_writer_writer.lock().await.write_frame(Frame::new_fin(OpCode::Close, *b"Bye")?).await?;
     wtx::Result::Ok(())
   };
 
