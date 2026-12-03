@@ -7,6 +7,37 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.53.0](https://github.com/c410-f3r/wtx/compare/wtx-v0.52.1...wtx-v0.53.0) - 2026-12-03
+
+### Added
+
+- [**breaking**] Add support for ML-KEM
+- [**breaking**] Add no-std executor
+- [**breaking**] Add DynVector
+- [**breaking**] Rework WebSocket
+- Add affected rows for database records
+- Allow RSA_PKCS1
+- [**breaking**] Fix #559
+- [**breaking**] Implement the decoding of form-data
+
+### Other
+
+- [**breaking**] Enable Kani tests in CI
+- Fix CI
+- Fix remaining ConnectionState occurrences
+- Expose more postgres types
+- Enable EKU server flag in clients
+- Make SimplePool use Waiters
+- Remove more CAs
+- Update web certificates
+- Update "zip"
+- Fix deadlock when a remote peer gracefully closes the connection
+- Make use of smaller vectors
+- Fix typo
+- Fix CI
+- Implement the memfd_secret syscall
+- Updates
+
 ## [0.52.1](https://github.com/c410-f3r/wtx/compare/wtx-v0.52.0...wtx-v0.52.1) - 2026-08-14
 
 ### Other
