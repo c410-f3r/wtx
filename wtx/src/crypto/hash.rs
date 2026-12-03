@@ -7,8 +7,6 @@ pub(crate) mod global;
 #[cfg(feature = "crypto-graviola")]
 mod graviola;
 pub(crate) mod hash_ty;
-#[cfg(feature = "crypto-ring")]
-mod ring;
 #[cfg(feature = "crypto-ruco")]
 mod ruco;
 

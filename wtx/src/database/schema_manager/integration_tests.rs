@@ -118,6 +118,7 @@ create_all_integration_tests!(
 
   generic:
     generic::all_tables_returns_the_number_of_tables_of_the_default_schema,
+    generic::repeatable_always_runs_on_every_migration,
     generic::rollback_works;
 
   // Schema

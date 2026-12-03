@@ -14,6 +14,7 @@ mod dyn_signing_output;
 mod hash;
 mod hkdf;
 mod hmac;
+mod kem;
 mod signing_key;
 mod signing_output;
 
@@ -24,7 +25,10 @@ pub use aead::{
 };
 pub use agreement::{
   Agreement, AgreementDummy,
-  global::{EcdhP256Global, EcdhP384Global, X25519Global},
+  global::{
+    EcdhP256Global, EcdhP384Global, P256MlKem768Global, X25519Global, X25519MlKem768Global,
+  },
+  hybrid::{Hybrid, HybridPk, HybridSs},
 };
 pub use crypto_error::CryptoError;
 pub use dyn_signing_key::DynSigningKey;
@@ -42,6 +46,7 @@ pub use hmac::{
   Hmac, HmacDummy,
   global::{HmacSha256Global, HmacSha384Global},
 };
+pub use kem::{Kem, KemDummy, global::MlKem768Global};
 pub use signing_key::{
   SigningKey, SigningKeyDummy,
   global::{
@@ -65,7 +70,7 @@ pub const MAX_HASH_LEN: usize = 48;
 pub const MAX_PK_LEN: usize = 97;
 
 /// A wrapper around external structures that don't implement `AsRef<[u8]>`.
-#[cfg(any(feature = "crypto-graviola", feature = "crypto-ruco"))]
+#[cfg(any(feature = "crypto-alr", feature = "crypto-graviola", feature = "crypto-ruco"))]
 #[derive(Debug)]
 pub struct AsRefWrapper<T>(T);
 
@@ -97,6 +102,8 @@ _create_wrappers!(
   // Hmac
   HmacSha256Alr<>(aws_lc_rs::hmac::Context),
   HmacSha384Alr<>(aws_lc_rs::hmac::Context),
+  // Kem
+  MlKem768Alr<>(aws_lc_rs::kem::DecapsulationKey),
   // Signature
   #[derive(Default)]
   EcdsaP256Alr<>(),
@@ -140,6 +147,8 @@ _create_wrappers!(
   // Hmac
   HmacSha256Graviola<>(graviola::hashing::hmac::Hmac<graviola::hashing::Sha256>),
   HmacSha384Graviola<>(graviola::hashing::hmac::Hmac<graviola::hashing::Sha384>),
+  // Kem
+  MlKem768Graviola<>(graviola::key_agreement::mlkem768::DecapKey),
   // Signature
   #[derive(Default)]
   EcdsaP256Graviola<>(),
@@ -155,51 +164,6 @@ _create_wrappers!(
   Ed25519SigningKeyGraviola<>(graviola::signing::eddsa::Ed25519SigningKey),
   RsaPkcs1SigningKeyGraviola<>((HashTy, graviola::signing::rsa::SigningKey)),
   RsaPssSigningKeyGraviola<>((HashTy, graviola::signing::rsa::SigningKey)),
-);
-
-#[cfg(feature = "crypto-ring")]
-_create_wrappers!(
-  // Aead
-  #[derive(Default)]
-  Aes128GcmRing<>(),
-  #[derive(Default)]
-  Aes256GcmRing<>(),
-  #[derive(Default)]
-  Chacha20Poly1305Ring<>(),
-  // Agreement
-  EcdhP256Ring<>(ring::agreement::EphemeralPrivateKey),
-  EcdhP384Ring<>(ring::agreement::EphemeralPrivateKey),
-  X25519Ring<>(ring::agreement::EphemeralPrivateKey),
-  // Hash
-  #[derive(Clone)]
-  Sha1Ring<>(ring::digest::Context),
-  #[derive(Clone)]
-  Sha256Ring<>(ring::digest::Context),
-  #[derive(Clone)]
-  Sha384Ring<>(ring::digest::Context),
-  #[derive(Clone)]
-  Sha512Ring<>(ring::digest::Context),
-  // Hkdf
-  HkdfSha256Ring<>(ring::hkdf::Prk),
-  HkdfSha384Ring<>(ring::hkdf::Prk),
-  // Hmac
-  HmacSha256Ring<>(ring::hmac::Context),
-  HmacSha384Ring<>(ring::hmac::Context),
-  // Signature
-  #[derive(Default)]
-  EcdsaP256Ring<>(),
-  #[derive(Default)]
-  EcdsaP384Ring<>(),
-  #[derive(Default)]
-  Ed25519Ring<>(),
-  #[derive(Default)]
-  RsaPssRing<>(),
-  // Signing Key
-  EcdsaP256SigningKeyRing<>(ring::signature::EcdsaKeyPair),
-  EcdsaP384SigningKeyRing<>(ring::signature::EcdsaKeyPair),
-  Ed25519SigningKeyRing<>(ring::signature::Ed25519KeyPair),
-  RsaPkcs1SigningKeyRing<>((HashTy, ring::signature::RsaKeyPair)),
-  RsaPssSigningKeyRing<>((HashTy, ring::signature::RsaKeyPair)),
 );
 
 #[cfg(feature = "crypto-ruco")]
@@ -230,6 +194,8 @@ _create_wrappers!(
   // Hmac
   HmacSha256Ruco<>(::hmac::Hmac<sha2::Sha256>),
   HmacSha384Ruco<>(::hmac::Hmac<sha2::Sha384>),
+  // Kem
+  MlKem768Ruco<>(ml_kem::ml_kem_768::DecapsulationKey),
   // Signature
   #[derive(Default)]
   EcdsaP256Ruco<>(),
@@ -360,6 +326,6 @@ pub enum RsaPssSigningKeyRuco {
 #[expect(clippy::panic, reason = "dummy structures should not be called")]
 fn dummy_crypto_call() -> ! {
   panic!(
-    "An operation required a crypto algorithm but no crypto backend was selected! You can, for example, enable the `crypto-ring` feature."
+    "An operation required a crypto algorithm but no crypto backend was selected! You can, for example, enable the `crypto-alr` feature."
   );
 }

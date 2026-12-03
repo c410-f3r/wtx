@@ -4,7 +4,7 @@ use crate::{
   database::{
     Database, DatabaseTy, FromRecords,
     db_client::DbClient,
-    schema_manager::{DbMigration, Uid, UserMigration, UserMigrationGroup, VERSION},
+    schema_manager::{DbMigration, Repeatability, Uid, UserMigration, UserMigrationGroup, VERSION},
   },
   misc::Lease,
 };
@@ -67,13 +67,21 @@ where
   buffer_cmd.clear();
 
   for migration in migrations {
+    let repeatability = match migration.repeatability() {
+      Some(Repeatability::Always) => "0",
+      Some(Repeatability::OnChecksumChange) => "1",
+      None => "NULL",
+    };
     buffer_cmd
       .write_fmt(format_args!(
         "INSERT INTO {schema_prefix}_wtx_migration (
-          uid, _wtx_migration_mg_uid, checksum, name
+          uid, _wtx_migration_mg_uid, checksum, name, repeatability
         ) VALUES (
-          {m_uid}, {mg_uid}, '{m_checksum}', '{m_name}'
-        );",
+          {m_uid}, {mg_uid}, '{m_checksum}', '{m_name}', {repeatability}
+        ) ON CONFLICT (uid, _wtx_migration_mg_uid) DO UPDATE SET
+          checksum = EXCLUDED.checksum,
+          name = EXCLUDED.name,
+          repeatability = EXCLUDED.repeatability;",
         m_checksum = migration.checksum(),
         m_name = migration.name(),
         m_uid = migration.uid(),

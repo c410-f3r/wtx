@@ -24,7 +24,7 @@ Many things that generally improve performance are used in the project, to name 
 
 1. **Manual Vectorization**: When an algorithm is known for processing large amounts of data, several experiments are performed to analyze the best way to split loops in order to allow the compiler to take advantage of SIMD instructions.
 2. **Memory Allocation**: Whenever possible, all structures related to heap allocations are only created at the instantiation level. 
-3. **Fewer Dependencies**: No third-party is injected by default. In other words, additional dependencies are up to the user through the selection of Cargo features, which decreases the compilation time of full builds. For example, you can see the mere 7 dependencies required by the PostgreSQL client using `cargo tree -e normal --features crypto-ring,postgres`.
+3. **Fewer Dependencies**: No third-party is injected by default. In other words, additional dependencies are up to the user through the selection of Cargo features, which decreases the compilation time of full builds. For example, you can see the mere 5 dependencies required by the PostgreSQL client using `cargo tree -e normal --features _hack,crypto-alr,postgres`.
 4. **Vectored and Buffered IO**: Instead of writing a single chunk of data and waiting for it to be sent, multiple chunks are gathered and transmitted in a single operation whenever possible.
 
 ## Connection Management
@@ -109,6 +109,7 @@ List of implemented RFCs.
 | `multipart/form-data`    | <https://datatracker.ietf.org/doc/html/rfc7578> |
 | `PEM`                    | <https://datatracker.ietf.org/doc/html/rfc7468> |
 | `PKCS#8`                 | <https://datatracker.ietf.org/doc/html/rfc5208> |
+| `PQ/T Hybrids (TLS 1.3)` | <https://datatracker.ietf.org/doc/html/rfc10024> |
 | `RSASSA-PSS`             | <https://datatracker.ietf.org/doc/html/rfc4055> |
 | `SMTP (Client)`          | <https://datatracker.ietf.org/doc/html/rfc5321> |
 | `TLS 1.3`                | <https://datatracker.ietf.org/doc/html/rfc9846> |

@@ -10,7 +10,7 @@ use crate::{
     TlsBuffer, TlsConfig, TlsCtx, TlsCtxSk, TlsError, TlsStream,
     key_schedule::KeySchedule,
     misc::{
-      fetch_rec_from_stream, manage_err_handshake, post_handshake_dec_error,
+      build_header, fetch_rec_from_stream, manage_err_handshake, post_handshake_dec_error,
       pre_handshake_dec_error, server_sig_msg, write_payloads,
     },
     protocol::{
@@ -21,7 +21,6 @@ use crate::{
       finished::Finished,
       handshake::Handshake,
       key_share_entry::KeyShareEntry,
-      record::Record,
       server_hello::ServerHello,
     },
     read_record_info::ReadRecordInfo,
@@ -397,28 +396,35 @@ where
       ));
     };
     let legacy_session_id = *client_hello.legacy_session_id();
-    let agreement = key_share.group().agreement(&mut self.rng)?;
-    let ephemeral_pk = agreement.public_key()?;
-    let secret = agreement.diffie_hellman::<false>(key_share.opaque())?;
-    let writer_buffer = &mut self.buffer.writer_buffer;
-    let server_hello_rec = Record::new(
-      RecordContentTy::Handshake,
-      ProtocolVersion::Tls12,
-      Handshake::new(
-        HandshakeTy::ServerHello,
-        ServerHello::new(
-          cipher_suite,
-          false,
-          KeyShareEntry::new(key_share.group(), ephemeral_pk.as_ref()),
-          legacy_session_id,
-          &mut self.rng,
-        ),
+    let named_group = key_share.group();
+    let agreement = named_group.agreement(&mut self.rng)?;
+    let (ephemeral_pk, secret) = agreement.server_exchange(key_share.opaque(), &mut self.rng)?;
+    drop(client_hello);
+    let server_hello = Handshake::new(
+      HandshakeTy::ServerHello,
+      ServerHello::new(
+        cipher_suite,
+        false,
+        KeyShareEntry::new(named_group, ephemeral_pk.as_ref()),
+        legacy_session_id,
+        &mut self.rng,
       ),
     );
+    let (reader_buffer, writer_buffer) =
+      (&mut self.buffer.reader_buffer, &mut self.buffer.writer_buffer);
+    reader_buffer.clear();
+    let server_hello_buffer = reader_buffer.buffer_mut();
+    server_hello.encode(&mut TlsEncodeWrapper::from_buffer(server_hello_buffer))?;
+    self.transcript_hash.update(server_hello_buffer);
     writer_buffer.clear();
-    server_hello_rec.encode(&mut TlsEncodeWrapper::from_buffer(writer_buffer))?;
-    self.transcript_hash.update(writer_buffer.get(5..).unwrap_or_default());
+    let max_fragment_length_send = usize::from(self.max_fragment_length_send).max(1);
+    for chunk in server_hello_buffer.chunks(max_fragment_length_send) {
+      let len = u16::try_from(chunk.len())?;
+      let header = build_header(RecordContentTy::Handshake, len);
+      let _ = writer_buffer.extend_from_copyable_slices([header.as_slice(), chunk])?;
+    }
     writer_buffer.extend_from_copyable_slice(&CHANGE_CIPHER_SPEC)?;
+    reader_buffer.clear();
     self
       .key_schedule
       .handshake_secret::<false>(secret.as_ref(), &self.transcript_hash.clone().finalize())?;

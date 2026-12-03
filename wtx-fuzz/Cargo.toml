@@ -40,7 +40,7 @@ path = "x509.rs"
 
 [dependencies]
 libfuzzer-sys = { version = "0.4" }
-wtx = { default-features = false, features = ["arbitrary", "asn1", "crypto-ring", "http-cookie", "std", "web-socket", "x509"], path = "../wtx" }
+wtx = { default-features = false, features = ["_hack", "arbitrary", "asn1", "crypto-alr", "http-cookie", "std", "web-socket", "x509"], path = "../wtx" }
 
 [package]
 edition = "2024"

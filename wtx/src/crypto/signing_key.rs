@@ -3,8 +3,6 @@ mod alr;
 pub(crate) mod global;
 #[cfg(feature = "crypto-graviola")]
 mod graviola;
-#[cfg(feature = "crypto-ring")]
-mod ring;
 #[cfg(feature = "crypto-ruco")]
 mod ruco;
 

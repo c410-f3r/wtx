@@ -1,3 +1,9 @@
+// A hack somehow.
+//
+// Place this file inside the `runner` directory of `boringssl` (`ln -sn`) and then invoke
+// `go test` to get a list of applicable tests that should live inside `boringssl-config.rs`. As
+// such, the tests of `boringssl-config.rs` shouldn't be manually modified without this script.
+
 package runner
 
 import (
@@ -123,8 +129,8 @@ func TestNames(t *testing.T) {
 		"PAKE",
 		// QUIC is not implemented
 		"QUIC",
-		// Post Quantum is not implemented
-		"MLKEM", "ML-DSA-", "PostQuantum", "cnsa1-202603", "cnsa2-202603", "cnsa202407",
+		// Post Quantum has basic support
+		"MLKEM1024", "ML-DSA-", "PostQuantum", "TwoMLKEMs", "cnsa1-202603", "cnsa2-202603", "cnsa202407",
 		// Raw public key is not implemented
 		"RawPublicKey", "RPK",
 		// Resumption
@@ -142,7 +148,7 @@ func TestNames(t *testing.T) {
 		"JDK11",
 
 		// Unsupported signatures
-		"ECDSA_P521", "*RSA_PKCS1_SHA256_LEGACY*", "RSA_PKCS1_SHA512", "RSA_PSS_SHA512",
+		"ECDSA_P521", "RSA_PKCS1_SHA256_LEGACY", "RSA_PKCS1_SHA512", "RSA_PSS_SHA512",
 		// Unsupported key exchanges
 		"Kyber", "P-521",
 

@@ -49,6 +49,9 @@ pub enum Error {
   CryptoCommonInvalidLength(crypto_common::InvalidLength),
   #[cfg(feature = "crypto-ruco")]
   #[doc = associated_element_doc!()]
+  CryptoCommonInvalidKey(crypto_common::InvalidKey),
+  #[cfg(feature = "crypto-ruco")]
+  #[doc = associated_element_doc!()]
   EllipticCurve(elliptic_curve::Error),
   #[cfg(feature = "embassy-net")]
   #[doc = associated_element_doc!()]

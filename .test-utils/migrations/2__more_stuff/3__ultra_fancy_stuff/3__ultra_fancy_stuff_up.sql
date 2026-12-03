@@ -1,0 +1,3 @@
+CREATE OR REPLACE PROCEDURE something() LANGUAGE SQL AS $$ $$;
+
+INSERT INTO coffee(id) VALUES ((SELECT COALESCE(MAX(id), 0) + 1 FROM coffee));

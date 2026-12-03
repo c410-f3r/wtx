@@ -15,7 +15,7 @@ pin-project-lite = { default-features = false, optional = true, version = "0.2" 
 portable-atomic = { default-features = false, optional = true, version = "1.0" }
 portable-atomic-util = { default-features = false, optional = true, version = "0.2" }
 quick-protobuf = { default-features = false, optional = true, version = "0.8" }
-ring = { default-features = false, optional = true, version = "0.17" }
+quick-xml = { default-features = false, optional = true, version = "0.42" }
 rust_decimal = { default-features = false, optional = true, version = "1.0" }
 serde = { default-features = false, optional = true, version = "1.0" }
 serde_json = { default-features = false, optional = true, version = "1.0" }
@@ -43,11 +43,11 @@ elliptic-curve = { default-features = false, optional = true, version = "0.14" }
 getrandom = { default-features = false, optional = true, version = "0.4" }
 hkdf = { default-features = false, optional = true, version = "0.13" }
 hmac = { default-features = false, optional = true, version = "0.13" }
+ml-kem = { default-features = false, optional = true, version = "0.3" }
 p256 = { default-features = false, optional = true, version = "0.14" }
 p384 = { default-features = false, optional = true, version = "0.14" }
 pkcs1 = { default-features = false, optional = true, version = "0.8" }
 pkcs8 = { default-features = false, optional = true, version = "0.11" }
-quick-xml = { default-features = false, optional = true, version = "0.42" }
 rand_core = { default-features = false, optional = true, version = "0.10" }
 rsa = { default-features = false, optional = true, version = "0.10" }
 sha1 = { default-features = false, optional = true, version = "0.11" }
@@ -58,7 +58,7 @@ spki = { default-features = false, optional = true, version = "0.8" }
 x25519-dalek = { default-features = false, optional = true, version = "3.0" }
 
 [dev-dependencies]
-wtx = { default-features = false, features = ["crypto-ring", "macros", "std"], path = "." }
+wtx = { default-features = false, features = ["crypto-alr", "_hack", "macros", "std"], path = "." }
 
 [features]
 32-tuple-impls = []
@@ -89,6 +89,7 @@ crypto-ruco = [
   "dep:elliptic-curve",
   "dep:hkdf",
   "dep:hmac",
+  "dep:ml-kem",
   "dep:p256",
   "p256?/arithmetic",
   "p256?/ecdh",
@@ -112,7 +113,6 @@ crypto-ruco = [
   "dep:spki",
   "dep:x25519-dalek",
 ]
-crypto-ring = ["crypto", "dep:ring", "ring?/alloc"]
 database = []
 database-tests = ["macros", "postgres", "schema-manager-dev"]
 default = []
@@ -160,7 +160,7 @@ sha3 = ["dep:sha3"]
 simdutf8 = ["dep:simdutf8"]
 smtp = []
 socket2 = ["dep:socket2", "socket2?/all", "std"]
-std = ["foldhash?/std", "httparse?/std", "memchr?/std", "ring?/std", "simdutf8?/std", "wtx-macros?/std", "zlib-rs?/std"]
+std = ["foldhash?/std", "httparse?/std", "memchr?/std", "simdutf8?/std", "wtx-macros?/std", "zlib-rs?/std"]
 tls = ["x509"]
 tokio = ["pin-project-lite", "dep:tokio", "tokio?/io-util", "tokio?/net", "tokio?/rt", "std", "tokio?/sync", "tokio?/time"]
 tracing = ["dep:tracing", "tracing?/attributes"]

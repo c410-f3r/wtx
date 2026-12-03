@@ -1,7 +1,6 @@
 use crate::crypto::Hmac;
 
 type HmacSha256Ty = cfg_select! {
-  feature = "crypto-ring" => crate::crypto::HmacSha256Ring,
   feature = "crypto-graviola" => crate::crypto::HmacSha256Graviola,
   feature = "crypto-alr" => crate::crypto::HmacSha256Alr,
   feature = "crypto-ruco" => crate::crypto::HmacSha256Ruco,
@@ -9,7 +8,6 @@ type HmacSha256Ty = cfg_select! {
 };
 
 type HmacSha384Ty = cfg_select! {
-  feature = "crypto-ring" => crate::crypto::HmacSha384Ring,
   feature = "crypto-graviola" => crate::crypto::HmacSha384Graviola,
   feature = "crypto-alr" => crate::crypto::HmacSha384Alr,
   feature = "crypto-ruco" => crate::crypto::HmacSha384Ruco,

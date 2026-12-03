@@ -1,5 +1,8 @@
 use crate::{
-  crypto::{Agreement, CryptoError, EcdhP256Alr, EcdhP384Alr, X25519Alr},
+  crypto::{
+    Agreement, CryptoError, EcdhP256Alr, EcdhP384Alr, X25519Alr,
+    agreement::traditional_server_exchange,
+  },
   rng::CryptoRng,
 };
 use aws_lc_rs::{
@@ -47,6 +50,18 @@ impl Agreement for EcdhP256Alr {
   fn public_key(&self) -> crate::Result<Self::PublicKey> {
     Ok(self.0.compute_public_key().map_err(|_err| CryptoError::PublicKeyAgreementError)?)
   }
+
+  #[inline]
+  fn server_exchange<RNG>(
+    self,
+    client_pk: &[u8],
+    _: &mut RNG,
+  ) -> crate::Result<(Self::PublicKey, Self::SharedSecret)>
+  where
+    RNG: CryptoRng,
+  {
+    traditional_server_exchange(self, client_pk)
+  }
 }
 
 impl Agreement for EcdhP384Alr {
@@ -86,6 +101,18 @@ impl Agreement for EcdhP384Alr {
   fn public_key(&self) -> crate::Result<Self::PublicKey> {
     Ok(self.0.compute_public_key().map_err(|_err| CryptoError::PublicKeyAgreementError)?)
   }
+
+  #[inline]
+  fn server_exchange<RNG>(
+    self,
+    client_pk: &[u8],
+    _: &mut RNG,
+  ) -> crate::Result<(Self::PublicKey, Self::SharedSecret)>
+  where
+    RNG: CryptoRng,
+  {
+    traditional_server_exchange(self, client_pk)
+  }
 }
 
 impl Agreement for X25519Alr {
@@ -121,5 +148,17 @@ impl Agreement for X25519Alr {
   #[inline]
   fn public_key(&self) -> crate::Result<Self::PublicKey> {
     Ok(self.0.compute_public_key().map_err(|_err| CryptoError::PublicKeyAgreementError)?)
+  }
+
+  #[inline]
+  fn server_exchange<RNG>(
+    self,
+    client_pk: &[u8],
+    _: &mut RNG,
+  ) -> crate::Result<(Self::PublicKey, Self::SharedSecret)>
+  where
+    RNG: CryptoRng,
+  {
+    traditional_server_exchange(self, client_pk)
   }
 }
