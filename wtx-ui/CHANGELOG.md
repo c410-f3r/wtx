@@ -7,6 +7,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.9.0](https://github.com/c410-f3r/wtx/compare/wtx-ui-v0.8.3...wtx-ui-v0.9.0) - 2026-12-03
+
+### Added
+
+- [**breaking**] Add support for ML-KEM
+- [**breaking**] Add DynVector
+- [**breaking**] Fix #559
+- [**breaking**] Implement the decoding of form-data
+
+### Other
+
+- [**breaking**] Enable Kani tests in CI
+- Enable EKU server flag in clients
+- Implement the memfd_secret syscall
+
 ## [0.8.3](https://github.com/c410-f3r/wtx/compare/wtx-ui-v0.8.2...wtx-ui-v0.8.3) - 2026-08-14
 
 ### Other
