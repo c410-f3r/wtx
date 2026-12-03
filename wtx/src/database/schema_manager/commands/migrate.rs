@@ -4,8 +4,8 @@ use crate::{
   database::{
     DatabaseTy,
     schema_manager::{
-      Commands, DbMigration, MigrationStatus, SchemaManagement, SchemaManagerError, UserMigration,
-      UserMigrationGroup, VERSION,
+      Commands, DbMigration, MigrationStatus, Repeatability, SchemaManagement, SchemaManagerError,
+      UserMigration, UserMigrationGroup, VERSION,
     },
   },
   misc::{Lease, Usize},
@@ -138,7 +138,6 @@ where
   {
     let filtered_by_db = Self::filter_by_db(user_migrations);
     Self::do_validate(buffer_db_migrations, filtered_by_db.clone())?;
-    let curr_applied_migrations;
     let curr_last_db_migration_uid = filtered_by_db.clone().last().map(UserMigration::uid);
     let prev_db_migrations = Usize::from(buffer_db_migrations.len()).into_u64();
     let mut prev_last_db_migration_uid = None;
@@ -152,14 +151,18 @@ where
           .into(),
         );
       }
-      let to_apply = filtered_by_db.filter(move |el| el.uid() > last_db_mig.uid());
-      curr_applied_migrations = Usize::from(to_apply.clone().count()).into();
       prev_last_db_migration_uid = Some(last_db_mig.uid());
-      self.executor.insert_migrations(buffer_cmd, mg, to_apply).await?;
-    } else {
-      curr_applied_migrations = Usize::from(filtered_by_db.clone().count()).into();
-      self.executor.insert_migrations(buffer_cmd, mg, filtered_by_db).await?;
     }
+    let last_db_migration_uid = buffer_db_migrations.last().map(DbMigration::uid);
+    let to_apply = filtered_by_db.filter(|el| match el.repeatability() {
+      Some(Repeatability::Always) => true,
+      Some(Repeatability::OnChecksumChange) => {
+        should_apply_on_checksum_change(buffer_db_migrations, el)
+      }
+      None => last_db_migration_uid.is_none_or(|uid| el.uid() > uid),
+    });
+    let curr_applied_migrations = Usize::from(to_apply.clone().count()).into();
+    self.executor.insert_migrations(buffer_cmd, mg, to_apply).await?;
     buffer_db_migrations.clear();
     Ok(MigrationStatus {
       curr_applied_migrations,
@@ -193,5 +196,25 @@ where
       )?
     );
     Ok(())
+  }
+}
+
+fn should_apply_on_checksum_change<DBS, S>(
+  db_migrations: &[DbMigration],
+  migration: &UserMigration<DBS, S>,
+) -> bool
+where
+  DBS: Lease<[DatabaseTy]>,
+  S: Lease<str>,
+{
+  match db_migrations.binary_search_by(|el| el.uid().cmp(&migration.uid())) {
+    Ok(idx) => {
+      if let Some(db_migration) = db_migrations.get(idx) {
+        db_migration.checksum() != migration.checksum()
+      } else {
+        false
+      }
+    }
+    Err(_) => true,
   }
 }

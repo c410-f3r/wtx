@@ -4,15 +4,15 @@
 
 # WTX
 
-$rt test-with-features wtx grpc-server,crypto-ring
+$rt test-with-features wtx grpc-server,crypto-alr,_hack
 $rt test-with-features wtx hashbrown
 $rt test-with-features wtx http
-$rt test-with-features wtx http2-client-pool,crypto-ring
+$rt test-with-features wtx http2-client-pool,crypto-alr,_hack
 $rt test-with-features wtx http-cookie
 $rt test-with-features wtx http-cookie-secure
-$rt test-with-features wtx http-session,crypto-ring
-$rt test-with-features wtx http2,crypto-ring
-$rt test-with-features wtx http2-server-framework,crypto-ring
+$rt test-with-features wtx http-session,crypto-alr,_hack
+$rt test-with-features wtx http2,crypto-alr,_hack
+$rt test-with-features wtx http2-server-framework,crypto-alr,_hack
 $rt test-with-features wtx httparse
 $rt test-with-features wtx libc
 $rt test-with-features wtx macros
@@ -30,4 +30,4 @@ $rt test-with-features wtx rand_core
 $rt test-with-features wtx rust_decimal
 $rt test-with-features wtx schema-manager
 $rt test-with-features wtx schema-manager-dev
-$rt test-with-features wtx secret,crypto-ring
+$rt test-with-features wtx secret,crypto-alr,_hack

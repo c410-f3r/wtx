@@ -345,7 +345,7 @@ where
       self.key_schedule.set_cipher_suite(server_hello.cipher_suite());
       self.key_schedule.early_secret()?;
     }
-    let shared_secret = secret.diffie_hellman::<true>(server_hello.key_share().opaque())?;
+    let shared_secret = secret.diffie_hellman(server_hello.key_share().opaque())?;
     self.transcript_hash = self.key_schedule.cipher_suite().hash_new();
     self.transcript_hash.update(self.buffer.writer_buffer.get(5..).unwrap_or_default());
     self.transcript_hash.update(self.buffer.reader_buffer.filled().get(range).unwrap_or_default());
@@ -479,8 +479,13 @@ where
   ) -> crate::Result<ArrayVectorU8<NamedGroupAgreement, { NamedGroup::len() }>> {
     _trace!("Write CH");
     let mut secrets = ArrayVectorU8::new();
-    for named_group in &self.config.lease().inner.supported_groups.named_group_list {
-      secrets.push(named_group.agreement(&mut self.rng)?)?;
+    let mut named_groups = self.config.lease().inner.supported_groups.named_group_list.iter();
+    if let Some(first) = named_groups.next() {
+      secrets.push(first.agreement(&mut self.rng)?)?;
+      if let Some(second) = named_groups.find(|el| el.is_post_quantum() != first.is_post_quantum())
+      {
+        secrets.push(second.agreement(&mut self.rng)?)?;
+      }
     }
     let handshake = Handshake::new(
       HandshakeTy::ClientHello,

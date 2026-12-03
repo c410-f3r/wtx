@@ -18,7 +18,6 @@ $rt test-with-features wtx crossbeam-channel
 $rt test-with-features wtx crypto
 $rt test-with-features wtx crypto-alr,_hack
 $rt test-with-features wtx crypto-graviola
-$rt test-with-features wtx crypto-ring
 $rt test-with-features wtx crypto-ruco
 $rt test-with-features wtx database
 $rt test-with-features wtx database-tests
@@ -30,4 +29,4 @@ $rt test-with-features wtx executor
 $rt test-with-features wtx foldhash
 $rt test-with-features wtx getrandom
 $rt test-with-features wtx grpc
-$rt test-with-features wtx grpc-client,crypto-ring
+$rt test-with-features wtx grpc-client,crypto-alr,_hack

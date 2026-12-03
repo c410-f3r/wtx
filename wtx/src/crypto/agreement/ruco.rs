@@ -1,5 +1,8 @@
 use crate::{
-  crypto::{Agreement, AsRefWrapper, CryptoError, EcdhP256Ruco, EcdhP384Ruco, X25519Ruco},
+  crypto::{
+    Agreement, AsRefWrapper, CryptoError, EcdhP256Ruco, EcdhP384Ruco, X25519Ruco,
+    agreement::traditional_server_exchange,
+  },
   rng::CryptoRng,
 };
 use crypto_common::Generate as _;
@@ -31,6 +34,18 @@ impl Agreement for EcdhP256Ruco {
   #[inline]
   fn public_key(&self) -> crate::Result<Self::PublicKey> {
     Ok(p256::Sec1Point::from(&self.0.public_key()))
+  }
+
+  #[inline]
+  fn server_exchange<RNG>(
+    self,
+    client_pk: &[u8],
+    _: &mut RNG,
+  ) -> crate::Result<(Self::PublicKey, Self::SharedSecret)>
+  where
+    RNG: CryptoRng,
+  {
+    traditional_server_exchange(self, client_pk)
   }
 }
 
@@ -69,6 +84,18 @@ impl Agreement for EcdhP384Ruco {
   fn public_key(&self) -> crate::Result<Self::PublicKey> {
     Ok(p384::Sec1Point::from(self.0.public_key()))
   }
+
+  #[inline]
+  fn server_exchange<RNG>(
+    self,
+    client_pk: &[u8],
+    _: &mut RNG,
+  ) -> crate::Result<(Self::PublicKey, Self::SharedSecret)>
+  where
+    RNG: CryptoRng,
+  {
+    traditional_server_exchange(self, client_pk)
+  }
 }
 
 impl AsRef<[u8]> for AsRefWrapper<p384::ecdh::SharedSecret> {
@@ -102,6 +129,18 @@ impl Agreement for X25519Ruco {
   #[inline]
   fn public_key(&self) -> crate::Result<Self::PublicKey> {
     Ok(x25519_dalek::PublicKey::from(&self.0))
+  }
+
+  #[inline]
+  fn server_exchange<RNG>(
+    self,
+    client_pk: &[u8],
+    _: &mut RNG,
+  ) -> crate::Result<(Self::PublicKey, Self::SharedSecret)>
+  where
+    RNG: CryptoRng,
+  {
+    traditional_server_exchange(self, client_pk)
   }
 }
 

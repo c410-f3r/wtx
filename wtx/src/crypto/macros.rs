@@ -1,4 +1,4 @@
-#[cfg(any(feature = "crypto-alr", feature = "crypto-ring"))]
+#[cfg(feature = "crypto-alr")]
 macro_rules! common_aead_functions {
   () => {
     #[inline]
@@ -35,7 +35,7 @@ macro_rules! common_aead_functions {
   };
 }
 
-#[cfg(any(feature = "crypto-alr", feature = "crypto-ring"))]
+#[cfg(feature = "crypto-alr")]
 macro_rules! common_hkdf_functions {
   ($krate:ident) => {
     #[inline]

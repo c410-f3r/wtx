@@ -3,8 +3,7 @@ mod alr;
 pub(crate) mod global;
 #[cfg(feature = "crypto-graviola")]
 mod graviola;
-#[cfg(feature = "crypto-ring")]
-mod ring;
+pub(crate) mod hybrid;
 #[cfg(feature = "crypto-ruco")]
 mod ruco;
 
@@ -28,6 +27,16 @@ pub trait Agreement: Sized {
 
   /// Associated public key of an ephemeral secret
   fn public_key(&self) -> crate::Result<Self::PublicKey>;
+
+  /// Server-side exchange that produces the key share that must be sent to the client and
+  /// the shared secret.
+  fn server_exchange<RNG>(
+    self,
+    client_pk: &[u8],
+    rng: &mut RNG,
+  ) -> crate::Result<(Self::PublicKey, Self::SharedSecret)>
+  where
+    RNG: CryptoRng;
 }
 
 /// Dummy [`Agreement`] implementation used when no backend is enabled.
@@ -59,4 +68,30 @@ where
   fn public_key(&self) -> crate::Result<Self::PublicKey> {
     dummy_crypto_call();
   }
+
+  #[inline]
+  fn server_exchange<RNG>(
+    self,
+    _: &[u8],
+    _: &mut RNG,
+  ) -> crate::Result<(Self::PublicKey, Self::SharedSecret)>
+  where
+    RNG: CryptoRng,
+  {
+    dummy_crypto_call();
+  }
+}
+
+#[cfg(any(feature = "crypto-alr", feature = "crypto-graviola", feature = "crypto-ruco"))]
+#[inline]
+fn traditional_server_exchange<A>(
+  agreement: A,
+  client_pk: &[u8],
+) -> crate::Result<(A::PublicKey, A::SharedSecret)>
+where
+  A: Agreement,
+{
+  let pk = agreement.public_key()?;
+  let ss = agreement.diffie_hellman(client_pk)?;
+  Ok((pk, ss))
 }

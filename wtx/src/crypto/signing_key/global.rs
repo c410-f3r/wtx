@@ -4,7 +4,6 @@ use crate::{
 };
 
 type EcdsaP256SigningKeyTy = cfg_select! {
-  feature = "crypto-ring" => crate::crypto::EcdsaP256SigningKeyRing,
   feature = "crypto-graviola" => crate::crypto::EcdsaP256SigningKeyGraviola,
   feature = "crypto-alr" => crate::crypto::EcdsaP256SigningKeyAlr,
   feature = "crypto-ruco" => crate::crypto::EcdsaP256SigningKeyRuco,
@@ -12,7 +11,6 @@ type EcdsaP256SigningKeyTy = cfg_select! {
 };
 
 type EcdsaP384SigningKeyTy = cfg_select! {
-  feature = "crypto-ring" => crate::crypto::EcdsaP384SigningKeyRing,
   feature = "crypto-graviola" => crate::crypto::EcdsaP384SigningKeyGraviola,
   feature = "crypto-alr" => crate::crypto::EcdsaP384SigningKeyAlr,
   feature = "crypto-ruco" => crate::crypto::EcdsaP384SigningKeyRuco,
@@ -20,7 +18,6 @@ type EcdsaP384SigningKeyTy = cfg_select! {
 };
 
 type Ed25519SigningKeyTy = cfg_select! {
-  feature = "crypto-ring" => crate::crypto::Ed25519SigningKeyRing,
   feature = "crypto-graviola" => crate::crypto::Ed25519SigningKeyGraviola,
   feature = "crypto-alr" => crate::crypto::Ed25519SigningKeyAlr,
   feature = "crypto-ruco" => crate::crypto::Ed25519SigningKeyRuco,
@@ -28,7 +25,6 @@ type Ed25519SigningKeyTy = cfg_select! {
 };
 
 type RsaPkcs1SigningKeyTy = cfg_select! {
-  feature = "crypto-ring" => crate::crypto::RsaPkcs1SigningKeyRing,
   feature = "crypto-graviola" => crate::crypto::RsaPkcs1SigningKeyGraviola,
   feature = "crypto-alr" => crate::crypto::RsaPkcs1SigningKeyAlr,
   feature = "crypto-ruco" => crate::crypto::RsaPkcs1SigningKeyRuco,
@@ -36,7 +32,6 @@ type RsaPkcs1SigningKeyTy = cfg_select! {
 };
 
 type RsaPssSigningKeyTy = cfg_select! {
-  feature = "crypto-ring" => crate::crypto::RsaPssSigningKeyRing,
   feature = "crypto-graviola" => crate::crypto::RsaPssSigningKeyGraviola,
   feature = "crypto-alr" => crate::crypto::RsaPssSigningKeyAlr,
   feature = "crypto-ruco" => crate::crypto::RsaPssSigningKeyRuco,

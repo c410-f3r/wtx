@@ -29,6 +29,15 @@ impl From<crypto_common::InvalidLength> for crate::Error {
 }
 
 #[cfg(feature = "crypto-ruco")]
+impl From<crypto_common::InvalidKey> for crate::Error {
+  #[inline]
+  #[track_caller]
+  fn from(from: crypto_common::InvalidKey) -> Self {
+    Self::CryptoCommonInvalidKey(from)
+  }
+}
+
+#[cfg(feature = "crypto-ruco")]
 impl From<elliptic_curve::Error> for crate::Error {
   #[inline]
   fn from(from: elliptic_curve::Error) -> Self {

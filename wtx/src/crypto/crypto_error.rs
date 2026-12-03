@@ -21,8 +21,16 @@ pub enum CryptoError {
   InvalidChacha20Poly1305Data,
   /// Invalid Hash Length
   InvalidHashLength,
+  /// Invalid hybrid share length
+  InvalidHybridShareLength,
   /// Large HKDF Output
   LargeHkdfOutput,
+  /// ML-KEM decapsulation error
+  MlKemDecapsulateError,
+  /// ML-KEM encapsulation error
+  MlKemEncapsulateError,
+  /// ML-KEM generation error
+  MlKemGenerationError,
   /// Public Key Agreement Error
   PublicKeyAgreementError,
   /// Signature Error

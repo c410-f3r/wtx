@@ -79,7 +79,7 @@ where
     let mut migrations_len: usize = 0;
     for migration in migrations {
       match migration.repeatability() {
-        Some(Repeatability::Always) => {}
+        Some(Repeatability::Always | Repeatability::OnChecksumChange) => {}
         _ => {
           if is_migration_divergent(db_migrations, migration) {
             return Err(SchemaManagerError::DivergentMigration(migration.uid()).into());

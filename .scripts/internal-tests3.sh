@@ -16,7 +16,7 @@ $rt test-with-features wtx tracing
 $rt test-with-features wtx tracing-subscriber
 $rt test-with-features wtx tracing-tree
 $rt test-with-features wtx uuid
-$rt test-with-features wtx web-socket,crypto-ring
+$rt test-with-features wtx web-socket,crypto-alr,_hack
 $rt test-with-features wtx web-socket-server-framework
 $rt test-with-features wtx web-socket,zlib-rs
 $rt test-with-features wtx wtx-macros
