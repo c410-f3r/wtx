@@ -21,7 +21,7 @@ use crate::{
     mask_op::mask_op,
     misc::{manage_read_close_frame, write_control_frame, write_control_frame_cb},
     read_frame_info::ReadFrameInfo,
-    web_socket_bridge::WebSocketBridge,
+    web_socket_channel::WebSocketChannel,
     web_socket_compression::WebSocketDecompression,
   },
 };
@@ -36,7 +36,7 @@ pub(crate) async fn manage_auto_reply<A, RNG, const HAS_AUTO_REPLY: bool, const 
   op_code: OpCode,
   payload: &mut [u8],
   rng: &mut RNG,
-  stream_bridge: &WebSocketBridge<IS_CLIENT>,
+  stream_channel: &WebSocketChannel<IS_CLIENT>,
   write_control_frame_cb: impl for<'any> FnMutFut<
     (A, &'any [u8], &'any [u8]),
     Result = crate::Result<()>,
@@ -62,7 +62,7 @@ where
         )
         .await?;
       } else {
-        stream_bridge.update((OpCode::Close, control_payload));
+        stream_channel.update((OpCode::Close, control_payload));
       }
       Ok(true)
     }
@@ -79,7 +79,7 @@ where
         )
         .await?;
       } else {
-        stream_bridge.update((OpCode::Pong, control_payload));
+        stream_channel.update((OpCode::Pong, control_payload));
       }
       Ok(true)
     }
@@ -194,7 +194,7 @@ async fn read_continuation_frames_until_final<
   reader_buffer: &'rb mut VectorUsize<u8>,
   rng: &mut R,
   stream: &mut S,
-  stream_bridge: &WebSocketBridge<IS_CLIENT>,
+  stream_channel: &WebSocketChannel<IS_CLIENT>,
   user_buffer: &'ub mut VectorUsize<u8>,
   closed_conn_cb: &mut impl FnMut(&mut S),
   stream_reader_cb: &mut impl FnMut(&mut S) -> &mut SR,
@@ -223,7 +223,7 @@ where
       no_masking,
       rng,
       stream,
-      stream_bridge,
+      stream_channel,
       closed_conn_cb,
       &mut copy_from_compressed_rb1_to_rb2,
       &mut |_, _| Ok(()),
@@ -243,7 +243,7 @@ where
       no_masking,
       rng,
       stream,
-      stream_bridge,
+      stream_channel,
       closed_conn_cb,
       &mut |_, _, _, _, _, _| Ok(()),
       &mut manage_text_of_recurrent_continuation_frames,
@@ -284,7 +284,7 @@ where
   Ok((Frame::new(true, op_code, payload, nc_rsv1), is_final))
 }
 
-/// In concurrent scenarios the close frame is forwarded through the bridge, so the state must be
+/// In concurrent scenarios the close frame is forwarded through the channel, so the state must be
 /// updated before waking the writer. In sequential scenarios the automatic reply is written by
 /// this task, so the state must only be updated after the write is performed. Otherwise writers
 /// that ignore operations after closure silently drop the reply.
@@ -311,7 +311,7 @@ pub(crate) async fn read_frame<
   reader_buffer: &'rb mut VectorUsize<u8>,
   rng: &mut R,
   stream: &mut S,
-  stream_bridge: &WebSocketBridge<IS_CLIENT>,
+  stream_channel: &WebSocketChannel<IS_CLIENT>,
   user_buffer: &'ub mut VectorUsize<u8>,
   mut closed_conn_cb: impl FnMut(&mut S),
   mut stream_reader_cb: impl FnMut(&mut S) -> &mut SR,
@@ -349,7 +349,7 @@ where
       first_rfi,
       rng,
       stream,
-      stream_bridge,
+      stream_channel,
       user_buffer,
       &mut closed_conn_cb,
       &mut stream_reader_cb,
@@ -369,7 +369,7 @@ where
     reader_buffer,
     rng,
     stream,
-    stream_bridge,
+    stream_channel,
     user_buffer,
     &mut closed_conn_cb,
     &mut stream_reader_cb,
@@ -407,7 +407,7 @@ pub(crate) async fn read_frames<
   reader_buffer: &'rb mut VectorUsize<u8>,
   rng: &mut R,
   stream: &mut S,
-  stream_bridge: &WebSocketBridge<IS_CLIENT>,
+  stream_channel: &WebSocketChannel<IS_CLIENT>,
   user_buffer: &'frame mut VectorUsize<u8>,
   mut closed_conn_cb: CCB,
   mut stream_reader_cb: SRB,
@@ -439,7 +439,7 @@ where
       reader_buffer,
       rng,
       stream,
-      stream_bridge,
+      stream_channel,
       user_buffer,
       &mut closed_conn_cb,
       &mut stream_reader_cb,
@@ -480,7 +480,7 @@ where
       rfi,
       rng,
       stream,
-      stream_bridge,
+      stream_channel,
       user_buffer,
       &mut closed_conn_cb,
       &mut stream_reader_cb,
@@ -688,7 +688,7 @@ async fn manage_first_finished_frame<
   payload_origin: WebSocketPayloadOrigin,
   rfi: &ReadFrameInfo,
   rng: &mut R,
-  stream_bridge: &WebSocketBridge<IS_CLIENT>,
+  stream_channel: &WebSocketChannel<IS_CLIENT>,
   stream_writer: &mut SW,
   user_buffer: &'rbf mut VectorUsize<u8>,
 ) -> crate::Result<FrameMut<'frame>>
@@ -721,7 +721,7 @@ where
     rfi.op_code,
     payload,
     rng,
-    stream_bridge,
+    stream_channel,
     write_control_frame_cb,
   )
   .await?;
@@ -777,7 +777,7 @@ async fn read_continuation_frames<
   no_masking: bool,
   rng: &mut R,
   stream: &mut S,
-  stream_bridge: &WebSocketBridge<IS_CLIENT>,
+  stream_channel: &WebSocketChannel<IS_CLIENT>,
   closed_conn_cb: &mut impl FnMut(&mut S),
   reader_buffer_first_cb: &mut impl FnMut(
     OpCode,
@@ -820,7 +820,7 @@ where
       rfi.op_code,
       payload,
       rng,
-      stream_bridge,
+      stream_channel,
       write_control_frame_cb,
     )
     .await?;
@@ -890,7 +890,7 @@ async fn read_frame_from_first_rfi<
   first_rfi: ReadFrameInfo,
   rng: &mut R,
   stream: &mut S,
-  stream_bridge: &WebSocketBridge<IS_CLIENT>,
+  stream_channel: &WebSocketChannel<IS_CLIENT>,
   user_buffer: &'ub mut VectorUsize<u8>,
   mut closed_conn_cb: impl FnMut(&mut S),
   mut stream_reader_cb: impl FnMut(&mut S) -> &mut SR,
@@ -920,7 +920,7 @@ where
         payload_origin,
         &first_rfi,
         rng,
-        stream_bridge,
+        stream_channel,
         stream_writer_cb(&mut *stream),
         user_buffer,
       )
@@ -961,7 +961,7 @@ where
     reader_buffer,
     rng,
     stream,
-    stream_bridge,
+    stream_channel,
     user_buffer,
     &mut closed_conn_cb,
     &mut stream_reader_cb,

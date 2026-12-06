@@ -11,111 +11,29 @@
   reason = "does not matter"
 )]
 
-macro_rules! manage_after_handshake {
-  (
-    $options:expr,
-    $sent_message:expr,
-    $stream:expr,
-    $traffic_secrets:expr,
-    |$stream_reader:ident| $reader_cb:expr,
-    |$stream_writer:ident| $writer_cb:expr
-  ) => {{
-    let mut quench_writes = false;
-    let mut _sent_key_update = false;
-    let mut sent_shutdown = false;
+#[path = "boringssl/after_handshake_stream.rs"]
+mod after_handshake_stream;
+#[path = "boringssl/handle_err.rs"]
+mod handle_err;
+#[path = "boringssl/options.rs"]
+mod options;
 
-    if $options.export_traffic_secrets {
-      let $stream_writer = $stream;
-      let stream_writer = $writer_cb;
-      let (read_secret, write_secret) = $traffic_secrets;
-      let read_len = u16::try_from(read_secret.len()).unwrap();
-      stream_writer.write_all(&read_len.to_le_bytes()).await?;
-      stream_writer.write_all(&read_secret).await?;
-      stream_writer.write_all(&write_secret).await?;
-    }
-
-    if $options.export_keying_material > 0 {
-      let mut export_buf = vec![0u8; $options.export_keying_material];
-      let context = if $options.export_keying_material_context_used {
-        Some($options.export_keying_material_context.as_bytes())
-      } else {
-        None
-      };
-      let $stream_writer = $stream;
-      let stream_writer = $writer_cb;
-      stream_writer.export_keying_material(
-        context,
-        $options.export_keying_material_label.as_bytes(),
-        &mut export_buf,
-      )?;
-      stream_writer.write_all(&export_buf).await?;
-    }
-
-    if $options.send_key_update && !_sent_key_update {
-      let $stream_writer = $stream;
-      $writer_cb.refresh_traffic_keys().await?;
-      _sent_key_update = true;
-    }
-
-    if ($options.queue_data || $options.only_write_one_byte_after_handshake) && !$sent_message {
-      let $stream_writer = $stream;
-      let stream_writer = $writer_cb;
-      stream_writer.write_all(b"hello").await?;
-      $sent_message = true;
-      if $options.only_write_one_byte_after_handshake {
-        stream_writer.stream_mut().write_all(&[0]).await?;
-        quench_writes = true;
-      }
-    }
-
-    let read_size = $options.read_size.min(2048);
-    let mut buffer = VectorUsize::from_iterator((0..read_size).map(|_| 0))?;
-
-    loop {
-      let read_rslt = {
-        let $stream_reader = $stream;
-        let reader = $reader_cb;
-        reader.read(buffer.get_mut(..read_size).unwrap().into()).await
-      };
-      let len = match read_rslt {
-        Ok(None) => break,
-        Ok(Some(len)) => len.get(),
-        Err(err) => return Err(err),
-      };
-
-      if $options.shut_down_after_handshake && !sent_shutdown {
-        let $stream_writer = $stream;
-        $writer_cb.send_close_notify().await?;
-        sent_shutdown = true;
-      }
-
-      if quench_writes && len > 0 {
-        quench_writes = false;
-      }
-
-      if len > 0 {
-        for byte in buffer.get_mut(..len).unwrap() {
-          *byte ^= 255;
-        }
-        let $stream_writer = $stream;
-        $writer_cb.write_all(buffer.get(..len).unwrap()).await?;
-      }
-    }
-  }};
-}
-
-#[path = "common/boringssl_handle_err.rs"]
-mod boringssl_handle_err;
-#[path = "common/boringssl_options.rs"]
-mod boringssl_options;
-
-use crate::boringssl_options::{OptionsIter, cert_pem_from_pem_file};
-use boringssl_options::Options;
-use std::{env, time::Duration};
+use crate::options::{OptionsIter, cert_pem_from_pem_file};
+use after_handshake_stream::{AfterHandshakeStream, SplitAfterHandshake};
+use core::cell::RefCell;
+use options::Options;
+use std::{
+  env,
+  io::Read,
+  net::Shutdown,
+  os::fd::{AsFd as _, OwnedFd},
+  time::Duration,
+};
 use tokio::net::TcpStream;
 use wtx::{
   collections::VectorUsize,
-  net::{Stream, StreamReader, StreamWriter as _, Uri},
+  futures::Timeout,
+  net::{Stream, StreamWriter, Uri},
   rng::{ChaCha20, CryptoSeedableRng as _},
   sync::{Arc, AsyncMutex},
   tls::{
@@ -137,7 +55,7 @@ async fn main() {
   let mut options = Options::default();
   for _ in OptionsIter::new(env::args().skip(1), &mut options) {}
   if options.is_client {
-    if boringssl_options::verify_cert(&options) {
+    if options::verify_cert(&options) {
       let tls_config = make_client_cfg(SkCtx::default(), &options);
       exec_tests::<_, true>(is_concurrent, options, tls_config).await;
     } else {
@@ -171,6 +89,10 @@ fn check_handshake_params(
   }
 }
 
+fn duplicate_stream(stream: &TcpStream) -> OwnedFd {
+  stream.as_fd().try_clone_to_owned().unwrap()
+}
+
 async fn exec_tests<TCX, const IS_CLIENT: bool>(
   is_concurrent: bool,
   options: Options,
@@ -181,47 +103,121 @@ async fn exec_tests<TCX, const IS_CLIENT: bool>(
   for idx in 0..=options.resume_count {
     let uri = Uri::new(format!("localhost:{}", options.port));
     let rng = ChaCha20::from_std_random().unwrap();
+    let stream_fd = RefCell::new(None::<OwnedFd>);
     let rslt = if IS_CLIENT {
       let fut = async {
         let mut connector = TlsConnectorBuilder::tokio(uri).build(&tls_config, rng).await?;
+        *stream_fd.borrow_mut() = Some(duplicate_stream(connector.stream()));
         connector.stream_mut().write_all(&options.shim_id.to_le_bytes()).await?;
         let rslt = connector.connect().await?;
         check_handshake_params(rslt.handshake_path, idx, rslt.named_group, &options);
-        manage_after_handshake(is_concurrent, &options, false, rslt.tls_stream).await
+        manage_connection(is_concurrent, &options, rslt.tls_stream).await
       };
       fut.await
     } else {
       let fut = async {
         let mut stream = TcpStream::connect(uri.hostname_with_implied_port()).await?;
+        *stream_fd.borrow_mut() = Some(duplicate_stream(&stream));
         stream.write_all(&options.shim_id.to_le_bytes()).await?;
         let rslt = TlsAcceptor::new(&tls_config, rng, stream).accept().await?;
         check_handshake_params(rslt.handshake_path, idx, rslt.named_group, &options);
-        manage_after_handshake(is_concurrent, &options, false, rslt.tls_stream).await
+        manage_connection(is_concurrent, &options, rslt.tls_stream).await
       };
       fut.await
     };
-    wtx::futures::Sleep::new(Duration::from_millis(200)).unwrap().await.unwrap();
-    boringssl_handle_err::handle_err(&options, rslt);
+    if rslt.is_err()
+      && let Some(fd) = stream_fd.into_inner()
+    {
+      orderly_close(fd);
+    }
+    handle_err::handle_err(&options, rslt);
   }
 }
 
-async fn manage_after_handshake<const IS_CLIENT: bool, TCX>(
+async fn manage_after_handshake<A>(
+  options: &Options,
+  stream: &mut A,
+  traffic_secrets: (Vec<u8>, Vec<u8>),
+) -> wtx::Result<()>
+where
+  A: AfterHandshakeStream,
+{
+  if options.export_traffic_secrets {
+    let (read_secret, write_secret) = traffic_secrets;
+    let read_len = u16::try_from(read_secret.len()).unwrap();
+    stream.write_all(&read_len.to_le_bytes()).await?;
+    stream.write_all(&read_secret).await?;
+    stream.write_all(&write_secret).await?;
+  }
+
+  if options.export_keying_material > 0 {
+    let mut export_buf = vec![0u8; options.export_keying_material];
+    let context = if options.export_keying_material_context_used {
+      Some(options.export_keying_material_context.as_bytes())
+    } else {
+      None
+    };
+    stream
+      .export_keying_material(
+        context,
+        options.export_keying_material_label.as_bytes(),
+        &mut export_buf,
+      )
+      .await?;
+    stream.write_all(&export_buf).await?;
+  }
+
+  if options.send_key_update {
+    stream.refresh_traffic_keys().await?;
+  }
+
+  if options.queue_data || options.only_write_one_byte_after_handshake {
+    stream.write_all(b"hello").await?;
+  }
+
+  let read_size = options.read_size.min(2048);
+  let mut buffer = VectorUsize::from_iterator((0..read_size).map(|_| 0))?;
+  let mut sent_shutdown = false;
+
+  loop {
+    let read_rslt = stream.read(buffer.get_mut(..read_size).unwrap().into()).await;
+    let len = match read_rslt {
+      Ok(None) => break,
+      Ok(Some(len)) => len.get(),
+      Err(err) => return Err(err),
+    };
+
+    if options.shut_down_after_handshake && !sent_shutdown {
+      stream.send_close_notify().await?;
+      sent_shutdown = true;
+    }
+
+    if len > 0 {
+      for byte in buffer.get_mut(..len).unwrap() {
+        *byte ^= 255;
+      }
+      stream.write_all(buffer.get(..len).unwrap()).await?;
+    }
+  }
+  Ok(())
+}
+
+async fn manage_connection<const IS_CLIENT: bool, TCX>(
   is_concurrent: bool,
   options: &Options,
-  mut _sent_message: bool,
   mut tls_stream: TlsStream<TcpStream, TCX, IS_CLIENT>,
 ) -> wtx::Result<()>
 where
   TCX: TlsCtx + Send + 'static,
 {
   if is_concurrent {
-    let (bridge, mut reader, writer) = tls_stream.into_split()?;
+    let (channel, mut reader, writer) = tls_stream.into_split()?;
     let shared_writer = Arc::new(AsyncMutex::new(writer));
-    let bridge_writer = shared_writer.clone();
-    let _jh = tokio::task::spawn(async move {
+    let channel_writer = shared_writer.clone();
+    let jh = tokio::task::spawn(async move {
       loop {
-        let data = bridge.listen().await;
-        if bridge_writer.lock().await.manage_bridge_data(data).await? {
+        let data = channel.listen().await;
+        if channel_writer.lock().await.manage_channel_data(data).await? {
           break;
         }
       }
@@ -231,27 +227,19 @@ where
       reader.export_traffic_secret().to_vec(),
       shared_writer.lock().await.export_traffic_secret().to_vec(),
     );
-    manage_after_handshake!(
-      options,
-      _sent_message,
-      (&mut reader, &shared_writer),
-      traffic_secrets_vec,
-      |local_stream| local_stream.0,
-      |local_stream| &mut local_stream.1.lock().await
-    );
+    let mut stream = SplitAfterHandshake { reader: &mut reader, writer: &shared_writer };
+    let rslt = manage_after_handshake(options, &mut stream, traffic_secrets_vec).await;
+    // Waits for queued alerts
+    if matches!(&rslt, Err(wtx::Error::TlsErrorReply(..))) {
+      let _ = Timeout::new(jh, Duration::from_secs(1)).unwrap().await;
+    }
+    rslt?;
   } else {
     let traffic_secrets_vec = {
       let traffic_secrets = tls_stream.export_traffic_secrets();
       (traffic_secrets.0.to_vec(), traffic_secrets.1.to_vec())
     };
-    manage_after_handshake!(
-      options,
-      _sent_message,
-      &mut tls_stream,
-      traffic_secrets_vec,
-      |local_stream| local_stream,
-      |local_stream| local_stream
-    );
+    manage_after_handshake(options, &mut tls_stream, traffic_secrets_vec).await?;
   }
   Ok(())
 }
@@ -330,4 +318,21 @@ fn make_server_cfg(options: &Options) -> TlsConfig<SkCtx> {
     *cfg.unique_signature_algorithms_mut() = true;
   }
   cfg
+}
+
+// BoringSSL sent a bad application data and WTX responds it with a fatal alert dropping the
+// connection. The thing is that BoringSSL expects the reading of further data for whatever the
+// reason
+fn orderly_close(fd: OwnedFd) {
+  let mut stream = std::net::TcpStream::from(fd);
+  let _ = stream.set_nonblocking(false);
+  let _ = stream.set_read_timeout(Some(Duration::from_secs(15)));
+  let _ = stream.shutdown(Shutdown::Write);
+  let mut buffer = [0u8; 1024];
+  while let Ok(len) = Read::read(&mut stream, &mut buffer) {
+    if len == 0 {
+      break;
+    }
+  }
+  let _ = stream.shutdown(Shutdown::Read);
 }

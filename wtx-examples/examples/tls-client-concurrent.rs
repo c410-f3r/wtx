@@ -25,7 +25,7 @@ async fn main() -> wtx::Result<()> {
     .build(TlsConfig::from_ccadb()?, ChaCha20::from_std_random()?)
     .await?;
   let tls_stream = tls_connector.connect().await?.tls_stream;
-  let (stream_bridge, mut stream_reader, mut stream_writer) = tls_stream.into_split()?;
+  let (stream_channel, mut stream_reader, mut stream_writer) = tls_stream.into_split()?;
   let (sender, mut receiver) = unbounded_channel();
 
   let reader_fut = async {
@@ -49,8 +49,8 @@ async fn main() -> wtx::Result<()> {
     stream_writer.write_all(request).await?;
     loop {
       tokio::select! {
-        bridge_data = stream_bridge.listen() => {
-          if stream_writer.manage_bridge_data(bridge_data).await? {
+        channel_data = stream_channel.listen() => {
+          if stream_writer.manage_channel_data(channel_data).await? {
             break;
           }
         }

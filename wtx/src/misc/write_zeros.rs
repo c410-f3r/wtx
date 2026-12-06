@@ -1,7 +1,8 @@
 use crate::{
-  collections::{LinearStorageLen, Vector},
+  collections::{FixedStr, LinearStorageLen, Str, Vector},
   misc::memset_slice_volatile,
 };
+use alloc::string::String;
 
 /// Only instances that can be trivially zeroized implement this trait.
 pub trait WriteZeros: private::Sealed {
@@ -28,12 +29,42 @@ impl WriteZeros for [u8] {
   }
 }
 
+impl<L> private::Sealed for Str<L> where L: LinearStorageLen {}
+impl<L> WriteZeros for Str<L>
+where
+  L: LinearStorageLen,
+{
+  #[inline]
+  fn write_zeros(&mut self) {
+    let str: &mut str = self.as_str_mut();
+    str.write_zeros();
+  }
+}
+
 impl<const N: usize> private::Sealed for [u8; N] {}
 impl<const N: usize> WriteZeros for [u8; N] {
   #[inline]
   fn write_zeros(&mut self) {
     let slice: &mut [u8] = self;
     slice.write_zeros();
+  }
+}
+
+impl<const N: usize> private::Sealed for FixedStr<N> {}
+impl<const N: usize> WriteZeros for FixedStr<N> {
+  #[inline]
+  fn write_zeros(&mut self) {
+    let str: &mut str = self.as_str_mut();
+    str.write_zeros();
+  }
+}
+
+impl private::Sealed for String {}
+impl WriteZeros for String {
+  #[inline]
+  fn write_zeros(&mut self) {
+    let str: &mut str = self.as_mut_str();
+    str.write_zeros();
   }
 }
 

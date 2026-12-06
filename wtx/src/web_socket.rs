@@ -11,8 +11,8 @@ mod op_code;
 pub(crate) mod read_frame;
 pub(crate) mod read_frame_info;
 mod web_socket_acceptor;
-mod web_socket_bridge;
 mod web_socket_buffer;
+mod web_socket_channel;
 pub mod web_socket_compression;
 mod web_socket_connector;
 mod web_socket_error;
@@ -27,17 +27,17 @@ use crate::{
   misc::LeaseMut,
   net::{ConnectionState, Stream},
   rng::{SeedableRng as _, Xorshift64},
-  tls::{TlsCtx, TlsStream, TlsStreamBridge},
-  web_socket::web_socket_compression::NegotiatedWsCompression,
+  tls::{TlsCtx, TlsStream, TlsStreamChannel},
+  web_socket::web_socket_compression::NegotiatedWebSocketCompressionParams,
 };
 pub use close_code::CloseCode;
 use core::marker::PhantomData;
 pub use frame::{Frame, FrameControlArray, FrameMut, FrameRef, FrameVector, FrameVectorMut};
 pub use op_code::OpCode;
 pub use web_socket_acceptor::WebSocketAcceptor;
-pub use web_socket_bridge::{WebSocketBridge, WebSocketBridgeData};
 pub use web_socket_buffer::WebSocketBuffer;
-pub use web_socket_compression::{DeflateConfig, WsCompression};
+pub use web_socket_channel::{WebSocketChannel, WebSocketChannelData};
+pub use web_socket_compression::{DeflateConfig, WebSocketCompressionParams};
 pub use web_socket_connector::WebSocketConnector;
 pub use web_socket_error::WebSocketError;
 pub use web_socket_mut::{WebSocketCommonMut, WebSocketReaderMut, WebSocketWriterMut};
@@ -55,15 +55,15 @@ const RSV2_MASK: u8 = 0b0010_0000;
 const RSV3_MASK: u8 = 0b0001_0000;
 
 type IntoSplitTy<NC, S, TCX, const IS_CLIENT: bool> = (
-  WebSocketBridge<IS_CLIENT>,
+  WebSocketChannel<IS_CLIENT>,
   WebSocketReaderOwned<
-    <NC as NegotiatedWsCompression>::Decompression,
+    <NC as NegotiatedWebSocketCompressionParams>::Decompression,
     <S as Stream>::ReadHalfOwned,
     TCX,
     IS_CLIENT,
   >,
   WebSocketWriterOwned<
-    <NC as NegotiatedWsCompression>::Compression,
+    <NC as NegotiatedWebSocketCompressionParams>::Compression,
     <S as Stream>::WriteHalfOwned,
     TCX,
     IS_CLIENT,
@@ -96,7 +96,7 @@ impl<NC, S, TCX, const IS_CLIENT: bool> WebSocket<NC, S, TCX, IS_CLIENT> {
 
 impl<NC, S, TCX, const IS_CLIENT: bool> WebSocket<NC, S, TCX, IS_CLIENT>
 where
-  NC: NegotiatedWsCompression,
+  NC: NegotiatedWebSocketCompressionParams,
   S: Stream,
   TCX: TlsCtx,
 {
@@ -165,7 +165,7 @@ where
       reader_buffer,
       rng,
       stream,
-      &WebSocketBridge::new(TlsStreamBridge::new()),
+      &WebSocketChannel::new(TlsStreamChannel::new()),
       buffer,
       |el| el.connection_state = el.connection_state.on_both_close(),
       |local_stream| local_stream,
@@ -206,7 +206,7 @@ where
       reader_buffer,
       rng,
       stream,
-      &WebSocketBridge::new(TlsStreamBridge::new()),
+      &WebSocketChannel::new(TlsStreamChannel::new()),
       buffer,
       |el| el.connection_state = el.connection_state.on_both_close(),
       |local_stream| local_stream,
@@ -294,7 +294,7 @@ where
 
 impl<NC, S, TCX, const IS_CLIENT: bool> WebSocket<NC, S, TCX, IS_CLIENT>
 where
-  NC: NegotiatedWsCompression,
+  NC: NegotiatedWebSocketCompressionParams,
   S: Stream,
   TCX: TlsCtx,
 {
@@ -313,10 +313,10 @@ where
     } = self;
     let (compression, decompression) = nc.into_split();
     let WebSocketBuffer { network_buffer, reader_batches, reader_buffer, writer_buffer } = wsb;
-    let (stream_bridge_tls, stream_reader, stream_writer) = stream.into_split()?;
-    let stream_bridge_ws = WebSocketBridge::new(stream_bridge_tls);
+    let (stream_channel_tls, stream_reader, stream_writer) = stream.into_split()?;
+    let stream_channel_ws = WebSocketChannel::new(stream_channel_tls);
     Ok((
-      stream_bridge_ws.clone(),
+      stream_channel_ws.clone(),
       WebSocketReaderOwned {
         is_in_continuation_frame,
         max_payload_len,
@@ -328,7 +328,7 @@ where
         reader_batches,
         reader_buffer,
         rng: Xorshift64::from_rng(&mut rng)?,
-        stream_bridge: stream_bridge_ws,
+        stream_channel: stream_channel_ws,
         stream_reader,
       },
       WebSocketWriterOwned {

@@ -298,11 +298,11 @@ macro_rules! impl_tuples {
         executor::Executor,
         http::{Router, WebSocketRouter},
         futures::FnFut,
-        web_socket::{WebSocket, WsCompression},
+        web_socket::{WebSocket, WebSocketCompressionParams},
       };
 
       type LocalWs<T2, EX, TCX> = WebSocket<
-        <T2 as WsCompression<false>>::NegotiatedCompression,
+        <T2 as WebSocketCompressionParams<false>>::NegotiatedCompressionParams,
         <EX as Executor>::TcpStream,
         TCX,
         false,
@@ -316,7 +316,7 @@ macro_rules! impl_tuples {
         )
         where
           $($T: FnFut<(VectorUsize<u8>, LocalWs<CO, EX, TCX>), Result = Result<(), ER>>,)*
-          CO: WsCompression<false>,
+          CO: WebSocketCompressionParams<false>,
           ER: From<crate::Error>,
           EX: Executor,
         {

@@ -4,7 +4,7 @@ use crate::{
   net::{ConnectionState, Stream, StreamCommon, StreamReader, StreamWriter},
   sync::{Arc, AtomicBool, AtomicCell, AtomicU8, AtomicWaker},
   tls::{
-    AlertDescription, AlertLevel, TlsBuffer, TlsCtx, TlsError, TlsStreamBridge, TlsStreamReader,
+    AlertDescription, AlertLevel, TlsBuffer, TlsCtx, TlsError, TlsStreamChannel, TlsStreamReader,
     TlsStreamWriter,
     key_schedule::{KeySchedule, KeyScheduleWrite},
     misc::{
@@ -178,15 +178,15 @@ where
   S: Stream,
   TCX: TlsCtx,
 {
-  type BridgeOwned = TlsStreamBridge<IS_CLIENT>;
+  type ChannelOwned = TlsStreamChannel<IS_CLIENT>;
   type ReadHalfOwned = TlsStreamReader<S::ReadHalfOwned, TCX, IS_CLIENT>;
   type WriteHalfOwned = TlsStreamWriter<S::WriteHalfOwned, TCX, IS_CLIENT>;
 
   #[inline]
   fn into_split(
     self,
-  ) -> crate::Result<(Self::BridgeOwned, Self::ReadHalfOwned, Self::WriteHalfOwned)> {
-    let stream_bridge = TlsStreamBridge::new();
+  ) -> crate::Result<(Self::ChannelOwned, Self::ReadHalfOwned, Self::WriteHalfOwned)> {
+    let stream_channel = TlsStreamChannel::new();
     let exporter_secret = *self.key_schedule.exporter_secret();
     let (ksr, ksw) = self.key_schedule.into_split();
     let (_, stream_reader, stream_writer) = self.stream.into_split()?;
@@ -197,7 +197,7 @@ where
       reader_waker: AtomicWaker::new(),
     });
     Ok((
-      stream_bridge.clone(),
+      stream_channel.clone(),
       TlsStreamReader::new(
         common.clone(),
         ksr,
@@ -206,7 +206,7 @@ where
         self.plaintext_consumed,
         self.plaintext_len,
         self.buffer.reader_buffer,
-        stream_bridge,
+        stream_channel,
         stream_reader,
       ),
       TlsStreamWriter::new(

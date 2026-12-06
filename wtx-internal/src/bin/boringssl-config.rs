@@ -842,7 +842,6 @@ fn disabled_tests() -> HashMap<&'static str, &'static str> {
     ("UnknownUnencryptedExtension-Client-TLS13", "UNSUPPORTED"),
     ("CertificateSelection-Server-CertificateType-Unknown-X509-MatchNone-TLS-TLS13", "UNSUPPORTED"),
     ("TwoMLKEMs", "UNSUPPORTED"),
-    ("KeyUpdate-Requested-UnfinishedWrite", "UNSUPPORTED"),
   ]
   .into_iter()
   .collect()

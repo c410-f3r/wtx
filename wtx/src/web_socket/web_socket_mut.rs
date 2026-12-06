@@ -3,13 +3,13 @@ use crate::{
   misc::LeaseMut,
   net::{BufStreamReader, ConnectionState, Stream},
   rng::Xorshift64,
-  tls::{TlsCtx, TlsStream, TlsStreamBridge},
+  tls::{TlsCtx, TlsStream, TlsStreamChannel},
   web_socket::{
-    Frame, FrameMut, WebSocketBridge, WebSocketPayloadOrigin,
+    Frame, FrameMut, WebSocketChannel, WebSocketPayloadOrigin,
     is_in_continuation_frame::IsInContinuationFrame,
     read_frame::{read_frame, read_frames},
     read_frame_info::ReadFrameInfo,
-    web_socket_compression::NegotiatedWsCompression,
+    web_socket_compression::NegotiatedWebSocketCompressionParams,
     write_frame::{write_frame, write_frames},
   },
 };
@@ -48,7 +48,7 @@ pub struct WebSocketReaderMut<'instance, NC, S, TCX, const IS_CLIENT: bool> {
 impl<'instance, NC, S, TCX, const IS_CLIENT: bool>
   WebSocketReaderMut<'instance, NC, S, TCX, IS_CLIENT>
 where
-  NC: NegotiatedWsCompression,
+  NC: NegotiatedWebSocketCompressionParams,
   S: Stream,
   TCX: TlsCtx,
 {
@@ -78,7 +78,7 @@ where
       self.reader_buffer.lease_mut(),
       common.rng,
       common.stream,
-      &WebSocketBridge::new(TlsStreamBridge::new()),
+      &WebSocketChannel::new(TlsStreamChannel::new()),
       buffer,
       |el| el.connection_state = el.connection_state.on_both_close(),
       |local_stream| local_stream,
@@ -109,7 +109,7 @@ where
       self.reader_buffer.lease_mut(),
       common.rng,
       common.stream,
-      &WebSocketBridge::new(TlsStreamBridge::new()),
+      &WebSocketChannel::new(TlsStreamChannel::new()),
       buffer,
       |el| el.connection_state = el.connection_state.on_both_close(),
       |local_stream| local_stream,
@@ -131,7 +131,7 @@ pub struct WebSocketWriterMut<'instance, NC, S, TCX, const IS_CLIENT: bool> {
 impl<'instance, NC, S, TCX, const IS_CLIENT: bool>
   WebSocketWriterMut<'instance, NC, S, TCX, IS_CLIENT>
 where
-  NC: NegotiatedWsCompression,
+  NC: NegotiatedWebSocketCompressionParams,
   S: Stream,
   TCX: TlsCtx,
 {

@@ -1,4 +1,4 @@
-use crate::boringssl_options::{Options, quit};
+use crate::options::{Options, quit};
 use wtx::tls::{AlertDescription, TlsError};
 
 pub fn handle_err(_opts: &Options, rslt: wtx::Result<()>) {

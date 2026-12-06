@@ -1,12 +1,13 @@
-use rust_decimal::Decimal;
-
 use crate::{
-  calendar::{Datetime, Time, Utc},
+  calendar::{Datetime, Utc},
+  collections::DynStrU8,
   fixed_point::IPpm32,
 };
+use rust_decimal::Decimal;
 
+/// Cell data
 #[derive(Debug, Clone, PartialEq, Default)]
-pub enum Data<S> {
+pub enum CellData {
   /// Boolean
   Boolean(bool),
   /// Currency,
@@ -21,9 +22,7 @@ pub enum Data<S> {
   /// Percentage
   Percentage(IPpm32),
   /// String
-  String(S),
-  /// Time
-  Time(Time),
+  String(DynStrU8<20>),
   /// Unknown
   Unknown,
 }

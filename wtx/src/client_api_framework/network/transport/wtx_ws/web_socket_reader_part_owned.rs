@@ -11,13 +11,13 @@ use crate::{
   net::StreamReader,
   tls::TlsCtx,
   web_socket::{
-    WebSocketPayloadOrigin, WebSocketReaderOwned, web_socket_compression::NegotiatedWsCompression,
+    WebSocketPayloadOrigin, WebSocketReaderOwned, web_socket_compression::WebSocketDecompression,
   },
 };
 
 impl<NC, SR, TCX, TP> ReceivingTransport<TP> for WebSocketReaderOwned<NC, SR, TCX, true>
 where
-  NC: NegotiatedWsCompression,
+  NC: WebSocketDecompression,
   SR: StreamReader,
   TCX: TlsCtx,
   TP: LeaseMut<WsParams>,
@@ -41,7 +41,7 @@ where
 
 impl<NC, SR, TCX, TP> Transport<TP> for WebSocketReaderOwned<NC, SR, TCX, true>
 where
-  NC: NegotiatedWsCompression,
+  NC: WebSocketDecompression,
   SR: StreamReader,
 {
   const GROUP: TransportGroup = TransportGroup::WebSocket;

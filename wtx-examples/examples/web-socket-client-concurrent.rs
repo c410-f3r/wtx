@@ -27,14 +27,14 @@ async fn main() -> wtx::Result<()> {
     .build(TlsConfig::from_trust_anchors_pem([ROOT_CA])?, ChaCha20::from_std_random()?)
     .await?;
   let ws = WebSocketConnector::default().connect(tls_connector).await?;
-  let (stream_bridge, mut stream_reader, stream_writer) = ws.into_split()?;
-  let stream_writer_bridge = Arc::new(AsyncMutex::new(stream_writer));
-  let stream_writer_writer = stream_writer_bridge.clone();
+  let (stream_channel, mut stream_reader, stream_writer) = ws.into_split()?;
+  let stream_writer_channel = Arc::new(AsyncMutex::new(stream_writer));
+  let stream_writer_writer = stream_writer_channel.clone();
 
-  let bridge_fut = async {
+  let channel_fut = async {
     loop {
-      let data = stream_bridge.listen().await;
-      if stream_writer_bridge.lock().await.manage_bridge_data(data).await? {
+      let data = stream_channel.listen().await;
+      if stream_writer_channel.lock().await.manage_channel_data(data).await? {
         break;
       }
     }
@@ -46,9 +46,9 @@ async fn main() -> wtx::Result<()> {
     loop {
       let frame = stream_reader.read_frame(&mut buffer, WebSocketPayloadOrigin::Adaptive).await?;
       match (frame.op_code(), frame.text_payload()) {
-        // A special version of this frame has already been sent to the bridge
+        // A special version of this frame has already been sent to the channel
         (OpCode::Close, _) => break,
-        // A `Pong` frame with the same content has already been sent to the bridge
+        // A `Pong` frame with the same content has already been sent to the channel
         (OpCode::Ping, _) => {}
         (_, text) => {
           if let Some(elem) = text {
@@ -65,8 +65,8 @@ async fn main() -> wtx::Result<()> {
     wtx::Result::Ok(())
   };
 
-  let (bridge_rslt, reader_rslt, writer_rslt) = tokio::join!(bridge_fut, reader_fut, writer_fut);
-  bridge_rslt?;
+  let (channel_rslt, reader_rslt, writer_rslt) = tokio::join!(channel_fut, reader_fut, writer_fut);
+  channel_rslt?;
   reader_rslt?;
   writer_rslt?;
   Ok(())

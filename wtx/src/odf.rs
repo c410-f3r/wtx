@@ -2,4 +2,4 @@
 //!
 //! Implementation is based on <https://docs.oasis-open.org/office/v1.2>
 
-//pub mod ods;
+pub mod ods;

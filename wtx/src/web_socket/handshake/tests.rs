@@ -16,8 +16,8 @@ use crate::{
   tests::_uri,
   tls::{PlaintextCtx, TlsAcceptor, TlsConfig, TlsConnectorBuilder},
   web_socket::{
-    Frame, OpCode, WebSocket, WebSocketAcceptor, WebSocketConnector, WebSocketPayloadOrigin,
-    WsCompression, web_socket_compression::NegotiatedWsCompression,
+    Frame, OpCode, WebSocket, WebSocketAcceptor, WebSocketCompressionParams, WebSocketConnector,
+    WebSocketPayloadOrigin, web_socket_compression::NegotiatedWebSocketCompressionParams,
   },
 };
 use core::{sync::atomic::Ordering, time::Duration};
@@ -71,11 +71,11 @@ async fn do_test_client_and_server_frames<CC, SC>(
   (server_compression, server_no_masking): (SC, bool),
   runtime: Arc<StdRuntime>,
 ) where
-  CC: WsCompression<true> + Send,
-  CC::NegotiatedCompression: Send,
-  SC: WsCompression<false> + Send + 'static,
-  SC::NegotiatedCompression: Send,
-  for<'nc> &'nc SC::NegotiatedCompression: Send,
+  CC: WebSocketCompressionParams<true> + Send,
+  CC::NegotiatedCompressionParams: Send,
+  SC: WebSocketCompressionParams<false> + Send + 'static,
+  SC::NegotiatedCompressionParams: Send,
+  for<'nc> &'nc SC::NegotiatedCompressionParams: Send,
 {
   let uri = _uri();
 
@@ -154,7 +154,7 @@ trait Test<NC> {
 struct FragmentedText;
 impl<NC> Test<NC> for FragmentedText
 where
-  NC: NegotiatedWsCompression,
+  NC: NegotiatedWebSocketCompressionParams,
 {
   async fn client(ws: &mut LocalWebSocket<NC, true>) {
     ws.write_frame(Frame::new_unfin(OpCode::Text, &mut [b'1']).unwrap()).await.unwrap();
@@ -171,7 +171,7 @@ where
 struct HelloAndGoodbye;
 impl<NC> Test<NC> for HelloAndGoodbye
 where
-  NC: NegotiatedWsCompression,
+  NC: NegotiatedWebSocketCompressionParams,
 {
   async fn client(ws: &mut LocalWebSocket<NC, true>) {
     let mut buffer = VectorUsize::new();
@@ -203,7 +203,7 @@ where
 struct LargeFragmentedText;
 impl<NC> Test<NC> for LargeFragmentedText
 where
-  NC: NegotiatedWsCompression,
+  NC: NegotiatedWebSocketCompressionParams,
 {
   async fn client(ws: &mut LocalWebSocket<NC, true>) {
     let bytes = || VectorUsize::from_vec(alloc::vec![b'1'; 256 * 1024]).unwrap();
@@ -235,7 +235,7 @@ where
 struct MultipleFrames;
 impl<NC> Test<NC> for MultipleFrames
 where
-  NC: NegotiatedWsCompression,
+  NC: NegotiatedWebSocketCompressionParams,
 {
   async fn client(ws: &mut LocalWebSocket<NC, true>) {
     let frame0 = Frame::new_fin(OpCode::Text, *b"0").unwrap();
@@ -267,7 +267,7 @@ where
 struct PingAndText;
 impl<NC> Test<NC> for PingAndText
 where
-  NC: NegotiatedWsCompression,
+  NC: NegotiatedWebSocketCompressionParams,
 {
   async fn client(ws: &mut LocalWebSocket<NC, true>) {
     let mut buffer = VectorUsize::new();
@@ -291,7 +291,7 @@ where
 struct PingBetweenFragmentedText;
 impl<NC> Test<NC> for PingBetweenFragmentedText
 where
-  NC: NegotiatedWsCompression,
+  NC: NegotiatedWebSocketCompressionParams,
 {
   async fn client(ws: &mut LocalWebSocket<NC, true>) {
     let mut buffer = VectorUsize::new();
@@ -316,7 +316,7 @@ where
 struct TwoPings;
 impl<NC> Test<NC> for TwoPings
 where
-  NC: NegotiatedWsCompression,
+  NC: NegotiatedWebSocketCompressionParams,
 {
   async fn client(ws: &mut LocalWebSocket<NC, true>) {
     let mut buffer = VectorUsize::new();

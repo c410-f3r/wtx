@@ -11,6 +11,7 @@ use crate::{
 use alloc::string::String;
 use core::{
   fmt::{Debug, Formatter},
+  hint::cold_path,
   ops::Deref,
   range::Range,
 };
@@ -182,8 +183,13 @@ impl<const N: usize> Deref for EncryptedChunkArrayReprSrc<N> {
   #[inline]
   fn deref(&self) -> &Self::Target {
     let slice = self.0.get(self.1).unwrap_or_default();
-    // SAFETY: The bytes in this instance have the same layout of the bytes used when constructing
-    unsafe { slice.as_array().unwrap_unchecked() }
+    if let Some(elem) = slice.as_array() {
+      elem
+    } else {
+      //  See the `Deref` implementation of `MemFdSecretArrayReprSrc`.
+      cold_path();
+      &[0; N]
+    }
   }
 }
 

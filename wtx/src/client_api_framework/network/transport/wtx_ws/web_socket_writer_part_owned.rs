@@ -14,12 +14,12 @@ use crate::{
   misc::LeaseMut,
   net::StreamWriter,
   tls::TlsCtx,
-  web_socket::{Frame, WebSocketWriterOwned, web_socket_compression::NegotiatedWsCompression},
+  web_socket::{Frame, WebSocketWriterOwned, web_socket_compression::WebSocketCompression},
 };
 
 impl<NC, SW, TCX, TP> SendingTransport<TP> for WebSocketWriterOwned<NC, SW, TCX, true>
 where
-  NC: NegotiatedWsCompression,
+  NC: WebSocketCompression,
   SW: StreamWriter,
   TCX: TlsCtx,
   TP: LeaseMut<WsParams>,
@@ -52,7 +52,6 @@ where
 
 impl<NC, SW, TCX, TP> Transport<TP> for WebSocketWriterOwned<NC, SW, TCX, true>
 where
-  NC: NegotiatedWsCompression,
   SW: StreamWriter,
 {
   const GROUP: TransportGroup = TransportGroup::WebSocket;
@@ -65,7 +64,7 @@ async fn cb<NC, SW, TCX>(
   trans: &mut WebSocketWriterOwned<NC, SW, TCX, true>,
 ) -> crate::Result<()>
 where
-  NC: NegotiatedWsCompression,
+  NC: WebSocketCompression,
   SW: StreamWriter,
   TCX: TlsCtx,
 {

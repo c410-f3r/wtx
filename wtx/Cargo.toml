@@ -27,7 +27,7 @@ tracing-subscriber = { default-features = false, optional = true, version = "0.3
 tracing-tree = { default-features = false, optional = true, version = "0.4" }
 uuid = { default-features = false, optional = true, version = "1.0" }
 wtx-macros = { default-features = false, optional = true, path = "../wtx-macros", version = "0.12.1" }
-zip = { default-features = false, optional = true, version = "9.0" }
+zip = { default-features = false, features = ["deflate-flate2-zlib-rs"], optional = true, version = "9.0" }
 zlib-rs = { default-features = false, optional = true, version = "0.6" }
 
 # Rust Crypto and its extravagant set of associated dependencies
@@ -138,7 +138,7 @@ httparse = ["dep:httparse"]
 libc = ["dep:libc"]
 macros = ["dep:wtx-macros"]
 memchr = ["dep:memchr"]
-odf = ["quick-xml", "std", "zip"]
+odf = ["quick-xml", "rust_decimal", "std", "zip"]
 open_api = ["http"]
 optimizations = ["memchr", "simdutf8"]
 optimizations-std = ["optimizations", "socket2", "std"]

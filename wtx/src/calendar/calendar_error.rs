@@ -99,6 +99,8 @@ pub enum CalendarError {
   InvalidParsingDate,
   /// Provided data can not represent a single datetime
   InvalidParsingDatetime,
+  /// Provided data can not represent a single duration
+  InvalidParsingDuration,
   /// Provided format contains invalid syntax
   InvalidParsingFormat,
   /// A literal from the provided format does not match in the provided data

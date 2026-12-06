@@ -5,6 +5,7 @@ use crate::{
 use alloc::string::String;
 use core::{
   fmt::{Debug, Formatter},
+  hint::cold_path,
   mem::DropGuard,
   ops::{Deref, DerefMut},
   ptr::{self, NonNull},
@@ -154,8 +155,6 @@ unsafe impl Send for MemFdSecret {}
 unsafe impl Sync for MemFdSecret {}
 
 /// A [`MemFdSecret`] that represents a fixed-size array of secret bytes.
-//
-// The derive of `Default` creates UB and a manual `Default` implementation would panic at runtime.
 #[derive(Clone, Debug)]
 #[repr(transparent)]
 pub struct MemFdSecretArray<const N: usize>(MemFdSecret);
@@ -180,6 +179,12 @@ impl<const N: usize> SecretData for MemFdSecretArray<N> {
     Ok(MemFdSecretArrayReprSrc(&self.0))
   }
 }
+impl<const N: usize> Default for MemFdSecretArray<N> {
+  #[inline]
+  fn default() -> Self {
+    Self(MemFdSecret::default())
+  }
+}
 /// Temporary plaintext guard for [`MemFdSecretArray`].
 #[derive(Debug)]
 pub struct MemFdSecretArrayReprSrc<'sd, const N: usize>(&'sd MemFdSecret);
@@ -194,8 +199,18 @@ impl<const N: usize> Deref for MemFdSecretArrayReprSrc<'_, N> {
 
   #[inline]
   fn deref(&self) -> &Self::Target {
-    // SAFETY: The bytes in this instance have the same layout of the bytes used when constructing
-    unsafe { self.0.as_array().unwrap_unchecked() }
+    if let Some(elem) = self.0.as_array() {
+      elem
+    } else {
+      // Real instances will never reach this branch, it only exists because of the default
+      // implementation.
+      //
+      // It is not possible to create a static default array with zeros in the default
+      // implementation, so another approach could be the creation of a large array. For example,
+      // Create a `[0; 1024]` and then const-assert that `N <= 1024` at the instantiation level.
+      cold_path();
+      &[0; N]
+    }
   }
 }
 

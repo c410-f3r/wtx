@@ -10,26 +10,26 @@ use embassy_net::{
 };
 
 impl Stream for TcpSocket<'_> {
-  type BridgeOwned = ();
+  type ChannelOwned = ();
   type ReadHalfOwned = ();
   type WriteHalfOwned = ();
 
   #[inline]
   fn into_split(
     self,
-  ) -> crate::Result<(Self::BridgeOwned, Self::ReadHalfOwned, Self::WriteHalfOwned)> {
+  ) -> crate::Result<(Self::ChannelOwned, Self::ReadHalfOwned, Self::WriteHalfOwned)> {
     Ok(((), (), ()))
   }
 }
 impl<'socket> Stream for &'socket mut TcpSocket<'_> {
-  type BridgeOwned = ();
+  type ChannelOwned = ();
   type ReadHalfOwned = TcpReader<'socket>;
   type WriteHalfOwned = TcpWriter<'socket>;
 
   #[inline]
   fn into_split(
     self,
-  ) -> crate::Result<(Self::BridgeOwned, Self::ReadHalfOwned, Self::WriteHalfOwned)> {
+  ) -> crate::Result<(Self::ChannelOwned, Self::ReadHalfOwned, Self::WriteHalfOwned)> {
     let (reader, writer) = self.split();
     Ok(((), reader, writer))
   }

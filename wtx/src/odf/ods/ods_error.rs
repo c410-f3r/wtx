@@ -14,6 +14,12 @@ pub enum OdsError {
   },
   /// Files protected by passwords are unsupported
   ProtectedOds,
+  /// Only system-generated paddings are supported
+  UnsupportedRepeatedColumn,
+  /// Only system-generated paddings are supported
+  UnsupportedRepeatedRow,
   /// Worksheet does not exist
-  UnknownWorksheet(ShortBoxStrU8),
+  UnknownSheetIdx(usize),
+  /// Worksheet does not exist
+  UnknownSheetName(ShortBoxStrU8),
 }

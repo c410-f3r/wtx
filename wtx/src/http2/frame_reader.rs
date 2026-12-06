@@ -31,7 +31,7 @@ use crate::{
   },
   net::{BufStreamReader, StreamReader, StreamWriter},
   sync::Arc,
-  tls::{TlsCtx, TlsStreamBridge, TlsStreamReader},
+  tls::{TlsCtx, TlsStreamChannel, TlsStreamReader},
 };
 use core::{future::poll_fn, hint::cold_path, mem, pin::pin, sync::atomic::Ordering, task::Poll};
 
@@ -39,7 +39,7 @@ pub(crate) async fn frame_reader<SR, SW, TCX, const IS_CLIENT: bool>(
   inner: Arc<Http2Inner<SW, TCX, IS_CLIENT>>,
   max_frame_len: u32,
   mut nrb: BufStreamReader,
-  stream_bridge: TlsStreamBridge<IS_CLIENT>,
+  stream_channel: TlsStreamChannel<IS_CLIENT>,
   mut stream_reader: TlsStreamReader<SR, TCX, IS_CLIENT>,
 ) where
   SR: StreamReader,
@@ -48,7 +48,7 @@ pub(crate) async fn frame_reader<SR, SW, TCX, const IS_CLIENT: bool>(
 {
   let span = _trace_span!("Starting the reading of frames");
   let _e = span.enter();
-  let mut tls_fut = pin!(stream_bridge.listen());
+  let mut tls_fut = pin!(stream_channel.listen());
 
   loop {
     if TCX::TY.is_plain_text() {
@@ -86,8 +86,8 @@ pub(crate) async fn frame_reader<SR, SW, TCX, const IS_CLIENT: bool>(
           // It is not necessary to close the connection here because such state will be propagated
           // to the HTTP/2 reader.
           cold_path();
-          let _rslt = inner.wd.lock().await.manage_bridge_data(data).await;
-          tls_fut.set(stream_bridge.listen());
+          let _rslt = inner.wd.lock().await.manage_channel_data(data).await;
+          tls_fut.set(stream_channel.listen());
         }
         if let Some(http2) = http2_opt {
           break 'inner http2;
