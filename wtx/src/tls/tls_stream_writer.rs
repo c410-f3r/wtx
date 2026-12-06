@@ -3,7 +3,7 @@ use crate::{
   net::{ConnectionState, StreamCommon, StreamWriter},
   sync::Arc,
   tls::{
-    AlertLevel, KeySchedule, MAX_HASH_LEN, TlsCtx, TlsStreamBridgeData,
+    AlertLevel, KeySchedule, MAX_HASH_LEN, TlsCtx, TlsStreamChannelData,
     key_schedule::KeyScheduleWrite,
     misc::write_payloads,
     protocol::{
@@ -11,7 +11,7 @@ use crate::{
       key_update::{KeyUpdate, KeyUpdateRequest},
     },
     record_content_ty::RecordContentTy,
-    tls_stream_bridge::TlsStreamBridgeFrame,
+    tls_stream_channel::TlsStreamChannelFrame,
     tls_stream_common::TlsStreamCommon,
   },
 };
@@ -93,13 +93,13 @@ where
     self.ksw.state().raw_traffic_secret()
   }
 
-  /// Writes the reply frame returned by `TlsStreamBridge::listen`. Returns `true` if the
+  /// Writes the reply frame returned by `TlsStreamChannel::listen`. Returns `true` if the
   /// connection has been closed.
   #[inline]
-  pub async fn manage_bridge_data(&mut self, data: TlsStreamBridgeData) -> crate::Result<bool> {
+  pub async fn manage_channel_data(&mut self, data: TlsStreamChannelData) -> crate::Result<bool> {
     let cannot_write = self.connection_state().cannot_write();
     Ok(match data.frame() {
-      TlsStreamBridgeFrame::Alert(elem) => {
+      TlsStreamChannelFrame::Alert(elem) => {
         let is_fatal = elem.level() == AlertLevel::Fatal;
         // The reader part received an alert, set itself as read closed, and signed us. This is
         // a graceful stop.
@@ -114,7 +114,7 @@ where
         self.common.reader_waker.wake();
         true
       }
-      TlsStreamBridgeFrame::KeyUpdate => {
+      TlsStreamChannelFrame::KeyUpdate => {
         self.send_key_update_reply_if_pending().await?;
         false
       }

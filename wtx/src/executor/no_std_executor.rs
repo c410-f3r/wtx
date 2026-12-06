@@ -144,14 +144,14 @@ impl TcpStreamDummy {
 }
 
 impl Stream for TcpStreamDummy {
-  type BridgeOwned = ();
+  type ChannelOwned = ();
   type ReadHalfOwned = ();
   type WriteHalfOwned = ();
 
   #[inline]
   fn into_split(
     self,
-  ) -> crate::Result<(Self::BridgeOwned, Self::ReadHalfOwned, Self::WriteHalfOwned)> {
+  ) -> crate::Result<(Self::ChannelOwned, Self::ReadHalfOwned, Self::WriteHalfOwned)> {
     Ok(((), (), ()))
   }
 }

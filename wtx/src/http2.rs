@@ -55,7 +55,7 @@ use crate::{
   net::{ConnectionState, StreamReader, StreamWriter},
   sync::{Arc, AsyncMutex, AtomicU64},
   tls::{
-    TlsCtx, TlsStreamBridge, TlsStreamReader, TlsStreamWriter, tls_stream_common::TlsStreamCommon,
+    TlsCtx, TlsStreamChannel, TlsStreamReader, TlsStreamWriter, tls_stream_common::TlsStreamCommon,
   },
 };
 pub use client_stream::ClientStream;
@@ -133,7 +133,7 @@ where
   async fn manage_initial_params<SR, const HAS_PREFACE: bool>(
     mut hb: Http2Buffer,
     hrp: HttpRecvParams,
-    stream_bridge: TlsStreamBridge<IS_CLIENT>,
+    stream_channel: TlsStreamChannel<IS_CLIENT>,
     stream_reader: TlsStreamReader<SR, TCX, IS_CLIENT>,
     mut stream_writer: TlsStreamWriter<SW, TCX, IS_CLIENT>,
   ) -> crate::Result<(impl Future<Output = ()>, Self)>
@@ -173,7 +173,7 @@ where
       wd: AsyncMutex::new(stream_writer),
     });
     Ok((
-      frame_reader::frame_reader(inner.clone(), max_frame_len, nrb, stream_bridge, stream_reader),
+      frame_reader::frame_reader(inner.clone(), max_frame_len, nrb, stream_channel, stream_reader),
       Self { inner },
     ))
   }
@@ -189,8 +189,8 @@ where
   pub async fn accept<SR>(
     mut hb: Http2Buffer,
     hrp: HttpRecvParams,
-    (stream_bridge, mut stream_reader, mut stream_writer): (
-      TlsStreamBridge<false>,
+    (stream_channel, mut stream_reader, mut stream_writer): (
+      TlsStreamChannel<false>,
       TlsStreamReader<SR, TCX, false>,
       TlsStreamWriter<SW, TCX, false>,
     ),
@@ -209,7 +209,7 @@ where
         .await;
       return Err(misc::protocol_err(Http2Error::NoPreface));
     }
-    Self::manage_initial_params::<_, false>(hb, hrp, stream_bridge, stream_reader, stream_writer)
+    Self::manage_initial_params::<_, false>(hb, hrp, stream_channel, stream_reader, stream_writer)
       .await
   }
 
@@ -274,8 +274,8 @@ where
   pub async fn connect<SR>(
     mut hb: Http2Buffer,
     mut hrp: HttpRecvParams,
-    (stream_bridge, stream_reader, stream_writer): (
-      TlsStreamBridge<true>,
+    (stream_channel, stream_reader, stream_writer): (
+      TlsStreamChannel<true>,
       TlsStreamReader<SR, TCX, true>,
       TlsStreamWriter<SW, TCX, true>,
     ),
@@ -285,7 +285,7 @@ where
   {
     hb.clear();
     hrp = hrp.set_enable_connect_protocol(false);
-    Self::manage_initial_params::<_, true>(hb, hrp, stream_bridge, stream_reader, stream_writer)
+    Self::manage_initial_params::<_, true>(hb, hrp, stream_channel, stream_reader, stream_writer)
       .await
   }
 

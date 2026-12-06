@@ -167,6 +167,14 @@ impl From<crate::net::NetError> for Error {
   }
 }
 
+#[cfg(feature = "odf")]
+impl From<crate::odf::ods::OdsError> for Error {
+  #[inline]
+  fn from(from: crate::odf::ods::OdsError) -> Self {
+    Self::OdsError(from)
+  }
+}
+
 #[cfg(feature = "postgres")]
 impl From<crate::database::client::postgres::DbError> for Error {
   #[inline]

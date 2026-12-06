@@ -8,13 +8,13 @@ use crate::{
   rng::{CryptoRng, CryptoSeedableRng},
   sync::Arc,
   tls::{TlsAcceptor, TlsConfig, TlsCtxSk},
-  web_socket::{WebSocket, WebSocketAcceptor, WebSocketBuffer, WsCompression},
+  web_socket::{WebSocket, WebSocketAcceptor, WebSocketBuffer, WebSocketCompressionParams},
 };
 use alloc::string::String;
 use core::num::NonZeroUsize;
 
 type LocalWebSocket<CO, EX, TCX> = WebSocket<
-  <CO as WsCompression<false>>::NegotiatedCompression,
+  <CO as WebSocketCompressionParams<false>>::NegotiatedCompressionParams,
   <EX as Executor>::TcpStream,
   TCX,
   false,
@@ -211,7 +211,7 @@ impl<CO, EC, EX, RC, RNG, TCX, WC> WebSocketServerFramework<CO, EC, EX, RC, RNG,
 
 impl<CO, EC, ER, EX, RC, RNG, TCX, WC> WebSocketServerFramework<CO, EC, EX, RC, RNG, TCX, WC>
 where
-  CO: Clone + WsCompression<false> + 'static,
+  CO: Clone + WebSocketCompressionParams<false> + 'static,
   EC: Clone + Fn(ER) + 'static,
   ER: From<crate::Error> + 'static,
   EX: Clone + Executor + 'static,
@@ -228,7 +228,7 @@ where
   pub async fn run<WSR>(mut self, addr: &str, wsr: WSR) -> Result<(), ER>
   where
     CO: Send,
-    CO::NegotiatedCompression: Send,
+    CO::NegotiatedCompressionParams: Send,
     EC: Send,
     ER: Send,
     EX: Send,
@@ -369,7 +369,7 @@ where
 /// Routes path according to the set of user-provided functions and paths.
 pub trait WebSocketRouter<CO, ER, EX, TCX>
 where
-  CO: WsCompression<false>,
+  CO: WebSocketCompressionParams<false>,
   EX: Executor,
 {
   /// Calls user-provided functions.
@@ -400,7 +400,7 @@ where
 
 fn build_matcher<CO, ER, EX, TCX, WSR>(web_socket_router: &WSR) -> crate::Result<Arc<Router<u8>>>
 where
-  CO: WsCompression<false>,
+  CO: WebSocketCompressionParams<false>,
   EX: Executor,
   WSR: WebSocketRouter<CO, ER, EX, TCX>,
 {
@@ -420,7 +420,7 @@ where
 async fn conn_fut<CO, EC, ER, EX, RNG, TCX, WC, WSR>(
   conn_params: ConnParams<CO, EC, EX, RNG, TCX, WC, WSR>,
 ) where
-  CO: WsCompression<false>,
+  CO: WebSocketCompressionParams<false>,
   EC: Fn(ER),
   ER: From<crate::Error>,
   EX: Executor,

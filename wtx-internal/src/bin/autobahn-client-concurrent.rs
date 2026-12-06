@@ -14,8 +14,8 @@ async fn main() {
   let mut buffer = VectorUsize::new();
   for case in 1..=autobahn_get_case_count(&mut buffer, host).await.unwrap() {
     let ws = autobahn_case_conn(case, host).await.unwrap();
-    let (stream_bridge, mut stream_reader, mut stream_writer) = ws.into_split().unwrap();
-    let mut bridge_frame = pin!(stream_bridge.listen());
+    let (stream_channel, mut stream_reader, mut stream_writer) = ws.into_split().unwrap();
+    let mut channel_frame = pin!(stream_channel.listen());
     loop {
       let frame = match stream_reader
         .read_frame(&mut buffer, WebSocketPayloadOrigin::Adaptive)
@@ -27,11 +27,11 @@ async fn main() {
         }
         Ok(elem) => elem,
       };
-      if let Some(el) = PollOnce::new(&mut bridge_frame).await {
-        if stream_writer.manage_bridge_data(el).await.unwrap() {
+      if let Some(el) = PollOnce::new(&mut channel_frame).await {
+        if stream_writer.manage_channel_data(el).await.unwrap() {
           break;
         }
-        bridge_frame.set(stream_bridge.listen());
+        channel_frame.set(stream_channel.listen());
       }
       match frame.op_code() {
         OpCode::Binary | OpCode::Text => stream_writer.write_frame(frame).await.unwrap(),

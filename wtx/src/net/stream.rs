@@ -3,7 +3,7 @@ use crate::net::{StreamReader, StreamWriter};
 /// A stream of values produced asynchronously.
 pub trait Stream: StreamReader + StreamWriter {
   /// Connects the reader and the writer.
-  type BridgeOwned;
+  type ChannelOwned;
   /// See [`StreamReader`].
   type ReadHalfOwned: StreamReader;
   /// See [`StreamWriter`].
@@ -12,18 +12,18 @@ pub trait Stream: StreamReader + StreamWriter {
   /// Splits this instance into owned parts that can be used in concurrent scenarios.
   fn into_split(
     self,
-  ) -> crate::Result<(Self::BridgeOwned, Self::ReadHalfOwned, Self::WriteHalfOwned)>;
+  ) -> crate::Result<(Self::ChannelOwned, Self::ReadHalfOwned, Self::WriteHalfOwned)>;
 }
 
 impl Stream for () {
-  type BridgeOwned = ();
+  type ChannelOwned = ();
   type ReadHalfOwned = ();
   type WriteHalfOwned = ();
 
   #[inline]
   fn into_split(
     self,
-  ) -> crate::Result<(Self::BridgeOwned, Self::ReadHalfOwned, Self::WriteHalfOwned)> {
+  ) -> crate::Result<(Self::ChannelOwned, Self::ReadHalfOwned, Self::WriteHalfOwned)> {
     Ok(((), (), ()))
   }
 }

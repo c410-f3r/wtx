@@ -4,9 +4,9 @@ use crate::{
   http::GenericHeader,
   misc::bytes_split1,
   web_socket::{
-    DeflateConfig, WebSocketError, WsCompression,
+    DeflateConfig, WebSocketCompressionParams, WebSocketError,
     web_socket_compression::{
-      NegotiatedWsCompression, WebSocketCompression, WebSocketDecompression,
+      NegotiatedWebSocketCompressionParams, WebSocketCompression, WebSocketDecompression,
     },
   },
 };
@@ -27,14 +27,14 @@ impl From<DeflateConfig> for ZlibRs {
   }
 }
 
-impl<const IS_CLIENT: bool> WsCompression<IS_CLIENT> for ZlibRs {
-  type NegotiatedCompression = Option<NegotiatedZlibRs>;
+impl<const IS_CLIENT: bool> WebSocketCompressionParams<IS_CLIENT> for ZlibRs {
+  type NegotiatedCompressionParams = Option<NegotiatedZlibRs>;
 
   #[inline]
   fn negotiate(
     self,
     headers: impl Iterator<Item = impl GenericHeader>,
-  ) -> crate::Result<Self::NegotiatedCompression> {
+  ) -> crate::Result<Self::NegotiatedCompressionParams> {
     let swe_bytes = b"Sec-WebSocket-Extensions";
     let mut final_client_max_window_bits = false;
     let mut final_client_no_context_takeover = false;
@@ -186,7 +186,7 @@ impl Decompression for NegotiatedZlibRs {
   }
 }
 
-impl NegotiatedWsCompression for NegotiatedZlibRs {
+impl NegotiatedWebSocketCompressionParams for NegotiatedZlibRs {
   type Compression = NegotiatedZlibRsCompression;
   type Decompression = NegotiatedZlibRsDecompression;
 

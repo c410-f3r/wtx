@@ -1,7 +1,7 @@
 use crate::{
   collections::ArrayVectorCopy,
   sync::{Arc, AtomicCell, AtomicWaker},
-  tls::{TlsStreamBridge, TlsStreamBridgeData},
+  tls::{TlsStreamChannel, TlsStreamChannelData},
   web_socket::{FrameControlArray, MAX_CONTROL_PAYLOAD_LEN, OpCode},
 };
 use core::{future::poll_fn, pin::pin, task::Poll};
@@ -15,21 +15,21 @@ type WsTy =
 /// going to access the writer part in concurrent scenarios? In fact, there are numerous ways
 /// to approach this and the choice is yours to make.
 ///
-/// You can see this structure as a bridge between the reader and the writer. Examples about
+/// You can see this structure as a channel between the reader and the writer. Examples about
 /// possible utilizations are available in the `wtx-examples` directory.
 ///
 /// #### Noteworthy
 ///
-/// Reply frames sent without the usage of [`WebSocketBridge`] in concurrent scenarios are not
+/// Reply frames sent without the usage of [`WebSocketChannel`] in concurrent scenarios are not
 /// RFC-6455 compliant. Moreover, TLS data is also handled by this structure.
 #[derive(Clone, Debug)]
-pub struct WebSocketBridge<const IS_CLIENT: bool> {
-  tls: TlsStreamBridge<IS_CLIENT>,
+pub struct WebSocketChannel<const IS_CLIENT: bool> {
+  tls: TlsStreamChannel<IS_CLIENT>,
   ws: Arc<WsTy>,
 }
 
-impl<const IS_CLIENT: bool> WebSocketBridge<IS_CLIENT> {
-  pub(crate) fn new(tls: TlsStreamBridge<IS_CLIENT>) -> Self {
+impl<const IS_CLIENT: bool> WebSocketChannel<IS_CLIENT> {
+  pub(crate) fn new(tls: TlsStreamChannel<IS_CLIENT>) -> Self {
     Self { tls, ws: Arc::new((AtomicCell::new(None), AtomicWaker::new())) }
   }
 
@@ -39,14 +39,16 @@ impl<const IS_CLIENT: bool> WebSocketBridge<IS_CLIENT> {
   /// The future returned by this method is cancel-safe in the sense that it does not owns
   /// temporary internal data.
   #[inline]
-  pub async fn listen(&self) -> WebSocketBridgeData {
+  pub async fn listen(&self) -> WebSocketChannelData {
     let mut tls_fut = pin!(self.tls.listen());
     let mut ws_fut = pin!(self.do_listen());
     poll_fn(|cx| {
       let data = match (tls_fut.as_mut().poll(cx), ws_fut.as_mut().poll(cx)) {
-        (Poll::Ready(tls), Poll::Ready(ws)) => WebSocketBridgeData { tls: Some(tls), ws: Some(ws) },
-        (Poll::Ready(tls), Poll::Pending) => WebSocketBridgeData { tls: Some(tls), ws: None },
-        (Poll::Pending, Poll::Ready(ws)) => WebSocketBridgeData { tls: None, ws: Some(ws) },
+        (Poll::Ready(tls), Poll::Ready(ws)) => {
+          WebSocketChannelData { tls: Some(tls), ws: Some(ws) }
+        }
+        (Poll::Ready(tls), Poll::Pending) => WebSocketChannelData { tls: Some(tls), ws: None },
+        (Poll::Pending, Poll::Ready(ws)) => WebSocketChannelData { tls: None, ws: Some(ws) },
         (Poll::Pending, Poll::Pending) => return Poll::Pending,
       };
       Poll::Ready(data)
@@ -73,9 +75,9 @@ impl<const IS_CLIENT: bool> WebSocketBridge<IS_CLIENT> {
   }
 }
 
-/// Data returned by the [`WebSocketBridge::listen`] method. Should be handed to the writer part.
+/// Data returned by the [`WebSocketChannel::listen`] method. Should be handed to the writer part.
 #[derive(Debug)]
-pub struct WebSocketBridgeData {
-  pub(crate) tls: Option<TlsStreamBridgeData>,
+pub struct WebSocketChannelData {
+  pub(crate) tls: Option<TlsStreamChannelData>,
   pub(crate) ws: Option<FrameControlArray>,
 }

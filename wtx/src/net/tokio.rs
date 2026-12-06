@@ -16,14 +16,14 @@ use tokio::{
 };
 
 impl Stream for TcpStream {
-  type BridgeOwned = ();
+  type ChannelOwned = ();
   type ReadHalfOwned = OwnedReadHalf;
   type WriteHalfOwned = OwnedWriteHalf;
 
   #[inline]
   fn into_split(
     self,
-  ) -> crate::Result<(Self::BridgeOwned, Self::ReadHalfOwned, Self::WriteHalfOwned)> {
+  ) -> crate::Result<(Self::ChannelOwned, Self::ReadHalfOwned, Self::WriteHalfOwned)> {
     let (read, write) = self.into_split();
     Ok(((), read, write))
   }

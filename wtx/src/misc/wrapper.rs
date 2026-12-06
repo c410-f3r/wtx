@@ -41,6 +41,21 @@ mod serde {
   use core::{cell::RefCell, fmt::Display};
   use serde::{Serialize, Serializer, ser::Error as _};
 
+  impl<ELEM, ERR, T> Serialize for Wrapper<Wrapper<T>>
+  where
+    ERR: Display,
+    T: Clone + Iterator<Item = Result<ELEM, ERR>>,
+    ELEM: Serialize,
+  {
+    #[inline]
+    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
+    where
+      S: Serializer,
+    {
+      serialize_seq_with_serde(serializer, self.0.0.clone())
+    }
+  }
+
   impl<ELEM, ERR, T> Serialize for Wrapper<RefCell<T>>
   where
     ERR: Display,

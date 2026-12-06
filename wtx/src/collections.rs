@@ -51,7 +51,10 @@ pub use blocks_deque::{
 pub use capacity_upper_bound::CapacityUpperBound;
 pub use clear::Clear;
 pub use collections_error::CollectionsError;
-pub use csr::{Csr, CsrError, CsrLineBuilder, CsrRow, CsrRowIter, CsrU8, CsrU16, CsrU32, CsrUsize};
+pub use csr::{
+  ColumnParams, Csr, CsrError, CsrRow, CsrRowBuilder, CsrRowBuilderU8, CsrRowBuilderU16,
+  CsrRowBuilderU32, CsrRowBuilderUsize, CsrRowIter, CsrU8, CsrU16, CsrU32, CsrUsize,
+};
 pub use deque::{Deque, DequeU8, DequeU16, DequeU32, DequeUsize, DequeueError};
 pub use dyn_str::{DynStr, DynStrU8, DynStrU16, DynStrU32};
 pub use dyn_vector::{DynVector, DynVectorError, DynVectorU8, DynVectorU16, DynVectorU32};

@@ -1,4 +1,4 @@
-use crate::collections::{ArrayStr, ArrayVector, LinearStorageLen, Vector};
+use crate::collections::{ArrayStr, ArrayVector, ArrayVectorCopy, LinearStorageLen, Vector};
 use alloc::{string::String, vec::Vec};
 
 /// The maximum theoretical number of elements a type implementation is able to store.
@@ -48,6 +48,13 @@ impl<T> CapacityUpperBound for &'_ mut [T] {
 impl<L, T, const N: usize> CapacityUpperBound for ArrayVector<L, T, N>
 where
   L: LinearStorageLen,
+{
+  const CAPACITY_UPPER_BOUND: usize = N;
+}
+
+impl<T, const N: usize> CapacityUpperBound for ArrayVectorCopy<T, N>
+where
+  T: Copy,
 {
   const CAPACITY_UPPER_BOUND: usize = N;
 }

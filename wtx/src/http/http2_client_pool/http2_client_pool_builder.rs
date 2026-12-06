@@ -70,33 +70,9 @@ impl<TCX> Http2ClientPoolBuilder<(), crate::executor::TokioExecutor, TCX> {
 }
 
 impl<AUX, EX, TCX> Http2ClientPoolBuilder<AUX, EX, TCX> {
-  /// If `true`, then the SNI TLS extension won't be added with the hostname of the URL.
-  #[inline]
-  pub const fn disable_auto_sni_mut(&mut self) -> &mut bool {
-    &mut self.disable_auto_sni
-  }
-
-  /// See [`HttpRecvParams`].
-  #[inline]
-  pub const fn http_conn_params_mut(&mut self) -> &mut HttpRecvParams {
-    &mut self.hrp
-  }
-
-  /// Connections that didn't receive any frame within this period are re-created before being
-  /// handed out. Defaults to 60 seconds.
-  #[inline]
-  pub const fn idle_timeout_mut(&mut self) -> &mut Option<Duration> {
-    &mut self.idle_timeout
-  }
-
-  /// See [`ChaCha20`].
-  #[inline]
-  pub const fn rng_mut(&mut self) -> &mut ChaCha20 {
-    &mut self.rng
-  }
-
   /// Function that returns auxiliary data.
   #[inline]
+  #[must_use = must_use_itself_generic_doc!()]
   pub fn set_aux_fn<_AUX>(
     self,
     value: fn() -> crate::Result<_AUX>,
@@ -114,10 +90,45 @@ impl<AUX, EX, TCX> Http2ClientPoolBuilder<AUX, EX, TCX> {
     }
   }
 
+  /// If `true`, then the SNI TLS extension won't be added with the hostname of the URL.
+  #[inline]
+  #[must_use = must_use_itself_generic_doc!()]
+  pub const fn set_disable_auto_sni(mut self, elem: bool) -> Self {
+    self.disable_auto_sni = elem;
+    self
+  }
+
+  /// See [`HttpRecvParams`].
+  #[inline]
+  #[must_use = must_use_itself_generic_doc!()]
+  pub const fn set_http_conn_params(mut self, elem: HttpRecvParams) -> Self {
+    self.hrp = elem;
+    self
+  }
+
+  /// Connections that didn't receive any frame within this period are re-created before being
+  /// handed out. Defaults to 60 seconds.
+  #[inline]
+  #[must_use = must_use_itself_generic_doc!()]
+  pub const fn set_idle_timeout(mut self, elem: Option<Duration>) -> Self {
+    self.idle_timeout = elem;
+    self
+  }
+
+  /// See [`ChaCha20`].
+  #[inline]
+  #[must_use = must_use_itself_generic_doc!()]
+  pub const fn set_rng(mut self, elem: ChaCha20) -> Self {
+    self.rng = elem;
+    self
+  }
+
   /// See [`TcpParams`].
   #[inline]
-  pub const fn tcp_params_mut(&mut self) -> &mut TcpParams {
-    &mut self.tcp_params
+  #[must_use = must_use_itself_generic_doc!()]
+  pub const fn set_tcp_params(mut self, elem: TcpParams) -> Self {
+    self.tcp_params = elem;
+    self
   }
 }
 

@@ -15,13 +15,14 @@ use crate::{
   net::Stream,
   tls::TlsCtx,
   web_socket::{
-    Frame, WebSocket, WebSocketPayloadOrigin, web_socket_compression::NegotiatedWsCompression,
+    Frame, WebSocket, WebSocketPayloadOrigin,
+    web_socket_compression::NegotiatedWebSocketCompressionParams,
   },
 };
 
 impl<NC, S, TCX, TP> ReceivingTransport<TP> for WebSocket<NC, S, TCX, true>
 where
-  NC: NegotiatedWsCompression,
+  NC: NegotiatedWebSocketCompressionParams,
   S: Stream,
   TCX: TlsCtx,
 {
@@ -44,7 +45,7 @@ where
 
 impl<NC, S, TCX, TP> SendingTransport<TP> for WebSocket<NC, S, TCX, true>
 where
-  NC: NegotiatedWsCompression,
+  NC: NegotiatedWebSocketCompressionParams,
   S: Stream,
   TCX: TlsCtx,
   TP: LeaseMut<WsParams>,
@@ -77,7 +78,7 @@ where
 
 impl<NC, S, TCX, TP> Transport<TP> for WebSocket<NC, S, TCX, true>
 where
-  NC: NegotiatedWsCompression,
+  NC: NegotiatedWebSocketCompressionParams,
   S: Stream,
   TCX: TlsCtx,
 {
@@ -91,7 +92,7 @@ async fn cb<NC, S, TCX>(
   trans: &mut WebSocket<NC, S, TCX, true>,
 ) -> crate::Result<()>
 where
-  NC: NegotiatedWsCompression,
+  NC: NegotiatedWebSocketCompressionParams,
   S: Stream,
   TCX: TlsCtx,
 {

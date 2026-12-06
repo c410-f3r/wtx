@@ -284,6 +284,9 @@ pub enum Error {
   Http2FlowControl(crate::http2::Http2Error, u32),
   #[doc = associated_element_doc!()]
   Net(crate::net::NetError),
+  #[cfg(feature = "odf")]
+  #[doc = associated_element_doc!()]
+  OdsError(crate::odf::ods::OdsError),
   #[cfg(feature = "postgres")]
   #[doc = associated_element_doc!()]
   PostgresDb(Box<crate::database::client::postgres::DbError>),

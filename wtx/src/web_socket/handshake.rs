@@ -27,8 +27,8 @@ use crate::{
   rng::{CryptoRng, Rng, SeedableRng as _, Xorshift64},
   tls::{TlsAcceptor, TlsConfig, TlsConnector, TlsCtx, TlsCtxSk},
   web_socket::{
-    WebSocket, WebSocketAcceptor, WebSocketConnector, WebSocketError, WsCompression,
-    web_socket_compression::NegotiatedWsCompression as _,
+    WebSocket, WebSocketAcceptor, WebSocketCompressionParams, WebSocketConnector, WebSocketError,
+    web_socket_compression::NegotiatedWebSocketCompressionParams as _,
   },
 };
 use httparse::{EMPTY_HEADER, Header, Request, Response, Status};
@@ -39,7 +39,7 @@ const VERSION: &str = "13";
 
 impl<C, E, R> WebSocketAcceptor<C, R>
 where
-  C: WsCompression<false>,
+  C: WebSocketCompressionParams<false>,
   E: From<crate::Error>,
   R: FnOnce(&Request<'_, '_>) -> Result<bool, E>,
 {
@@ -48,7 +48,7 @@ where
   pub async fn accept<RNG, S, TCG, TCX>(
     mut self,
     tls_acceptor: TlsAcceptor<RNG, S, TCG>,
-  ) -> Result<WebSocket<C::NegotiatedCompression, S, TCX, false>, E>
+  ) -> Result<WebSocket<C::NegotiatedCompressionParams, S, TCX, false>, E>
   where
     RNG: CryptoRng,
     S: Stream,
@@ -120,7 +120,7 @@ where
 
 impl<'headers, C, E, H, R> WebSocketConnector<C, H, R>
 where
-  C: WsCompression<true>,
+  C: WebSocketCompressionParams<true>,
   E: From<crate::Error>,
   H: IntoIterator<Item = (&'headers str, &'headers str)>,
   R: FnOnce(&Response<'_, '_>) -> Result<(), E>,
@@ -130,7 +130,7 @@ where
   pub async fn connect<RNG, S, STR, TCG, TCX, U>(
     mut self,
     tls_connector: TlsConnector<RNG, S, TCG, U>,
-  ) -> Result<WebSocket<C::NegotiatedCompression, S, TCX, true>, E>
+  ) -> Result<WebSocket<C::NegotiatedCompressionParams, S, TCX, true>, E>
   where
     RNG: CryptoRng,
     S: Stream,
@@ -213,7 +213,7 @@ fn build_req<'headers, 'kb, C, RNG, STR>(
   uri: &Uri<STR>,
 ) -> crate::Result<&'kb [u8]>
 where
-  C: WsCompression<true>,
+  C: WebSocketCompressionParams<true>,
   RNG: CryptoRng,
   STR: Lease<str>,
 {

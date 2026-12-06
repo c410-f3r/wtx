@@ -45,6 +45,17 @@ impl IPpm32 {
     fun().ok_or(crate::Error::InvalidPpmValue)
   }
 
+  /// Lossy conversion from a `f64` decimal
+  ///
+  /// From `-2_147.483648₁₀` | `-214_748.3648%` | `-21_474_836.48bps` | `-2_147_483_648ppm`
+  /// To   `+2_147.483647₁₀` | `+214_748.3647%` | `+21_474_836.47bps` | `+2_147_483_647ppm`
+  #[expect(clippy::as_conversions, clippy::cast_possible_truncation, reason = "purposefully lossy")]
+  #[inline]
+  pub const fn from_decimal_f64(value: f64) -> crate::Result<Self> {
+    let ppm = value * 1_000_000.0;
+    Ok(Self(ppm as i32))
+  }
+
   /// From `-128₁₀` | `-12_800%` | `-1_280_000bps` | `-128_000_000ppm`
   /// To   `+127₁₀` | `+12_700%` | `+1_270_000bps` | `+127_000_000ppm`
   #[inline]
@@ -220,6 +231,9 @@ mod tests {
     let ppm = IPpm32::from_decimal_decimal(_0_0025).unwrap();
     assert_eq!(ppm.decimal_decimal(), _0_0025);
     assert_eq!(ppm.ppm(), 2500);
+    let ppm = IPpm32::from_decimal_f64(0.3573).unwrap();
+    assert_eq!(ppm.decimal_decimal(), Decimal::from_parts(3573, 0, 0, false, 4));
+    assert_eq!(ppm.ppm(), 357_300);
     let ppm = IPpm32::from_bps_i16(25);
     assert_eq!(ppm.decimal_decimal(), _0_0025);
     assert_eq!(ppm.ppm(), 2500);

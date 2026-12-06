@@ -31,7 +31,7 @@ mod tls_hkdf;
 mod tls_hmac;
 mod tls_mode;
 mod tls_stream;
-mod tls_stream_bridge;
+mod tls_stream_channel;
 pub(crate) mod tls_stream_common;
 mod tls_stream_reader;
 mod tls_stream_writer;
@@ -75,7 +75,7 @@ pub use tls_ctx::{
 pub use tls_error::TlsError;
 pub use tls_mode::TlsMode;
 pub use tls_stream::TlsStream;
-pub use tls_stream_bridge::{TlsStreamBridge, TlsStreamBridgeData};
+pub use tls_stream_channel::{TlsStreamChannel, TlsStreamChannelData};
 pub use tls_stream_reader::TlsStreamReader;
 pub use tls_stream_writer::TlsStreamWriter;
 

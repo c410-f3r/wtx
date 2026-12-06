@@ -183,8 +183,6 @@ func TestNames(t *testing.T) {
 		"UnknownExtension-Client-TLS13", "UnknownUnencryptedExtension-Client-TLS13",
 		// Raw public key is not supported
 		"CertificateSelection-Server-CertificateType-Unknown-X509-MatchNone-TLS-TLS13",
-		// FIXME
-		"KeyUpdate-Requested-UnfinishedWrite",
 	}
 
 	for _, tc := range testCases {

@@ -9,7 +9,7 @@ use crate::{
     is_in_continuation_frame::IsInContinuationFrame,
     read_frame::{read_frame, read_frames},
     read_frame_info::ReadFrameInfo,
-    web_socket_bridge::{WebSocketBridge, WebSocketBridgeData},
+    web_socket_channel::{WebSocketChannel, WebSocketChannelData},
     web_socket_compression::{WebSocketCompression, WebSocketDecompression},
     write_frame::{write_frame, write_frames},
   },
@@ -29,7 +29,7 @@ pub struct WebSocketReaderOwned<D, SR, TCX, const IS_CLIENT: bool> {
   pub(crate) reader_batches: VectorU8<(ReadFrameInfo, Range<usize>)>,
   pub(crate) reader_buffer: VectorUsize<u8>,
   pub(crate) rng: Xorshift64,
-  pub(crate) stream_bridge: WebSocketBridge<IS_CLIENT>,
+  pub(crate) stream_channel: WebSocketChannel<IS_CLIENT>,
   pub(crate) stream_reader: TlsStreamReader<SR, TCX, IS_CLIENT>,
 }
 
@@ -64,7 +64,7 @@ where
       &mut self.reader_buffer,
       &mut self.rng,
       &mut (&mut self.stream_reader, &mut ()),
-      &self.stream_bridge,
+      &self.stream_channel,
       buffer,
       |el| {
         let _prev = ConnectionState::atomic_update(
@@ -99,7 +99,7 @@ where
       &mut self.reader_buffer,
       &mut self.rng,
       &mut (&mut self.stream_reader, &mut ()),
-      &self.stream_bridge,
+      &self.stream_channel,
       buffer,
       |el| {
         let _prev = ConnectionState::atomic_update(
@@ -137,10 +137,10 @@ where
     self.stream_writer.close_abruptly();
   }
 
-  /// Writes the reply frame returned by [`WebSocketBridge::listen`]. Returns `true` if the
+  /// Writes the reply frame returned by [`WebSocketChannel::listen`]. Returns `true` if the
   /// connection has been closed.
   #[inline]
-  pub async fn manage_bridge_data(&mut self, data: WebSocketBridgeData) -> crate::Result<bool> {
+  pub async fn manage_channel_data(&mut self, data: WebSocketChannelData) -> crate::Result<bool> {
     let should_stop = match (data.tls, data.ws) {
       (None, None) => true,
       (None, Some(ws)) => {
@@ -150,14 +150,14 @@ where
         // atomic fetch does not matter.
         self.stream_writer.connection_state().is_closed()
       }
-      (Some(tls), None) => self.stream_writer.manage_bridge_data(tls).await?,
+      (Some(tls), None) => self.stream_writer.manage_channel_data(tls).await?,
       (Some(tls), Some(ws)) => {
         self.write_frame(ws).await?;
         // `write_frame` already calls `connection_state` internally and it could theoretically
         // return a boolean. However, this method is rarely called so the overhead of another
         // atomic fetch does not matter.
         let should_stop_ws = self.stream_writer.connection_state().is_closed();
-        let should_stop_tls = self.stream_writer.manage_bridge_data(tls).await?;
+        let should_stop_tls = self.stream_writer.manage_channel_data(tls).await?;
         should_stop_tls || should_stop_ws
       }
     };

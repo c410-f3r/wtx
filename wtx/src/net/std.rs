@@ -9,14 +9,14 @@ use std::{
 };
 
 impl Stream for TcpStream {
-  type BridgeOwned = ();
+  type ChannelOwned = ();
   type ReadHalfOwned = TcpStream;
   type WriteHalfOwned = TcpStream;
 
   #[inline]
   fn into_split(
     self,
-  ) -> crate::Result<(Self::BridgeOwned, Self::ReadHalfOwned, Self::WriteHalfOwned)> {
+  ) -> crate::Result<(Self::ChannelOwned, Self::ReadHalfOwned, Self::WriteHalfOwned)> {
     Ok(((), self.try_clone()?, self))
   }
 }

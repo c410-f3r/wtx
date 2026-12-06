@@ -4,14 +4,14 @@ use crate::{
   net::{BufStreamReader, ConnectionState, StreamCommon, StreamReader},
   sync::Arc,
   tls::{
-    AlertDescription, AlertLevel, TlsCtx, TlsError, TlsStreamBridge, TlsStreamBridgeData,
+    AlertDescription, AlertLevel, TlsCtx, TlsError, TlsStreamChannel, TlsStreamChannelData,
     key_schedule::KeyScheduleRead,
     misc::{
       manage_err_ad, manage_key_update, manage_user_canceled, poll_close_timer,
       read_after_handshake_data,
     },
     protocol::{alert::Alert, key_update::KeyUpdate, new_session_ticket::NewSessionTicket},
-    tls_stream_bridge::TlsStreamBridgeFrame,
+    tls_stream_channel::TlsStreamChannelFrame,
     tls_stream_common::TlsStreamCommon,
   },
 };
@@ -40,7 +40,7 @@ pub struct TlsStreamReader<SR, TCX, const IS_CLIENT: bool> {
   reader_buffer: BufStreamReader,
   split_begin: usize,
   split_len: usize,
-  stream_bridge: TlsStreamBridge<IS_CLIENT>,
+  stream_channel: TlsStreamChannel<IS_CLIENT>,
   stream_reader: SR,
   timer: Option<Pin<Box<Sleep>>>,
   warning_alerts: u8,
@@ -56,7 +56,7 @@ impl<SR, TCX, const IS_CLIENT: bool> TlsStreamReader<SR, TCX, IS_CLIENT> {
     plaintext_consumed: usize,
     plaintext_len: usize,
     reader_buffer: BufStreamReader,
-    stream_bridge: TlsStreamBridge<IS_CLIENT>,
+    stream_channel: TlsStreamChannel<IS_CLIENT>,
     stream_reader: SR,
   ) -> Self {
     Self {
@@ -71,7 +71,7 @@ impl<SR, TCX, const IS_CLIENT: bool> TlsStreamReader<SR, TCX, IS_CLIENT> {
       reader_buffer,
       split_begin: 0,
       split_len: 0,
-      stream_bridge,
+      stream_channel,
       stream_reader,
       timer: None,
       warning_alerts: 0,
@@ -105,15 +105,15 @@ impl<SR, TCX, const IS_CLIENT: bool> TlsStreamReader<SR, TCX, IS_CLIENT> {
   /// connection.
   ///
   /// The connection only transitions to [`ConnectionState::WriteClosed`] after the alert is
-  /// actually written by [`crate::tls::TlsStreamWriter::manage_bridge_data`].
+  /// actually written by [`crate::tls::TlsStreamWriter::manage_channel_data`].
   #[inline]
   pub fn send_close_notify(&self) -> crate::Result<()> {
     if self.connection_state().cannot_write() {
       return Ok(());
     }
     self
-      .stream_bridge
-      .update(TlsStreamBridgeData::new(TlsStreamBridgeFrame::Alert(Alert::close_notify())));
+      .stream_channel
+      .update(TlsStreamChannelData::new(TlsStreamChannelFrame::Alert(Alert::close_notify())));
     Ok(())
   }
 
@@ -149,7 +149,7 @@ where
       reader_buffer,
       split_begin,
       split_len,
-      stream_bridge,
+      stream_channel,
       stream_reader,
       timer,
       warning_alerts,
@@ -159,7 +159,7 @@ where
         return stream_reader.read(bytes).await;
       }
       let rslt = read_after_handshake_data::<_, _, IS_CLIENT>(
-        Aux { common, key_updates, stream_bridge, warning_alerts },
+        Aux { common, key_updates, stream_channel, warning_alerts },
         bytes,
         ksr,
         *max_fragment_length,
@@ -182,10 +182,9 @@ where
           ConnectionState::on_abrupt_close,
         );
         if !prev.cannot_write() {
-          stream_bridge.update(TlsStreamBridgeData::new(TlsStreamBridgeFrame::Alert(Alert::new(
-            AlertLevel::Fatal,
-            description,
-          ))));
+          stream_channel.update(TlsStreamChannelData::new(TlsStreamChannelFrame::Alert(
+            Alert::new(AlertLevel::Fatal, description),
+          )));
         }
         Ok(())
       })
@@ -237,7 +236,7 @@ async fn alert_cb<SR, const IS_CLIENT: bool>(
         &aux.common.connection_state,
         ConnectionState::on_remote_close,
       );
-      aux.stream_bridge.update(TlsStreamBridgeData::new(TlsStreamBridgeFrame::Alert(alert)));
+      aux.stream_channel.update(TlsStreamChannelData::new(TlsStreamChannelFrame::Alert(alert)));
       Ok(true)
     }
     (AlertLevel::Warning, AlertDescription::UserCanceled) => {
@@ -263,7 +262,7 @@ async fn key_update_cb<SR, const IS_CLIENT: bool>(
     && aux.common.can_reply_key_update.load(Ordering::Relaxed)
   {
     let _ = aux.common.key_update_reply.update(|_| Some(elem));
-    aux.stream_bridge.update(TlsStreamBridgeData::new(TlsStreamBridgeFrame::KeyUpdate));
+    aux.stream_channel.update(TlsStreamChannelData::new(TlsStreamChannelFrame::KeyUpdate));
     aux.common.can_reply_key_update.store(false, Ordering::Relaxed);
   }
   Ok(())
@@ -280,6 +279,6 @@ async fn key_update_reset_cb<SR, const IS_CLIENT: bool>(
 struct Aux<'any, const IS_CLIENT: bool> {
   common: &'any Arc<TlsStreamCommon>,
   key_updates: &'any mut u8,
-  stream_bridge: &'any TlsStreamBridge<IS_CLIENT>,
+  stream_channel: &'any TlsStreamChannel<IS_CLIENT>,
   warning_alerts: &'any mut u8,
 }
