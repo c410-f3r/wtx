@@ -58,7 +58,7 @@ pub use protocol::{
 };
 pub use public_keys::{PublicKeyRef, PublicKeys, PublicKeysIter};
 pub use read_record_info::ReadRecordInfo;
-pub use tls_acceptor::{TlsAcceptOutput, TlsAcceptor};
+pub use tls_acceptor::{InitialClientRecordState, TlsAcceptOutput, TlsAcceptor};
 pub use tls_buffer::TlsBuffer;
 pub use tls_config::TlsConfig;
 pub use tls_connector::{

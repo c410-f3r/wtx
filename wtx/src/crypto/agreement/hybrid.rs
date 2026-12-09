@@ -4,7 +4,6 @@ use crate::{
   misc::{Lease, SensitiveBytes, TryArithmetic as _},
   rng::CryptoRng,
 };
-use alloc::boxed::Box;
 use core::fmt::{Debug, Formatter};
 
 const MAX_PUBLIC_KEY_LEN: usize = 1665;
@@ -17,10 +16,7 @@ where
   K: Kem,
 {
   ecdh: A,
-  // Client hello has a list of agreements that would bloat the stack without boxing.
-  //
-  // It is a pity because CHs are usually immediately serialized into another buffer.
-  ml_kem: Box<K>,
+  ml_kem: K,
 }
 
 impl<A, K, const MLKEM_FIRST: bool, const ECDH_LEN: usize> Hybrid<A, K, MLKEM_FIRST, ECDH_LEN>
@@ -52,13 +48,13 @@ where
   where
     RNG: CryptoRng,
   {
-    Ok(Self { ecdh: A::generate(rng)?, ml_kem: K::generate(rng)?.into() })
+    Ok(Self { ecdh: A::generate(rng)?, ml_kem: K::generate(rng)? })
   }
 
   #[inline]
   fn diffie_hellman(self, other_participant_pk: &[u8]) -> crate::Result<Self::SharedSecret> {
     let (ml_kem_ct, ecdh_pk) = Self::split_share(other_participant_pk, K::CIPHERTEXT_LEN)?;
-    let ml_kem_ss = (*self.ml_kem).decapsulate(ml_kem_ct)?;
+    let ml_kem_ss = self.ml_kem.decapsulate(ml_kem_ct)?;
     let ecdh_ss = self.ecdh.diffie_hellman(ecdh_pk)?;
     let (first, second) = if MLKEM_FIRST {
       (ml_kem_ss.as_ref(), ecdh_ss.as_ref())

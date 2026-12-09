@@ -1,6 +1,11 @@
+use alloc::string::String;
+
 use crate::{
   collections::ArrayStrU8,
-  http::{Header, HttpRecvParams, KnownHeaderName, Method, MsgBufferString, U31},
+  http::{
+    Header, Headers, HttpRecvParams, KnownHeaderName, Method, MsgBufferString, Protocol,
+    StatusCode, U31,
+  },
   http2::{
     Http2Error,
     common_flags::CommonFlags,
@@ -11,6 +16,7 @@ use crate::{
     misc::{protocol_err, trim_frame_pad},
   },
   misc::{LeaseMut as _, Usize},
+  net::UriReset,
 };
 
 // Some fields of `hsreqh` are only meant to be used locally for writing purposes.
@@ -59,7 +65,6 @@ impl<'uri> HeadersFrame<'uri> {
   // Scheme -> Path -> Authority: Create path buffer¹ to push everything at the end.
   //
   // ¹If path is static, then the spacing buffer isn't necessary.
-  #[expect(clippy::too_many_lines, reason = "variables are highly coupled")]
   pub(crate) fn read<const IS_CLIENT: bool, const IS_TRAILER: bool>(
     data: Option<&[u8]>,
     mut fi: FrameInit,
@@ -78,187 +83,54 @@ impl<'uri> HeadersFrame<'uri> {
     let mut data_bytes = data.unwrap_or_else(|| rrb_body.get(rrb_body_start..).unwrap_or_default());
     let _ = trim_frame_pad(fi.cf, &mut data_bytes)?;
     trim_priority(fi.cf, &mut data_bytes);
-    let max_headers_len = *Usize::from(hp.max_headers_len());
-    let mut content_length = None;
-    let mut expanded_headers_len = 0;
-    let mut has_fields = false;
-    let mut is_malformed = false;
-    let mut is_over_size = false;
-    let mut method = None;
-    let mut protocol = None;
-    let mut status = None;
-
-    let mut authority = ArrayStrU8::<64>::new();
-    let mut path_len = 0;
-    let mut scheme = ArrayStrU8::<12>::new();
-    let mut static_path = None;
-    let mut uri_buffer_opt = if IS_TRAILER { None } else { Some(rrb_uri.reset()) };
+    let mut state = State {
+      authority: ArrayStrU8::new(),
+      content_length: None,
+      expanded_headers_len: 0,
+      has_fields: false,
+      is_malformed: false,
+      is_over_size: false,
+      max_headers_len: *Usize::from(hp.max_headers_len()),
+      method: None,
+      path_len: 0,
+      protocol: None,
+      scheme: ArrayStrU8::new(),
+      static_path: None,
+      status: None,
+      uri_buffer_opt: if IS_TRAILER { None } else { Some(rrb_uri.reset()) },
+    };
 
     hpack_dec.decode(data_bytes, |(hhb, name, value)| {
-      if IS_TRAILER && !matches!(hhb, HpackHeaderBasic::Field) {
-        is_malformed = true;
-        return Ok(());
-      }
-      match hhb {
-        HpackHeaderBasic::Authority => {
-          push_uri(
-            !authority.is_empty(),
-            &mut expanded_headers_len,
-            &mut has_fields,
-            &mut is_malformed,
-            &mut is_over_size,
-            max_headers_len,
-            name.str(),
-            value,
-            |local_value| {
-              let _ = authority.push_str(local_value).ok();
-            },
-          );
-        }
-        HpackHeaderBasic::Field => match KnownHeaderName::try_from(name.str().as_bytes()) {
-          Ok(
-            KnownHeaderName::Connection
-            | KnownHeaderName::KeepAlive
-            | KnownHeaderName::ProxyConnection
-            | KnownHeaderName::TransferEncoding
-            | KnownHeaderName::Upgrade,
-          ) => {
-            is_malformed = true;
-          }
-          Ok(KnownHeaderName::Te) if value != "trailers" => {
-            is_malformed = true;
-          }
-          _ => {
-            has_fields = true;
-            let len = decoded_header_size(name.str().len(), value.len());
-            expanded_headers_len = expanded_headers_len.wrapping_add(len);
-            is_over_size = expanded_headers_len >= max_headers_len;
-            if !is_over_size {
-              if let Ok(KnownHeaderName::ContentLength) =
-                KnownHeaderName::try_from(name.str().as_bytes())
-              {
-                let local_content_length = value.parse()?;
-                if content_length.is_some_and(|el| el != local_content_length) {
-                  is_malformed = true;
-                }
-                content_length = Some(local_content_length);
-              }
-              rrb_headers.push(Header::new(false, IS_TRAILER, name.str(), value))?;
-            }
-          }
-        },
-        HpackHeaderBasic::Method(local_method) => {
-          if push_enum(
-            &mut expanded_headers_len,
-            &mut has_fields,
-            &mut is_malformed,
-            &mut is_over_size,
-            method.is_some(),
-            max_headers_len,
-            name.str(),
-            value,
-          ) {
-            method = Some(local_method);
-          }
-        }
-        HpackHeaderBasic::Path => {
-          push_uri(
-            path_len > 0,
-            &mut expanded_headers_len,
-            &mut has_fields,
-            &mut is_malformed,
-            &mut is_over_size,
-            max_headers_len,
-            name.str(),
-            value,
-            |local_value| {
-              path_len = local_value.len();
-              match local_value {
-                "/" => static_path = Some("/"),
-                "/index.html" => static_path = Some("/index.html"),
-                _ => {
-                  if let Some(elem) = &mut uri_buffer_opt {
-                    elem.push_str(local_value);
-                  }
-                }
-              }
-            },
-          );
-        }
-        HpackHeaderBasic::Protocol(local_protocol) => {
-          if push_enum(
-            &mut expanded_headers_len,
-            &mut has_fields,
-            &mut is_malformed,
-            &mut is_over_size,
-            protocol.is_some(),
-            max_headers_len,
-            name.str(),
-            value,
-          ) {
-            protocol = Some(local_protocol);
-          }
-        }
-        HpackHeaderBasic::Scheme => {
-          push_uri(
-            !scheme.is_empty(),
-            &mut expanded_headers_len,
-            &mut has_fields,
-            &mut is_malformed,
-            &mut is_over_size,
-            max_headers_len,
-            name.str(),
-            value,
-            |local_value| {
-              let _ = scheme.push_str(local_value).ok();
-            },
-          );
-        }
-        HpackHeaderBasic::StatusCode(local_status) => {
-          if push_enum(
-            &mut expanded_headers_len,
-            &mut has_fields,
-            &mut is_malformed,
-            &mut is_over_size,
-            status.is_some(),
-            max_headers_len,
-            name.str(),
-            value,
-          ) {
-            status = Some(local_status);
-          }
-        }
-      }
-      Ok(())
+      state.on_header::<IS_TRAILER>(hhb, name.str(), value, rrb_headers)
     })?;
 
-    if is_malformed {
+    if state.is_malformed {
       return Err(protocol_err(Http2Error::InvalidHeaderFrame));
     }
     if !IS_TRAILER {
       if IS_CLIENT {
-        if method.is_some() || protocol.is_some() {
+        if state.method.is_some() || state.protocol.is_some() {
           return Err(protocol_err(Http2Error::InvalidClientHeader));
         }
       } else {
-        if status.is_some() {
+        if state.status.is_some() {
           return Err(protocol_err(Http2Error::InvalidServerHeader));
         }
-        if let Some(Method::Connect) = method {
-          if authority.is_empty() {
+        if let Some(Method::Connect) = state.method {
+          if state.authority.is_empty() {
             return Err(protocol_err(Http2Error::InvalidServerHeader));
           }
-        } else if scheme.is_empty() || path_len == 0 {
+        } else if state.scheme.is_empty() || state.path_len == 0 {
           return Err(protocol_err(Http2Error::InvalidServerHeader));
         }
-        let Some(uri_buffer) = &mut uri_buffer_opt else {
+        let Some(uri_buffer) = &mut state.uri_buffer_opt else {
           return Err(protocol_err(Http2Error::InvalidHeaderFrame));
         };
         let mut prefix = ArrayStrU8::<79>::new();
-        let _rslt0 = prefix.push_str(&scheme);
+        let _rslt0 = prefix.push_str(&state.scheme);
         let _rslt1 = prefix.push_str("://");
-        let _rslt2 = prefix.push_str(&authority);
-        if let Some(path) = static_path {
+        let _rslt2 = prefix.push_str(&state.authority);
+        if let Some(path) = state.static_path {
           uri_buffer.push_str(&prefix);
           uri_buffer.push_str(path);
         } else {
@@ -268,12 +140,18 @@ impl<'uri> HeadersFrame<'uri> {
     }
 
     Ok((
-      content_length,
+      state.content_length,
       Self {
         cf: fi.cf,
-        hsreqh: HpackStaticRequestHeaders { authority: "", method, path: "", protocol, scheme: "" },
-        hsresph: HpackStaticResponseHeaders { status_code: status },
-        is_over_size,
+        hsreqh: HpackStaticRequestHeaders {
+          authority: "",
+          method: state.method,
+          path: "",
+          protocol: state.protocol,
+          scheme: "",
+        },
+        hsresph: HpackStaticResponseHeaders { status_code: state.status },
+        is_over_size: state.is_over_size,
         stream_id: fi.stream_id,
       },
     ))
@@ -285,6 +163,191 @@ impl<'uri> HeadersFrame<'uri> {
 
   pub(crate) const fn set_eos(&mut self) {
     self.cf.set_eos();
+  }
+}
+
+struct State<'any> {
+  authority: ArrayStrU8<64>,
+  content_length: Option<usize>,
+  expanded_headers_len: usize,
+  has_fields: bool,
+  is_malformed: bool,
+  is_over_size: bool,
+  max_headers_len: usize,
+  method: Option<Method>,
+  path_len: usize,
+  protocol: Option<Protocol>,
+  scheme: ArrayStrU8<12>,
+  static_path: Option<&'static str>,
+  status: Option<StatusCode>,
+  uri_buffer_opt: Option<UriReset<'any, String>>,
+}
+
+impl State<'_> {
+  fn on_authority(&mut self, name: &str, value: &str) {
+    push_uri(
+      !self.authority.is_empty(),
+      &mut self.expanded_headers_len,
+      &mut self.has_fields,
+      &mut self.is_malformed,
+      &mut self.is_over_size,
+      self.max_headers_len,
+      name,
+      value,
+      |local_value| {
+        let _ = self.authority.push_str(local_value).ok();
+      },
+    );
+  }
+
+  fn on_field<const IS_TRAILER: bool>(
+    &mut self,
+    name: &str,
+    value: &str,
+    rrb_headers: &mut Headers,
+  ) -> crate::Result<()> {
+    match KnownHeaderName::try_from(name.as_bytes()) {
+      Ok(
+        KnownHeaderName::Connection
+        | KnownHeaderName::KeepAlive
+        | KnownHeaderName::ProxyConnection
+        | KnownHeaderName::TransferEncoding
+        | KnownHeaderName::Upgrade,
+      ) => {
+        self.is_malformed = true;
+      }
+      Ok(KnownHeaderName::Te) if value != "trailers" => {
+        self.is_malformed = true;
+      }
+      _ => {
+        self.has_fields = true;
+        let len = decoded_header_size(name.len(), value.len());
+        self.expanded_headers_len = self.expanded_headers_len.wrapping_add(len);
+        self.is_over_size = self.expanded_headers_len >= self.max_headers_len;
+        if !self.is_over_size {
+          if let Ok(KnownHeaderName::ContentLength) = KnownHeaderName::try_from(name.as_bytes()) {
+            let local_content_length = value.parse()?;
+            if self.content_length.is_some_and(|el| el != local_content_length) {
+              self.is_malformed = true;
+            }
+            self.content_length = Some(local_content_length);
+          }
+          rrb_headers.push(Header::new(false, IS_TRAILER, name, value))?;
+        }
+      }
+    }
+    Ok(())
+  }
+
+  fn on_header<const IS_TRAILER: bool>(
+    &mut self,
+    hhb: HpackHeaderBasic,
+    name: &str,
+    value: &str,
+    rrb_headers: &mut Headers,
+  ) -> crate::Result<()> {
+    if IS_TRAILER && !matches!(hhb, HpackHeaderBasic::Field) {
+      self.is_malformed = true;
+      return Ok(());
+    }
+    match hhb {
+      HpackHeaderBasic::Authority => self.on_authority(name, value),
+      HpackHeaderBasic::Field => self.on_field::<IS_TRAILER>(name, value, rrb_headers)?,
+      HpackHeaderBasic::Method(local_method) => self.on_method(local_method, name, value),
+      HpackHeaderBasic::Path => self.on_path(name, value),
+      HpackHeaderBasic::Protocol(local_protocol) => self.on_protocol(local_protocol, name, value),
+      HpackHeaderBasic::Scheme => self.on_scheme(name, value),
+      HpackHeaderBasic::StatusCode(local_status) => self.on_status(local_status, name, value),
+    }
+    Ok(())
+  }
+
+  fn on_method(&mut self, local_method: Method, name: &str, value: &str) {
+    if push_enum(
+      &mut self.expanded_headers_len,
+      &mut self.has_fields,
+      &mut self.is_malformed,
+      &mut self.is_over_size,
+      self.method.is_some(),
+      self.max_headers_len,
+      name,
+      value,
+    ) {
+      self.method = Some(local_method);
+    }
+  }
+
+  fn on_path(&mut self, name: &str, value: &str) {
+    let already_has_part = self.path_len > 0;
+    let max_headers_len = self.max_headers_len;
+    push_uri(
+      already_has_part,
+      &mut self.expanded_headers_len,
+      &mut self.has_fields,
+      &mut self.is_malformed,
+      &mut self.is_over_size,
+      max_headers_len,
+      name,
+      value,
+      |local_value| {
+        self.path_len = local_value.len();
+        match local_value {
+          "/" => self.static_path = Some("/"),
+          "/index.html" => self.static_path = Some("/index.html"),
+          _ => {
+            if let Some(elem) = &mut self.uri_buffer_opt {
+              elem.push_str(local_value);
+            }
+          }
+        }
+      },
+    );
+  }
+
+  fn on_protocol(&mut self, local_protocol: Protocol, name: &str, value: &str) {
+    if push_enum(
+      &mut self.expanded_headers_len,
+      &mut self.has_fields,
+      &mut self.is_malformed,
+      &mut self.is_over_size,
+      self.protocol.is_some(),
+      self.max_headers_len,
+      name,
+      value,
+    ) {
+      self.protocol = Some(local_protocol);
+    }
+  }
+
+  fn on_scheme(&mut self, name: &str, value: &str) {
+    push_uri(
+      !self.scheme.is_empty(),
+      &mut self.expanded_headers_len,
+      &mut self.has_fields,
+      &mut self.is_malformed,
+      &mut self.is_over_size,
+      self.max_headers_len,
+      name,
+      value,
+      |local_value| {
+        let _ = self.scheme.push_str(local_value).ok();
+      },
+    );
+  }
+
+  fn on_status(&mut self, local_status: StatusCode, name: &str, value: &str) {
+    if push_enum(
+      &mut self.expanded_headers_len,
+      &mut self.has_fields,
+      &mut self.is_malformed,
+      &mut self.is_over_size,
+      self.status.is_some(),
+      self.max_headers_len,
+      name,
+      value,
+    ) {
+      self.status = Some(local_status);
+    }
   }
 }
 

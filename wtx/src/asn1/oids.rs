@@ -126,6 +126,12 @@ pub const OID_SIG_RSA_RIPE_MD160: Oid = Oid::from_bytes_opt(b"1.3.36.3.3.1.2").u
 pub const OID_SIG_ED25519: Oid = Oid::from_bytes_opt(b"1.3.101.112").unwrap();
 /// 1.3.101.113
 pub const OID_SIG_ED448: Oid = Oid::from_bytes_opt(b"1.3.101.113").unwrap();
+/// 2.16.840.1.101.3.4.3.17
+pub const OID_SIG_ML_DSA_44: Oid = Oid::from_bytes_opt(b"2.16.840.1.101.3.4.3.17").unwrap();
+/// 2.16.840.1.101.3.4.3.18
+pub const OID_SIG_ML_DSA_65: Oid = Oid::from_bytes_opt(b"2.16.840.1.101.3.4.3.18").unwrap();
+/// 2.16.840.1.101.3.4.3.19
+pub const OID_SIG_ML_DSA_87: Oid = Oid::from_bytes_opt(b"2.16.840.1.101.3.4.3.19").unwrap();
 /// 1.3.6.1.4.1.311.60.2.1.1
 pub const MS_JURISDICTION_LOCALITY: Oid = Oid::from_bytes_opt(b"1.3.6.1.4.1.311.60.2.1.1").unwrap();
 /// 1.3.6.1.4.1.311.60.2.1.2

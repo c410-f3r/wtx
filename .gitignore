@@ -6,7 +6,7 @@
 **/hpack-test-case
 **/rustc-ice-*.txt
 **/target
-boringssl
+/boringssl/
 boringssl-config.json
 callgrind*
 limbo.json

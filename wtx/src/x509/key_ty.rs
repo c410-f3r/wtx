@@ -1,7 +1,8 @@
 use crate::{
   asn1::{
-    OID_EC_P256, OID_KEY_TYPE_EC_PUBLIC_KEY, OID_NIST_EC_P384, OID_NIST_HASH_SHA256,
-    OID_NIST_HASH_SHA384, OID_PKCS1_RSAENCRYPTION, OID_PKCS1_RSASSAPSS, OID_SIG_ED25519, Oid,
+    OID_EC_P256, OID_KEY_TYPE_EC_PUBLIC_KEY, OID_NIST_EC_P384, OID_NIST_EC_P521,
+    OID_NIST_HASH_SHA256, OID_NIST_HASH_SHA384, OID_PKCS1_RSAENCRYPTION, OID_PKCS1_RSASSAPSS,
+    OID_SIG_ED25519, OID_SIG_ML_DSA_44, OID_SIG_ML_DSA_65, OID_SIG_ML_DSA_87, Oid,
   },
   crypto::CryptoError,
   misc::Lease,
@@ -19,8 +20,16 @@ pub enum KeyTy {
   EcdsaP256,
   /// Ecdsa P384
   EcdsaP384,
+  /// Ecdsa P521
+  EcdsaP521,
   /// Ed25519
   Ed25519,
+  /// ML-DSA-44
+  MlDsa44,
+  /// ML-DSA-65
+  MlDsa65,
+  /// ML-DSA-87
+  MlDsa87,
   /// RSA PKCS1
   RsaPkcs1,
   /// RSA PSS SHA256
@@ -42,9 +51,13 @@ impl TryFrom<(&Oid, &Option<Oid>)> for KeyTy {
         _ => return Err(CryptoError::UnsupportedKeyOid.into()),
       },
       oid if oid == &OID_SIG_ED25519 => Self::Ed25519,
+      oid if oid == &OID_SIG_ML_DSA_44 => Self::MlDsa44,
+      oid if oid == &OID_SIG_ML_DSA_65 => Self::MlDsa65,
+      oid if oid == &OID_SIG_ML_DSA_87 => Self::MlDsa87,
       oid if oid == &OID_KEY_TYPE_EC_PUBLIC_KEY => match params_oid {
         Some(curve) if curve == &OID_EC_P256 => Self::EcdsaP256,
         Some(curve) if curve == &OID_NIST_EC_P384 => Self::EcdsaP384,
+        Some(curve) if curve == &OID_NIST_EC_P521 => Self::EcdsaP521,
         _ => return Err(CryptoError::UnsupportedKeyOid.into()),
       },
 

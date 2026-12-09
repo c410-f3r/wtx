@@ -49,7 +49,9 @@ impl TryFrom<u16> for ProtocolVersion {
 impl<'de> Decode<'de, TlsCc> for ProtocolVersion {
   #[inline]
   fn decode(dw: &mut TlsDecodeWrapper<'de>) -> crate::Result<Self> {
-    Self::try_from(<u16 as Decode<TlsCc>>::decode(dw)?)
+    Self::try_from(
+      <u16 as Decode<TlsCc>>::decode(dw).map_err(|_err| TlsError::UnknownProtocolVersion)?,
+    )
   }
 }
 

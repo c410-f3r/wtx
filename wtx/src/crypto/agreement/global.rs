@@ -16,6 +16,11 @@ type EcdhP384Ty = cfg_select! {
   feature = "crypto-ruco" => crate::crypto::EcdhP384Ruco,
   _ => crate::crypto::AgreementDummy::<[u8; 97], [u8; 48]>,
 };
+type EcdhP521Ty = cfg_select! {
+  feature = "crypto-alr" => crate::crypto::EcdhP521Alr,
+  feature = "crypto-ruco" => crate::crypto::EcdhP521Ruco,
+  _ => crate::crypto::AgreementDummy::<[u8; 133], [u8; 66]>,
+};
 type X25519Ty = cfg_select! {
   feature = "crypto-graviola" => crate::crypto::X25519Graviola,
   feature = "crypto-alr" => crate::crypto::X25519Alr,
@@ -116,6 +121,45 @@ impl Agreement for EcdhP384Global {
     RNG: CryptoRng,
   {
     Ok(Self(EcdhP384Ty::generate(rng)?))
+  }
+
+  #[inline]
+  fn diffie_hellman(self, other_participant_pk: &[u8]) -> crate::Result<Self::SharedSecret> {
+    self.0.diffie_hellman(other_participant_pk)
+  }
+
+  #[inline]
+  fn public_key(&self) -> crate::Result<Self::PublicKey> {
+    self.0.public_key()
+  }
+
+  #[inline]
+  fn server_exchange<RNG>(
+    self,
+    client_pk: &[u8],
+    rng: &mut RNG,
+  ) -> crate::Result<(Self::PublicKey, Self::SharedSecret)>
+  where
+    RNG: CryptoRng,
+  {
+    self.0.server_exchange(client_pk, rng)
+  }
+}
+
+/// A structure that delegates execution to the selected crypto backend.
+#[derive(Debug)]
+pub struct EcdhP521Global(EcdhP521Ty);
+
+impl Agreement for EcdhP521Global {
+  type PublicKey = <EcdhP521Ty as Agreement>::PublicKey;
+  type SharedSecret = <EcdhP521Ty as Agreement>::SharedSecret;
+
+  #[inline]
+  fn generate<RNG>(rng: &mut RNG) -> crate::Result<Self>
+  where
+    RNG: CryptoRng,
+  {
+    Ok(Self(EcdhP521Ty::generate(rng)?))
   }
 
   #[inline]

@@ -9,6 +9,8 @@ use core::{
 pub type AsciiAlphabetic = Ascii<AsciiAlphabeticParams>;
 /// For example, `A`, `b`, or `1`.
 pub type AsciiAlphaNumeric = Ascii<AsciiAlphaNumericParams>;
+/// Any ASCII character, for example, `\0`, `A`, or `~`.
+pub type AsciiAny = Ascii<AsciiAnyParams>;
 /// For example, `\n` or `\t`.
 pub type AsciiControl = Ascii<AsciiControlParams>;
 /// For example, `0` or `9`.
@@ -33,6 +35,8 @@ pub enum AsciiError {
   NotAlphabetic,
   /// Not an ASCII alphanumeric character.
   NotAlphaNumeric,
+  /// Not an ASCII character.
+  NotAscii,
   /// Not an ASCII control character.
   NotControl,
   /// Not an ASCII digit.
@@ -62,6 +66,8 @@ pub enum AsciiTy {
   Alphabetic,
   /// For example, `A`, `b`, or `1`.
   AlphaNumeric,
+  /// Any ASCII character.
+  Any,
   /// For example, `\n` or `\t`.
   Control,
   /// For example, `0` or `9`.
@@ -364,6 +370,13 @@ where
           Err(AsciiError::NotAlphaNumeric)
         }
       }
+      AsciiTy::Any => {
+        if byte.is_ascii() {
+          Ok(Self(byte, PhantomData))
+        } else {
+          Err(AsciiError::NotAscii)
+        }
+      }
       AsciiTy::Control => {
         if byte.is_ascii_control() {
           Ok(Self(byte, PhantomData))
@@ -450,6 +463,14 @@ impl AsciiAlphaNumeric {
   /// See [`AsciiAlphaNumeric`].
   #[inline]
   pub const fn alpha_numeric(byte: u8) -> Result<Self, AsciiError> {
+    Self::new(byte)
+  }
+}
+
+impl AsciiAny {
+  /// See [`AsciiAny`].
+  #[inline]
+  pub const fn any(byte: u8) -> Result<Self, AsciiError> {
     Self::new(byte)
   }
 }
@@ -687,6 +708,7 @@ macro_rules! impl_default {
 create_params! {
   (AsciiAlphabeticParams, AsciiTy::Alphabetic),
   (AsciiAlphaNumericParams, AsciiTy::AlphaNumeric),
+  (AsciiAnyParams, AsciiTy::Any),
   (AsciiControlParams, AsciiTy::Control),
   (AsciiDigitParams, AsciiTy::Digit),
   (AsciiGraphicParams, AsciiTy::Graphic),
@@ -698,6 +720,17 @@ create_params! {
 }
 
 impl_conversion! {
+  (AsciiAlphabetic, AsciiAny),
+  (AsciiAlphaNumeric, AsciiAny),
+  (AsciiControl, AsciiAny),
+  (AsciiDigit, AsciiAny),
+  (AsciiGraphic, AsciiAny),
+  (AsciiHexDigit, AsciiAny),
+  (AsciiLowercase, AsciiAny),
+  (AsciiPunctuation, AsciiAny),
+  (AsciiUppercase, AsciiAny),
+  (AsciiWhitespace, AsciiAny),
+
   (AsciiAlphabetic, AsciiAlphaNumeric),
   (AsciiAlphabetic, AsciiGraphic),
 
@@ -724,6 +757,7 @@ impl_conversion! {
 impl_default! {
   (AsciiAlphabetic, b'a'),
   (AsciiAlphaNumeric, b'0'),
+  (AsciiAny, b'a'),
   (AsciiControl, 0),
   (AsciiDigit, b'0'),
   (AsciiGraphic, b'!'),

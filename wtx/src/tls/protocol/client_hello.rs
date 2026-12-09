@@ -8,13 +8,12 @@ use crate::{
     Lease,
     counter_writer::{CounterWriterBytesTy, u16_write},
   },
-  rng::CryptoRng,
   tls::{
     AlertDescription, CipherSuite, MaxFragmentLength, NamedGroup, PublicKeys, TlsConfig, TlsError,
     misc::{decode_extension_ty, u8_chunk, u16_chunk},
     protocol::{
-      alpn::Alpn, certificate_authorities::CertificateAuthorities, extension::Extension,
-      extension_ty::ExtensionTy, key_share_client_hello::KeyShareClientHello,
+      alpn::Alpn, certificate_authorities::CertificateAuthorities, cookie::Cookie,
+      extension::Extension, extension_ty::ExtensionTy, key_share_client_hello::KeyShareClientHello,
       key_share_entry::KeyShareEntry, named_group::NamedGroupAgreement,
       protocol_version::ProtocolVersion, protocol_versions::SupportedVersionsClient,
       psk_key_exchange_modes::PskKeyExchangeModes, server_name_list::ServerNameList,
@@ -29,7 +28,8 @@ use crate::{
 };
 
 #[derive(Debug)]
-pub(crate) struct ClientHello<G, TCG> {
+pub(crate) struct ClientHello<'any, G, TCG> {
+  cookie: Option<Cookie<&'any [u8]>>,
   generic: G,
   legacy_session_id: ArrayVectorCopy<u8, 32>,
   random: [u8; 32],
@@ -37,23 +37,19 @@ pub(crate) struct ClientHello<G, TCG> {
   tls_config: TCG,
 }
 
-impl<G, TCG> ClientHello<G, TCG> {
-  pub(crate) fn new<RNG>(generic: G, rng: &mut RNG, tls_config: TCG) -> Self
-  where
-    RNG: CryptoRng,
-  {
+impl<'any, G, TCG> ClientHello<'any, G, TCG> {
+  pub(crate) const fn new(
+    cookie: Option<Cookie<&'any [u8]>>,
+    generic: G,
+    legacy_session_id: ArrayVectorCopy<u8, 32>,
+    random: [u8; 32],
+    tls_config: TCG,
+  ) -> Self {
     Self {
+      cookie,
       generic,
-      legacy_session_id: ArrayVectorCopy::from_array({
-        let mut array = [0; 32];
-        rng.fill_slice(&mut array);
-        array
-      }),
-      random: {
-        let mut array = [0u8; 32];
-        rng.fill_slice(&mut array);
-        array
-      },
+      legacy_session_id,
+      random,
       supported_versions: SupportedVersionsClient::new(ArrayVectorCopy::from_array([
         ProtocolVersion::Tls13,
       ])),
@@ -69,6 +65,10 @@ impl<G, TCG> ClientHello<G, TCG> {
     &self.legacy_session_id
   }
 
+  pub(crate) const fn random(&self) -> &[u8; 32] {
+    &self.random
+  }
+
   pub(crate) const fn supported_versions(&self) -> &SupportedVersionsClient {
     &self.supported_versions
   }
@@ -79,7 +79,7 @@ impl<G, TCG> ClientHello<G, TCG> {
 }
 
 impl<'de> Decode<'de, TlsCc>
-  for ClientHello<KeyShareClientHello<&'de [u8]>, TlsConfigInner<&'de [u8], ()>>
+  for ClientHello<'de, KeyShareClientHello<&'de [u8]>, TlsConfigInner<&'de [u8], ()>>
 {
   #[inline]
   fn decode(dw: &mut TlsDecodeWrapper<'de>) -> crate::Result<Self> {
@@ -137,6 +137,7 @@ impl<'de> Decode<'de, TlsCc>
       ));
     };
     Ok(Self {
+      cookie: None,
       generic: key_shares,
       legacy_session_id,
       random,
@@ -161,7 +162,7 @@ impl<'de> Decode<'de, TlsCc>
 }
 
 impl<TCG, TCX> Encode<TlsCc>
-  for ClientHello<&ArrayVectorU8<NamedGroupAgreement, { NamedGroup::len() }>, TCG>
+  for ClientHello<'_, &ArrayVectorU8<NamedGroupAgreement, { NamedGroup::len() }>, TCG>
 where
   TCG: Lease<TlsConfig<TCX>> + SingleTypeStorage<Item = TCX>,
 {
@@ -188,6 +189,9 @@ where
     u16_write(CounterWriterBytesTy::IgnoresLen, None, ew, |local_ew| {
       if let Some(elem) = &self.tls_config.lease().inner.alpn {
         Extension::new(ExtensionTy::ApplicationLayerProtocolNegotiation, elem).encode(local_ew)?;
+      }
+      if let Some(cookie) = &self.cookie {
+        Extension::new(ExtensionTy::Cookie, cookie).encode(local_ew)?;
       }
       {
         let mut client_shares = ArrayVectorU8::new();
@@ -223,139 +227,6 @@ where
   }
 }
 
-const fn duplicated_error(is_some: bool) -> crate::Result<()> {
-  if is_some {
-    return Err(crate::Error::TlsErrorReply(
-      TlsError::DuplicatedClientHelloParameters,
-      AlertDescription::DecodeError,
-    ));
-  }
-  Ok(())
-}
-
-#[inline]
-fn manage_extension<'de>(
-  dw: &mut TlsDecodeWrapper<'de>,
-  extension_ty: ExtensionTy,
-  extensions: &mut Extensions<'de>,
-) -> crate::Result<()> {
-  match extension_ty {
-    ExtensionTy::ApplicationLayerProtocolNegotiation => {
-      duplicated_error(extensions.alpn.is_some())?;
-      extensions.alpn = Some(Alpn::decode(dw)?);
-    }
-    ExtensionTy::CertificateAuthorities => {
-      duplicated_error(extensions.certificate_authorities)?;
-      extensions.certificate_authorities = true;
-      let certificate_authorities = CertificateAuthorities::<&[u8]>::decode(dw)?;
-      if !dw.bytes().is_empty() {
-        return Err(crate::Error::TlsErrorReply(
-          TlsError::TrailingDataInExtension,
-          AlertDescription::DecodeError,
-        ));
-      }
-      if certificate_authorities.authorities.is_empty() {
-        return Err(crate::Error::TlsErrorReply(
-          TlsError::EmptyCertificateAuthorities,
-          AlertDescription::DecodeError,
-        ));
-      }
-    }
-    ExtensionTy::ClientCertificateType => {
-      duplicated_error(extensions.client_certificate_type)?;
-      extensions.client_certificate_type = true;
-    }
-    ExtensionTy::Cookie => {
-      duplicated_error(extensions.cookie)?;
-      extensions.cookie = true;
-    }
-    ExtensionTy::EarlyData => {
-      duplicated_error(extensions.early_data)?;
-      extensions.early_data = true;
-    }
-    ExtensionTy::Heartbeat => {
-      duplicated_error(extensions.heartbeat)?;
-      extensions.heartbeat = true;
-    }
-    ExtensionTy::MaxFragmentLength => {
-      duplicated_error(extensions.max_fragment_length.is_some())?;
-      extensions.max_fragment_length = Some(MaxFragmentLength::decode(dw)?);
-    }
-    ExtensionTy::Padding => {
-      duplicated_error(extensions.padding)?;
-      extensions.padding = true;
-    }
-    ExtensionTy::PostHandshakeAuth => {
-      duplicated_error(extensions.post_handshake_auth)?;
-      extensions.post_handshake_auth = true;
-    }
-    ExtensionTy::PreSharedKey => {
-      duplicated_error(extensions.pre_shared_key)?;
-      extensions.pre_shared_key = true;
-    }
-    ExtensionTy::PskKeyExchangeModes => {
-      duplicated_error(extensions.psk_key_exchange_modes.is_some())?;
-      extensions.psk_key_exchange_modes = Some(PskKeyExchangeModes {});
-    }
-    ExtensionTy::KeyShare => {
-      duplicated_error(extensions.key_shares.is_some())?;
-      extensions.key_shares = Some(KeyShareClientHello::<&[u8]>::decode(dw)?);
-      if !dw.bytes().is_empty() {
-        return Err(TlsError::TrailingDataInExtension.into());
-      }
-    }
-    ExtensionTy::ServerCertificateType => {
-      duplicated_error(extensions.server_certificate_type)?;
-      extensions.server_certificate_type = true;
-    }
-    ExtensionTy::ServerName => {
-      duplicated_error(extensions.server_name.is_some())?;
-      extensions.server_name = Some(ServerNameList::decode(dw)?);
-      if !dw.bytes().is_empty() {
-        return Err(crate::Error::TlsErrorReply(
-          TlsError::TrailingDataInExtension,
-          AlertDescription::DecodeError,
-        ));
-      }
-    }
-    ExtensionTy::SignedCertificateTimestamp => {
-      duplicated_error(extensions.signed_certificate_timestamp)?;
-      extensions.signed_certificate_timestamp = true;
-    }
-    ExtensionTy::SignatureAlgorithms => {
-      duplicated_error(extensions.signature_algorithms.is_some())?;
-      extensions.signature_algorithms = Some(SignatureAlgorithms::decode(dw)?);
-    }
-    ExtensionTy::SignatureAlgorithmsCert => {
-      duplicated_error(extensions.signature_algorithms_cert.is_some())?;
-      extensions.signature_algorithms_cert = Some(SignatureAlgorithmsCert::decode(dw)?);
-    }
-    ExtensionTy::StatusRequest => {
-      duplicated_error(extensions.status_request)?;
-      extensions.status_request = true;
-    }
-    ExtensionTy::SupportedGroups => {
-      duplicated_error(extensions.supported_groups.is_some())?;
-      extensions.supported_groups = Some(SupportedGroups::decode(dw)?);
-    }
-    ExtensionTy::SupportedVersions => {
-      duplicated_error(extensions.supported_versions.is_some())?;
-      extensions.supported_versions = Some(SupportedVersionsClient::decode(dw)?);
-    }
-    ExtensionTy::UseSrtp => {
-      duplicated_error(extensions.use_srtp)?;
-      extensions.use_srtp = true;
-    }
-    ExtensionTy::OidFilters => {
-      return Err(crate::Error::TlsErrorReply(
-        TlsError::MismatchedExtension,
-        AlertDescription::BadRecordMac,
-      ));
-    }
-  }
-  Ok(())
-}
-
 #[derive(Debug, Default)]
 struct Extensions<'de> {
   alpn: Option<Alpn>,
@@ -379,4 +250,135 @@ struct Extensions<'de> {
   supported_groups: Option<SupportedGroups>,
   supported_versions: Option<SupportedVersionsClient>,
   use_srtp: bool,
+}
+
+fn decode_certificate_authorities<'de>(
+  dw: &mut TlsDecodeWrapper<'de>,
+  extensions: &mut Extensions<'de>,
+) -> crate::Result<()> {
+  duplicated_error(extensions.certificate_authorities)?;
+  extensions.certificate_authorities = true;
+  let certificate_authorities = CertificateAuthorities::<&[u8]>::decode(dw)?;
+  if !dw.bytes().is_empty() {
+    return Err(crate::Error::TlsErrorReply(
+      TlsError::TrailingDataInExtension,
+      AlertDescription::DecodeError,
+    ));
+  }
+  if certificate_authorities.authorities.is_empty() {
+    return Err(crate::Error::TlsErrorReply(
+      TlsError::EmptyCertificateAuthorities,
+      AlertDescription::DecodeError,
+    ));
+  }
+  Ok(())
+}
+
+fn decode_key_share<'de>(
+  dw: &mut TlsDecodeWrapper<'de>,
+  extensions: &mut Extensions<'de>,
+) -> crate::Result<()> {
+  duplicated_error(extensions.key_shares.is_some())?;
+  extensions.key_shares = Some(KeyShareClientHello::<&[u8]>::decode(dw)?);
+  if !dw.bytes().is_empty() {
+    return Err(TlsError::TrailingDataInExtension.into());
+  }
+  Ok(())
+}
+
+fn decode_server_name<'de>(
+  dw: &mut TlsDecodeWrapper<'de>,
+  extensions: &mut Extensions<'de>,
+) -> crate::Result<()> {
+  duplicated_error(extensions.server_name.is_some())?;
+  extensions.server_name = Some(ServerNameList::decode(dw)?);
+  if !dw.bytes().is_empty() {
+    return Err(crate::Error::TlsErrorReply(
+      TlsError::TrailingDataInExtension,
+      AlertDescription::DecodeError,
+    ));
+  }
+  Ok(())
+}
+
+const fn duplicated_error(is_some: bool) -> crate::Result<()> {
+  if is_some {
+    return Err(crate::Error::TlsErrorReply(
+      TlsError::DuplicatedClientHelloParameters,
+      AlertDescription::DecodeError,
+    ));
+  }
+  Ok(())
+}
+
+#[inline]
+fn manage_extension<'de>(
+  dw: &mut TlsDecodeWrapper<'de>,
+  extension_ty: ExtensionTy,
+  extensions: &mut Extensions<'de>,
+) -> crate::Result<()> {
+  match extension_ty {
+    ExtensionTy::ApplicationLayerProtocolNegotiation => {
+      duplicated_error(extensions.alpn.is_some())?;
+      extensions.alpn = Some(Alpn::decode(dw)?);
+    }
+    ExtensionTy::CertificateAuthorities => decode_certificate_authorities(dw, extensions)?,
+    ExtensionTy::ClientCertificateType => set_flag_once(&mut extensions.client_certificate_type)?,
+    ExtensionTy::Cookie => set_flag_once(&mut extensions.cookie)?,
+    ExtensionTy::EarlyData => set_flag_once(&mut extensions.early_data)?,
+    ExtensionTy::Heartbeat => set_flag_once(&mut extensions.heartbeat)?,
+    ExtensionTy::MaxFragmentLength => {
+      duplicated_error(extensions.max_fragment_length.is_some())?;
+      extensions.max_fragment_length = Some(MaxFragmentLength::decode(dw)?);
+    }
+    ExtensionTy::Padding => set_flag_once(&mut extensions.padding)?,
+    ExtensionTy::PostHandshakeAuth => set_flag_once(&mut extensions.post_handshake_auth)?,
+    ExtensionTy::PreSharedKey => set_flag_once(&mut extensions.pre_shared_key)?,
+    ExtensionTy::PskKeyExchangeModes => {
+      duplicated_error(extensions.psk_key_exchange_modes.is_some())?;
+      extensions.psk_key_exchange_modes = Some(PskKeyExchangeModes {});
+    }
+    ExtensionTy::KeyShare => decode_key_share(dw, extensions)?,
+    ExtensionTy::ServerCertificateType => set_flag_once(&mut extensions.server_certificate_type)?,
+    ExtensionTy::ServerName => decode_server_name(dw, extensions)?,
+    ExtensionTy::SignedCertificateTimestamp => {
+      set_flag_once(&mut extensions.signed_certificate_timestamp)?;
+    }
+    ExtensionTy::SignatureAlgorithms => {
+      duplicated_error(extensions.signature_algorithms.is_some())?;
+      extensions.signature_algorithms = Some(SignatureAlgorithms::decode(dw)?);
+    }
+    ExtensionTy::SignatureAlgorithmsCert => {
+      duplicated_error(extensions.signature_algorithms_cert.is_some())?;
+      extensions.signature_algorithms_cert = Some(SignatureAlgorithmsCert::decode(dw)?);
+    }
+    ExtensionTy::StatusRequest => set_flag_once(&mut extensions.status_request)?,
+    ExtensionTy::SupportedGroups => {
+      duplicated_error(extensions.supported_groups.is_some())?;
+      extensions.supported_groups = Some(SupportedGroups::decode(dw)?);
+    }
+    ExtensionTy::SupportedVersions => {
+      duplicated_error(extensions.supported_versions.is_some())?;
+      extensions.supported_versions = Some(SupportedVersionsClient::decode(dw)?);
+    }
+    ExtensionTy::UseSrtp => set_flag_once(&mut extensions.use_srtp)?,
+    ExtensionTy::OidFilters => {
+      return Err(crate::Error::TlsErrorReply(
+        TlsError::MismatchedExtension,
+        AlertDescription::BadRecordMac,
+      ));
+    }
+  }
+  Ok(())
+}
+
+const fn set_flag_once(flag: &mut bool) -> crate::Result<()> {
+  if *flag {
+    return Err(crate::Error::TlsErrorReply(
+      TlsError::DuplicatedClientHelloParameters,
+      AlertDescription::DecodeError,
+    ));
+  }
+  *flag = true;
+  Ok(())
 }

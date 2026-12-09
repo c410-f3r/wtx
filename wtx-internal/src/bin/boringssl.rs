@@ -326,7 +326,7 @@ fn make_server_cfg(options: &Options) -> TlsConfig<SkCtx> {
 fn orderly_close(fd: OwnedFd) {
   let mut stream = std::net::TcpStream::from(fd);
   let _ = stream.set_nonblocking(false);
-  let _ = stream.set_read_timeout(Some(Duration::from_secs(15)));
+  let _ = stream.set_read_timeout(Some(Duration::from_secs(5)));
   let _ = stream.shutdown(Shutdown::Write);
   let mut buffer = [0u8; 1024];
   while let Ok(len) = Read::read(&mut stream, &mut buffer) {
@@ -334,5 +334,4 @@ fn orderly_close(fd: OwnedFd) {
       break;
     }
   }
-  let _ = stream.shutdown(Shutdown::Read);
 }

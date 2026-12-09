@@ -1,4 +1,5 @@
-#![expect(clippy::too_many_lines, clippy::wildcard_enum_match_arm, reason = "PostgreSQL stuff")]
+#![expect(clippy::too_many_lines, reason = "exhaustive matching of a long enum")]
+#![expect(clippy::wildcard_enum_match_arm, reason = "too many variants")]
 
 /// Type
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]

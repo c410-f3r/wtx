@@ -293,7 +293,8 @@ impl<TCX> TlsConfig<TCX> {
     Ok(())
   }
 
-  /// Every instance of [`TlsConfig`] is already pre-filled with a list of signature algorithms.
+  /// Every instance of [`TlsConfig`] is already pre-filled with a list of default signature
+  /// algorithms.
   ///
   /// The values are filtered in servers according to the provided set of certificates.
   ///
@@ -309,6 +310,9 @@ impl<TCX> TlsConfig<TCX> {
     &mut self.inner.signature_algorithms
   }
 
+  /// Every instance of [`TlsConfig`] is already pre-filled with a list of default supported
+  /// groups.
+  ///
   /// See [`SupportedGroups`].
   #[inline]
   pub const fn supported_groups(&self) -> &SupportedGroups {

@@ -9,6 +9,7 @@ use crate::{
 pub(crate) struct TlsDecodeWrapper<'de> {
   bytes: &'de [u8],
   cipher_suite: CipherSuite,
+  is_first_server_hello: bool,
   is_hello_retry_request: bool,
   is_x509: bool,
 }
@@ -18,6 +19,7 @@ impl<'de> TlsDecodeWrapper<'de> {
     Self {
       bytes,
       cipher_suite: CipherSuite::default(),
+      is_first_server_hello: true,
       is_hello_retry_request: false,
       is_x509: false,
     }
@@ -41,6 +43,16 @@ impl<'de> TlsDecodeWrapper<'de> {
   #[inline]
   pub(crate) const fn cipher_suite_mut(&mut self) -> &mut CipherSuite {
     &mut self.cipher_suite
+  }
+
+  #[inline]
+  pub(crate) const fn is_first_server_hello(&self) -> bool {
+    self.is_first_server_hello
+  }
+
+  #[inline]
+  pub(crate) const fn is_first_server_hello_mut(&mut self) -> &mut bool {
+    &mut self.is_first_server_hello
   }
 
   #[inline]

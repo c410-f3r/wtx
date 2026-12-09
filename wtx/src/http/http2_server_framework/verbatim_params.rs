@@ -2,7 +2,7 @@ use crate::http::StatusCode;
 
 /// Does not modify the parameters of a request that will be used to form a response. Users
 /// should carefully handle incoming and outgoing data.
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub struct VerbatimParams(
   /// Status code of the response
   pub StatusCode,
