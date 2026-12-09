@@ -1,14 +1,14 @@
 use crate::{
   asn1::Asn1DecodeWrapperAux,
   codec::{Decode as _, Encode as _},
-  collections::{ArrayVectorCopy, ArrayVectorU8, SingleTypeStorage},
+  collections::{ArrayVectorCopy, ArrayVectorU8, SingleTypeStorage, VectorUsize},
   misc::Lease,
   net::{BufStreamReader, RoleTy, Stream, Uri},
   rng::CryptoRng,
   tls::{
-    AlertDescription, CHANGE_CIPHER_SPEC, DLFT_MAX_FRAGMENT_LENGTH, HandshakePath, HandshakeTy,
-    MAX_CERTIFICATES, NamedGroup, ProtocolVersion, TlsBuffer, TlsConfig, TlsCtx, TlsError,
-    TlsServerEndPoint, TlsStream,
+    AlertDescription, CHANGE_CIPHER_SPEC, CipherSuite, DLFT_MAX_FRAGMENT_LENGTH, HandshakePath,
+    HandshakeTy, MAX_CERTIFICATES, NamedGroup, ProtocolVersion, TlsBuffer, TlsConfig, TlsCtx,
+    TlsError, TlsServerEndPoint, TlsStream,
     key_schedule::KeySchedule,
     misc::{
       fetch_rec_from_stream, handshake_bytes_adjust, handshake_bytes_decode, manage_err_handshake,
@@ -16,9 +16,10 @@ use crate::{
     },
     protocol::{
       alert::Alert, certificate::Certificate, certificate_request::CertificateRequest,
-      certificate_verify::CertificateVerify, client_hello::ClientHello,
+      certificate_verify::CertificateVerify, client_hello::ClientHello, cookie::Cookie,
       encrypted_extensions::EncryptedExtensions, finished::Finished, handshake::Handshake,
-      named_group::NamedGroupAgreement, record::Record, server_hello::ServerHello,
+      key_share_entry::KeyShareEntry, named_group::NamedGroupAgreement, record::Record,
+      server_hello::ServerHello,
     },
     read_record_info::ReadRecordInfo,
     record_content_ty::RecordContentTy,
@@ -41,6 +42,9 @@ pub enum ClientRecordsState {
 pub enum ServerRecordsState<T> {
   /// Received an alert that requires a connection termination.
   Alert(Alert),
+  /// A `HelloRetryRequest` was received and the caller must write the new `ClientHello` stored in
+  /// the connection's writer buffer.
+  ClientHelloRetry,
   /// It is necessary to fetch more external data
   NeedsMoreData,
   /// Finished processing server records
@@ -69,6 +73,7 @@ pub struct TlsConnector<RNG, S, TCG, U> {
   handshake_path: HandshakePath,
   has_sent_ccs: bool,
   hash_leaf_cert: bool,
+  hrr: Hrr,
   key_schedule: KeySchedule,
   max_fragment_length_send: u16,
   max_fragment_length: u16,
@@ -104,6 +109,11 @@ where
       handshake_path: HandshakePath::Full,
       has_sent_ccs: false,
       hash_leaf_cert: false,
+      hrr: Hrr {
+        client_legacy_session_id: ArrayVectorCopy::from_array([0; 32]),
+        client_random: [0; 32],
+        server_cipher_suite: None,
+      },
       key_schedule,
       max_fragment_length_send,
       max_fragment_length,
@@ -188,15 +198,19 @@ where
     let fut = async {
       let mut secrets = self.write_client_hello()?;
       self.stream.write_all(&self.buffer.writer_buffer).await?;
-      let mut rri = self.fetch_rec_from_stream::<false>(false).await?;
+      let mut rri = self.fetch_rec_from_stream::<true>(false).await?;
       let mut mrsri = loop {
         match self.manage_initial_server_record(&rri, &mut secrets)? {
           ServerRecordsState::Alert(alert) => {
             self.write_alert(alert).await?;
             return Err(TlsError::AbortedHandshake(alert).into());
           }
+          ServerRecordsState::ClientHelloRetry => {
+            self.stream.write_all(&self.buffer.writer_buffer).await?;
+            rri = self.fetch_rec_from_stream::<true>(false).await?;
+          }
           ServerRecordsState::NeedsMoreData => {
-            rri = self.fetch_rec_from_stream::<false>(false).await?;
+            rri = self.fetch_rec_from_stream::<true>(false).await?;
           }
           ServerRecordsState::Terminated(el) => break el,
         }
@@ -208,6 +222,9 @@ where
           ServerRecordsState::Alert(alert) => {
             self.write_alert(alert).await?;
             return Err(TlsError::AbortedHandshake(alert).into());
+          }
+          ServerRecordsState::ClientHelloRetry => {
+            return Err(TlsError::IllegalHelloRetryRequest.into());
           }
           ServerRecordsState::NeedsMoreData => {
             rri = self.fetch_rec_from_stream::<false>(true).await?;
@@ -293,8 +310,12 @@ where
     let finished = Finished::record_bytes(&verify_data, ksw.state_mut())?;
     self.key_schedule.master_secret::<true>(&ch_transcript.finalize())?;
     let mut terminated = ArrayVectorCopy::new();
-    let array = [&CHANGE_CIPHER_SPEC[..], &empty_cert, &finished];
-    let _ = terminated.extend_from_copyable_slices(array)?;
+    if self.hrr.server_cipher_suite.is_some() {
+      let _ = terminated.extend_from_copyable_slices([&*empty_cert, &finished])?;
+    } else {
+      let array = [&CHANGE_CIPHER_SPEC[..], &empty_cert, &finished];
+      let _ = terminated.extend_from_copyable_slices(array)?;
+    }
     self.has_sent_ccs = true;
     Ok(ClientRecordsState::Terminated(terminated))
   }
@@ -310,8 +331,15 @@ where
   ) -> crate::Result<ServerRecordsState<ManageRemainingServerRecordsInput>> {
     match rri.outer_ty {
       RecordContentTy::Alert => return alert(&self.buffer.reader_buffer, rri),
+      RecordContentTy::ChangeCipherSpec => {
+        return if self.hrr.server_cipher_suite.is_some() {
+          Ok(ServerRecordsState::NeedsMoreData)
+        } else {
+          Err(TlsError::InvalidHandshakeTy.into())
+        };
+      }
       RecordContentTy::Handshake => {}
-      RecordContentTy::ApplicationData | RecordContentTy::ChangeCipherSpec => {
+      RecordContentTy::ApplicationData => {
         return Err(TlsError::InvalidHandshakeTy.into());
       }
     }
@@ -331,11 +359,41 @@ where
       return Err(TlsError::InvalidHandshakeTy.into());
     }
     pre_handshake_dec_error(self.split_len > 0)?;
+    *dw.is_first_server_hello_mut() = self.hrr.server_cipher_suite.is_none();
     let server_hello = ServerHello::<'_>::decode(&mut dw)?;
     post_handshake_dec_error(dw.bytes(), HandshakeTy::ServerHello)?;
+    if server_hello.is_hello_retry_request() {
+      Self::manage_hrr(
+        &self.config,
+        &mut self.handshake_path,
+        &mut self.hrr,
+        &mut self.key_schedule,
+        range,
+        &self.buffer.reader_buffer,
+        &mut self.rng,
+        secrets,
+        &server_hello,
+        &mut self.transcript_hash,
+        &mut self.buffer.writer_buffer,
+      )?;
+      self.split_begin = 0;
+      self.split_len = 0;
+      *self.buffer.reader_buffer.forbid_clear_mut() = false;
+      self.buffer.reader_buffer.clear_if_exhausted();
+      *self.buffer.reader_buffer.forbid_clear_mut() = true;
+      return Ok(ServerRecordsState::ClientHelloRetry);
+    }
+
+    if self.hrr.server_cipher_suite.is_some_and(|el| el != server_hello.cipher_suite()) {
+      return Err(TlsError::HelloRetryRequestCipherMismatch.into());
+    }
+    Self::manage_server_cipher_suite(&self.config, server_hello.cipher_suite())?;
+    let Some(key_share) = server_hello.key_share() else {
+      return Err(TlsError::MissingKeyShares.into());
+    };
     let secret_idx = secrets
       .iter_mut()
-      .position(|el| el.named_group() == server_hello.key_share().group())
+      .position(|el| el.named_group() == key_share.group())
       .ok_or(TlsError::SecretMismatch)?;
     let Some(secret) = secrets.swap_remove(secret_idx.try_into()?) else {
       return Err(TlsError::SecretMismatch.into());
@@ -345,9 +403,14 @@ where
       self.key_schedule.set_cipher_suite(server_hello.cipher_suite());
       self.key_schedule.early_secret()?;
     }
-    let shared_secret = secret.diffie_hellman(server_hello.key_share().opaque())?;
-    self.transcript_hash = self.key_schedule.cipher_suite().hash_new();
-    self.transcript_hash.update(self.buffer.writer_buffer.get(5..).unwrap_or_default());
+    let shared_secret = secret.diffie_hellman(key_share.opaque())?;
+    let offset = if self.hrr.server_cipher_suite.is_none() {
+      self.transcript_hash = self.key_schedule.cipher_suite().hash_new();
+      5
+    } else {
+      const { CHANGE_CIPHER_SPEC.len() + 5 }
+    };
+    self.transcript_hash.update(self.buffer.writer_buffer.get(offset..).unwrap_or_default());
     self.transcript_hash.update(self.buffer.reader_buffer.filled().get(range).unwrap_or_default());
     self
       .key_schedule
@@ -478,6 +541,7 @@ where
     &mut self,
   ) -> crate::Result<ArrayVectorU8<NamedGroupAgreement, { NamedGroup::len() }>> {
     _trace!("Write CH");
+    self.hrr.server_cipher_suite = None;
     let mut secrets = ArrayVectorU8::new();
     let mut named_groups = self.config.lease().inner.supported_groups.named_group_list.iter();
     if let Some(first) = named_groups.next() {
@@ -487,10 +551,18 @@ where
         secrets.push(second.agreement(&mut self.rng)?)?;
       }
     }
-    let handshake = Handshake::new(
-      HandshakeTy::ClientHello,
-      ClientHello::new(&secrets, &mut self.rng, self.config.lease()),
+    self.hrr.client_legacy_session_id = ArrayVectorCopy::from_array([0; 32]);
+    self.hrr.client_random = [0; 32];
+    self.rng.fill_slice(&mut self.hrr.client_legacy_session_id);
+    self.rng.fill_slice(&mut self.hrr.client_random);
+    let client_hello = ClientHello::new(
+      None,
+      &secrets,
+      self.hrr.client_legacy_session_id,
+      self.hrr.client_random,
+      self.config.lease(),
     );
+    let handshake = Handshake::new(HandshakeTy::ClientHello, client_hello);
     let record = Record::new(RecordContentTy::Handshake, ProtocolVersion::Tls1, &handshake);
     self.buffer.writer_buffer.clear();
     record.encode(&mut TlsEncodeWrapper::from_buffer(&mut self.buffer.writer_buffer))?;
@@ -712,6 +784,80 @@ where
     Ok(())
   }
 
+  fn manage_hrr(
+    config: &TCG,
+    handshake_path: &mut HandshakePath,
+    hrr: &mut Hrr,
+    key_schedule: &mut KeySchedule,
+    range: Range<usize>,
+    reader_buffer: &BufStreamReader,
+    rng: &mut RNG,
+    secrets: &mut ArrayVectorU8<NamedGroupAgreement, { NamedGroup::len() }>,
+    server_hello: &ServerHello<'_>,
+    transcript_hash: &mut TlsHash,
+    writer_buffer: &mut VectorUsize<u8>,
+  ) -> crate::Result<()> {
+    let cipher_suite = server_hello.cipher_suite();
+    Self::manage_server_cipher_suite(config, cipher_suite)?;
+    if server_hello.legacy_session_id_echo() != &hrr.client_legacy_session_id {
+      return Err(TlsError::InvalidLegacySessionId.into());
+    }
+    let selected_group = server_hello.key_share().map(KeyShareEntry::group);
+    let cookie = match (server_hello.cookie(), selected_group) {
+      (cookie, Some(group)) => {
+        if !config.lease().inner.supported_groups.named_group_list.contains(&group) {
+          return Err(TlsError::SecretMismatch.into());
+        }
+        if secrets.iter().any(|el| el.named_group() == group) {
+          return Err(TlsError::SecretMismatch.into());
+        }
+        cookie.map(|elem| Cookie { cookie: elem.cookie })
+      }
+      (Some(elem), None) => Some(Cookie { cookie: elem.cookie }),
+      (None, None) => return Err(TlsError::EmptyHelloRetryRequest.into()),
+    };
+    let mut new_transcript_hash = cipher_suite.hash_new();
+    {
+      let mut hash = cipher_suite.hash_new();
+      hash.update(writer_buffer.get(5..).unwrap_or_default());
+      let digest = hash.finalize();
+      let hash_len = u8::try_from(digest.lease().len())?;
+      new_transcript_hash.update(&[HandshakeTy::MessageHash.into(), 0, 0, hash_len]);
+      new_transcript_hash.update(digest.lease());
+    }
+    new_transcript_hash.update(reader_buffer.filled().get(range).unwrap_or_default());
+    *transcript_hash = new_transcript_hash;
+    key_schedule.set_cipher_suite(cipher_suite);
+    hrr.server_cipher_suite = Some(cipher_suite);
+    *handshake_path = HandshakePath::FullWithHelloRetryRequest;
+    if let Some(group) = selected_group {
+      secrets.clear();
+      secrets.push(group.agreement(rng)?)?;
+    }
+    let handshake = Handshake::new(
+      HandshakeTy::ClientHello,
+      ClientHello::new(
+        cookie,
+        &*secrets,
+        hrr.client_legacy_session_id,
+        hrr.client_random,
+        config.lease(),
+      ),
+    );
+    let record = Record::new(RecordContentTy::Handshake, ProtocolVersion::Tls12, &handshake);
+    writer_buffer.clear();
+    writer_buffer.extend_from_copyable_slice(&CHANGE_CIPHER_SPEC)?;
+    record.encode(&mut TlsEncodeWrapper::from_buffer(writer_buffer))?;
+    Ok(())
+  }
+
+  fn manage_server_cipher_suite(config: &TCG, cipher_suite: CipherSuite) -> crate::Result<()> {
+    if !config.lease().inner.cipher_suites.contains(&cipher_suite) {
+      return Err(TlsError::ServerHasNoCompatibleCypherSuite.into());
+    }
+    Ok(())
+  }
+
   #[inline]
   async fn write_alert(&mut self, alert: Alert) -> crate::Result<()> {
     if !alert.is_close_notify() {
@@ -752,4 +898,11 @@ fn alert<T>(
   let plaintext = reader_buffer.current().get(..rri.plaintext_len).unwrap_or_default();
   let dw = &mut TlsDecodeWrapper::from_bytes(plaintext);
   Ok(ServerRecordsState::Alert(Alert::decode(dw)?))
+}
+
+#[derive(Debug)]
+struct Hrr {
+  client_legacy_session_id: ArrayVectorCopy<u8, 32>,
+  client_random: [u8; 32],
+  server_cipher_suite: Option<CipherSuite>,
 }

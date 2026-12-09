@@ -102,10 +102,16 @@ impl<D> StateTest<D> {
     (&mut self.data, &mut self.req)
   }
 
-  /// Returns a new [`StateGeneric`].
+  /// Returns a new [`State`].
   #[inline]
-  pub const fn state<const CLEAR: bool>(&mut self) -> StateGeneric<'_, D, CLEAR> {
-    StateGeneric { data: &mut self.data, req: &mut self.req }
+  pub const fn state(&mut self) -> State<'_, D> {
+    State { data: &mut self.data, req: &mut self.req }
+  }
+
+  /// Returns a new [`StateClean`].
+  #[inline]
+  pub const fn state_clean(&mut self) -> StateClean<'_, D> {
+    StateClean { data: &mut self.data, req: &mut self.req }
   }
 }
 

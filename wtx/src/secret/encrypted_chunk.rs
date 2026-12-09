@@ -1,5 +1,6 @@
 use crate::{
-  collections::VectorUsize,
+  codec::{Base64Alphabet, base64_decode, decode_base64_into_buffer},
+  collections::{FixedStr, ShortStrU8, VectorUsize},
   crypto::{
     AEAD_NONCE_LEN, AEAD_TAG_LEN, Aead as _, Aes256GcmGlobal, Hash as _, Sha256Global,
     gen_aead_nonce,
@@ -165,6 +166,23 @@ impl<const N: usize> SecretData for EncryptedChunkArray<N> {
     Ok(EncryptedChunkArrayReprSrc(SensitiveBytes::new(buffer), range))
   }
 }
+impl<const N: usize> TryFrom<String> for EncryptedChunkArray<N> {
+  type Error = crate::Error;
+
+  #[inline]
+  fn try_from(value: String) -> crate::Result<Self> {
+    let sensible_value = SensitiveBytes::new(value);
+    let mut data = SensitiveBytes::new([0; N]);
+    let len = base64_decode(Base64Alphabet::Standard, sensible_value.as_bytes(), &mut *data)?.len();
+    if len != N {
+      return Err(crate::Error::UnexpectedBytes {
+        length: len.try_into().unwrap_or(u16::MAX),
+        ty: ShortStrU8::new_truncated_u8("EncryptedChunkArray"),
+      });
+    }
+    Self::from_mut(&mut data)
+  }
+}
 /// Temporary plaintext guard for [`EncryptedChunkArray`].
 #[derive(Debug)]
 pub struct EncryptedChunkArrayReprSrc<const N: usize>(
@@ -193,6 +211,72 @@ impl<const N: usize> Deref for EncryptedChunkArrayReprSrc<N> {
   }
 }
 
+/// An [`EncryptedChunk`] that represents a fixed-size UTF-8 secret string.
+#[derive(Clone, Debug, Default)]
+#[repr(transparent)]
+pub struct EncryptedChunkFixedStr<const N: usize>(EncryptedChunk);
+impl<const N: usize> SecretData for EncryptedChunkFixedStr<N> {
+  type ReprSrc<'this> = EncryptedChunkFixedStrReprSrc<N>;
+
+  #[inline]
+  fn from_mut(data: &mut <Self::ReprSrc<'_> as Deref>::Target) -> crate::Result<Self> {
+    // SAFETY: `data` is zeroed by `EncryptedChunk` and since all zeros are ASCII, the conversion
+    //         is safe.
+    let bytes = unsafe { data.as_str_mut().as_bytes_mut() };
+    Ok(Self(EncryptedChunk::from_mut(bytes)?))
+  }
+
+  #[inline]
+  fn from_ref(data: &<Self::ReprSrc<'_> as Deref>::Target) -> crate::Result<Self> {
+    Ok(Self(EncryptedChunk::from_ref(data.as_str().as_bytes())?))
+  }
+
+  #[inline]
+  fn repr_src(&self) -> crate::Result<Self::ReprSrc<'_>> {
+    let (buffer, range) = self.0.data()?;
+    Ok(EncryptedChunkFixedStrReprSrc(SensitiveBytes::new(buffer), range))
+  }
+}
+impl<const N: usize> TryFrom<String> for EncryptedChunkFixedStr<N> {
+  type Error = crate::Error;
+
+  #[inline]
+  fn try_from(value: String) -> crate::Result<Self> {
+    let sensible_value = SensitiveBytes::new(value);
+    let mut data = FixedStr::try_from(sensible_value.as_str())?;
+    Self::from_mut(&mut data)
+  }
+}
+/// Temporary plaintext guard for [`EncryptedChunkFixedStr`].
+#[derive(Debug)]
+pub struct EncryptedChunkFixedStrReprSrc<const N: usize>(
+  SensitiveBytes<VectorUsize<u8>>,
+  Range<usize>,
+);
+impl<const N: usize> AsRef<FixedStr<N>> for EncryptedChunkFixedStrReprSrc<N> {
+  #[inline]
+  fn as_ref(&self) -> &FixedStr<N> {
+    self
+  }
+}
+impl<const N: usize> Deref for EncryptedChunkFixedStrReprSrc<N> {
+  type Target = FixedStr<N>;
+
+  #[inline]
+  fn deref(&self) -> &Self::Target {
+    let slice = self.0.get(self.1).unwrap_or_default();
+    if let Some(elem) = slice.as_array::<N>() {
+      // SAFETY: The bytes of a fixed-size secret string are always UTF-8
+      unsafe { FixedStr::from_bytes_array_ref_unchecked(elem) }
+    } else {
+      // See the `Deref` implementation of `MemFdSecretArrayReprSrc`.
+      cold_path();
+      // SAFETY: An array of zeros is valid UTF-8
+      unsafe { FixedStr::from_bytes_array_ref_unchecked(&[0; N]) }
+    }
+  }
+}
+
 /// An [`EncryptedChunk`] that represents a dynamically-sized slice of secret bytes.
 #[derive(Clone, Debug, Default)]
 #[repr(transparent)]
@@ -214,6 +298,17 @@ impl SecretData for EncryptedChunkSlice {
   fn repr_src(&self) -> crate::Result<Self::ReprSrc<'_>> {
     let (buffer, range) = self.0.data()?;
     Ok(EncryptedChunkSliceReprSrc(SensitiveBytes::new(buffer), range))
+  }
+}
+impl TryFrom<String> for EncryptedChunkSlice {
+  type Error = crate::Error;
+
+  #[inline]
+  fn try_from(value: String) -> crate::Result<Self> {
+    let sensible_value = SensitiveBytes::new(value);
+    let mut data = SensitiveBytes::new(VectorUsize::new());
+    let _ = decode_base64_into_buffer(&mut *data, sensible_value.as_bytes())?;
+    Self::from_mut(&mut data)
   }
 }
 /// Temporary plaintext guard for [`EncryptedChunkSlice`].
@@ -260,6 +355,15 @@ impl SecretData for EncryptedChunkStr {
     Ok(EncryptedChunkStrReprSrc(SensitiveBytes::new(buffer), range))
   }
 }
+impl TryFrom<String> for EncryptedChunkStr {
+  type Error = crate::Error;
+
+  #[inline]
+  fn try_from(mut value: String) -> crate::Result<Self> {
+    Self::from_mut(value.as_mut_str())
+  }
+}
+
 /// Temporary plaintext guard for [`EncryptedChunkStr`].
 #[derive(Debug)]
 pub struct EncryptedChunkStrReprSrc(SensitiveBytes<VectorUsize<u8>>, Range<usize>);
@@ -277,13 +381,5 @@ impl Deref for EncryptedChunkStrReprSrc {
     let bytes = self.0.get(self.1).unwrap_or_default();
     // SAFETY: The bytes of this instance have the same layout of the bytes used when constructing
     unsafe { str::from_utf8_unchecked(bytes) }
-  }
-}
-impl TryFrom<String> for EncryptedChunkStr {
-  type Error = crate::Error;
-
-  #[inline]
-  fn try_from(mut value: String) -> crate::Result<Self> {
-    Self::from_mut(value.as_mut_str())
   }
 }

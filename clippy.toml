@@ -22,5 +22,4 @@ doc-valid-idents = [
   "WebTransport"
 ]
 too-many-arguments-threshold = 18
-too-many-lines-threshold = 120
 type-complexity-threshold = 500

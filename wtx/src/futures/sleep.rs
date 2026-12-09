@@ -38,7 +38,9 @@ impl Sleep {
   pub fn new(duration: Duration) -> crate::Result<Self> {
     Ok(Self {
       item: cfg_select! {
-        feature = "embassy-time" => embassy_time::Timer::after(duration.try_into()?),
+        feature = "embassy-time" => {
+          embassy_time::Timer::after(embassy_time::Duration::try_from(duration)?)
+        }
         feature = "tokio" => tokio::time::sleep(duration),
         _ => (duration, crate::calendar::Instant::new()),
       },

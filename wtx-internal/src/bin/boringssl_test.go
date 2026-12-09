@@ -92,7 +92,7 @@ func TestNames(t *testing.T) {
 		"CertificateSelection-Client-",
 		// RFC is draft
 		"TrustAnchorGroups-",
-		
+
 		// Legacy
 		"TLS1-",
 		// Others
@@ -119,10 +119,8 @@ func TestNames(t *testing.T) {
 		"ECH",
 		// Grease is not implemented
 		"GREASE",
-		// Hello Retry Request is not implemented
-		"HelloRetryRequest", "PartialClientFinishedWithSecondClientHello", "SecondClientHello", "SecondServerHello",
-		// HRR is not implemented
-		"HRR",
+		// HRR tests that require resumption are not supported.
+		"TLS13-HelloRetryRequest-", "Resume-Server-OmitAllPSKsOnSecondClientHello",
 		// OCSP is deprecated
 		"OCSP",
 		// PAKE is not implemented
@@ -130,7 +128,7 @@ func TestNames(t *testing.T) {
 		// QUIC is not implemented
 		"QUIC",
 		// Post Quantum has basic support
-		"MLKEM1024", "ML-DSA-", "PostQuantum", "TwoMLKEMs", "cnsa1-202603", "cnsa2-202603", "cnsa202407",
+		"MLKEM1024", "PostQuantum", "TwoMLKEMs", "cnsa1-202603", "cnsa2-202603", "cnsa202407",
 		// Raw public key is not implemented
 		"RawPublicKey", "RPK",
 		// Resumption
@@ -148,7 +146,7 @@ func TestNames(t *testing.T) {
 		"JDK11",
 
 		// Unsupported signatures
-		"ECDSA_P521", "RSA_PKCS1_SHA256_LEGACY", "RSA_PKCS1_SHA512", "RSA_PSS_SHA512",
+		"RSA_PKCS1_SHA256_LEGACY", "RSA_PKCS1_SHA512", "RSA_PSS_SHA512",
 		// Unsupported key exchanges
 		"Kyber", "P-521",
 
@@ -166,6 +164,10 @@ func TestNames(t *testing.T) {
 		"StrayHelloRequest-TLS13",
 		// Ed25519 is already enabled by default
 		"Client-VerifyDefault-Ed25519-TLS13",
+		// ML-DSA is already enabled by default
+		"Client-VerifyDefault-ML-DSA-44-TLS13",
+		"Client-VerifyDefault-ML-DSA-65-TLS13",
+		"Client-VerifyDefault-ML-DSA-87-TLS13",
 		// Legacy extensions are ignored, regardless if they are valid or not
 		"PointFormat-EncryptedExtensions-TLS13",
 		// OCSP is deprecated

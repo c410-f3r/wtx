@@ -1,4 +1,6 @@
 use crate::{
+  codec::{Base64Alphabet, base64_decode, decode_base64_into_buffer},
+  collections::{FixedStr, ShortStrU8, VectorUsize},
   misc::{SensitiveBytes, unlikely_unreachable},
   secret::SecretData,
 };
@@ -179,6 +181,23 @@ impl<const N: usize> SecretData for MemFdSecretArray<N> {
     Ok(MemFdSecretArrayReprSrc(&self.0))
   }
 }
+impl<const N: usize> TryFrom<String> for MemFdSecretArray<N> {
+  type Error = crate::Error;
+
+  #[inline]
+  fn try_from(value: String) -> crate::Result<Self> {
+    let sensible_value = SensitiveBytes::new(value);
+    let mut data = SensitiveBytes::new([0; N]);
+    let len = base64_decode(Base64Alphabet::Standard, sensible_value.as_bytes(), &mut *data)?.len();
+    if len != N {
+      return Err(crate::Error::UnexpectedBytes {
+        length: len.try_into().unwrap_or(u16::MAX),
+        ty: ShortStrU8::new_truncated_u8("MemFdSecretArray"),
+      });
+    }
+    Self::from_mut(&mut data)
+  }
+}
 impl<const N: usize> Default for MemFdSecretArray<N> {
   #[inline]
   fn default() -> Self {
@@ -214,6 +233,70 @@ impl<const N: usize> Deref for MemFdSecretArrayReprSrc<'_, N> {
   }
 }
 
+/// A [`MemFdSecret`] that represents a fixed-size UTF-8 secret string.
+#[derive(Clone, Debug, Default)]
+#[repr(transparent)]
+pub struct MemFdSecretFixedStr<const N: usize>(MemFdSecret);
+impl<const N: usize> SecretData for MemFdSecretFixedStr<N> {
+  type ReprSrc<'this> = MemFdSecretFixedStrReprSrc<'this, N>;
+
+  #[inline]
+  fn from_mut(data: &mut <Self::ReprSrc<'_> as Deref>::Target) -> crate::Result<Self> {
+    // SAFETY: `data` is zeroed by `MemFdSecret` and since all zeros are ASCII, the conversion
+    //         is safe.
+    let bytes = unsafe { data.as_str_mut().as_bytes_mut() };
+    Ok(Self(MemFdSecret::from_mut(bytes, true).ok_or(crate::Error::UnsupportedLinuxKernel)?))
+  }
+
+  #[inline]
+  fn from_ref(data: &<Self::ReprSrc<'_> as Deref>::Target) -> crate::Result<Self> {
+    Ok(Self(
+      MemFdSecret::from_ref(data.as_str().as_bytes(), true)
+        .ok_or(crate::Error::UnsupportedLinuxKernel)?,
+    ))
+  }
+
+  #[inline]
+  fn repr_src(&self) -> crate::Result<Self::ReprSrc<'_>> {
+    Ok(MemFdSecretFixedStrReprSrc(&self.0))
+  }
+}
+impl<const N: usize> TryFrom<String> for MemFdSecretFixedStr<N> {
+  type Error = crate::Error;
+
+  #[inline]
+  fn try_from(value: String) -> crate::Result<Self> {
+    let sensible_value = SensitiveBytes::new(value);
+    let mut data = FixedStr::try_from(sensible_value.as_str())?;
+    Self::from_mut(&mut data)
+  }
+}
+/// Temporary plaintext guard for [`MemFdSecretFixedStr`].
+#[derive(Debug)]
+pub struct MemFdSecretFixedStrReprSrc<'sd, const N: usize>(&'sd MemFdSecret);
+impl<const N: usize> AsRef<FixedStr<N>> for MemFdSecretFixedStrReprSrc<'_, N> {
+  #[inline]
+  fn as_ref(&self) -> &FixedStr<N> {
+    self
+  }
+}
+impl<const N: usize> Deref for MemFdSecretFixedStrReprSrc<'_, N> {
+  type Target = FixedStr<N>;
+
+  #[inline]
+  fn deref(&self) -> &Self::Target {
+    if let Some(elem) = self.0.as_array::<N>() {
+      // SAFETY: The bytes of a fixed-size secret string are always UTF-8
+      unsafe { FixedStr::from_bytes_array_ref_unchecked(elem) }
+    } else {
+      // See the `Deref` implementation of `MemFdSecretArrayReprSrc`.
+      cold_path();
+      // SAFETY: An array of zeros is valid UTF-8
+      unsafe { FixedStr::from_bytes_array_ref_unchecked(&[0; N]) }
+    }
+  }
+}
+
 /// A [`MemFdSecret`] that represents a dynamically-sized slice of secret bytes.
 #[derive(Clone, Debug, Default)]
 #[repr(transparent)]
@@ -234,6 +317,17 @@ impl SecretData for MemFdSecretSlice {
   #[inline]
   fn repr_src(&self) -> crate::Result<Self::ReprSrc<'_>> {
     Ok(MemFdSecretSliceReprSrc(&self.0))
+  }
+}
+impl TryFrom<String> for MemFdSecretSlice {
+  type Error = crate::Error;
+
+  #[inline]
+  fn try_from(value: String) -> crate::Result<Self> {
+    let sensible_value = SensitiveBytes::new(value);
+    let mut data = SensitiveBytes::new(VectorUsize::new());
+    let _ = decode_base64_into_buffer(&mut *data, sensible_value.as_bytes())?;
+    Self::from_mut(&mut data)
   }
 }
 /// Temporary plaintext guard for [`MemFdSecretSlice`].
@@ -281,6 +375,14 @@ impl SecretData for MemFdSecretStr {
     Ok(MemFdSecretStrReprSrc(&self.0))
   }
 }
+impl TryFrom<String> for MemFdSecretStr {
+  type Error = crate::Error;
+
+  #[inline]
+  fn try_from(mut value: String) -> crate::Result<Self> {
+    Self::from_mut(value.as_mut_str())
+  }
+}
 /// Temporary plaintext guard for [`MemFdSecretStr`].
 #[derive(Debug)]
 pub struct MemFdSecretStrReprSrc<'sd>(&'sd MemFdSecret);
@@ -297,13 +399,5 @@ impl Deref for MemFdSecretStrReprSrc<'_> {
   fn deref(&self) -> &Self::Target {
     // SAFETY: The bytes of this instance have the same layout of the bytes used when constructing
     unsafe { str::from_utf8_unchecked(self.0) }
-  }
-}
-impl TryFrom<String> for MemFdSecretStr {
-  type Error = crate::Error;
-
-  #[inline]
-  fn try_from(mut value: String) -> crate::Result<Self> {
-    Self::from_mut(value.as_mut_str())
   }
 }

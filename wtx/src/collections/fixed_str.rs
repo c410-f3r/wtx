@@ -62,6 +62,23 @@ impl<const N: usize> FixedStr<N> {
     Self(data)
   }
 
+  /// Borrows `data` as a fixed string without verifying if it is UTF-8
+  ///
+  /// # Safety
+  ///
+  /// `data` must be UTF-8
+  #[inline]
+  pub const unsafe fn from_bytes_array_ref_unchecked(data: &[u8; N]) -> &Self {
+    // SAFETY: `Self` is `#[repr(transparent)]` over `[u8; N]`
+    unsafe { &*data.as_ptr().cast() }
+  }
+
+  /// The inner array bytes
+  #[inline]
+  pub const fn as_array(&self) -> &[u8; N] {
+    &self.0
+  }
+
   /// The inner bytes reinterpreted as a string
   #[inline]
   pub const fn as_str(&self) -> &str {
@@ -220,5 +237,17 @@ mod serde {
     {
       serializer.serialize_str(self)
     }
+  }
+}
+
+#[cfg(test)]
+mod tests {
+  use crate::collections::FixedStr;
+
+  #[test]
+  fn from_bytes_array_ref_unchecked() {
+    // SAFETY: "123456" is ASCII
+    let instance = unsafe { FixedStr::from_bytes_array_ref_unchecked(b"123456") };
+    assert_eq!(instance.as_str(), "123456");
   }
 }

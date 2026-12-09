@@ -3,6 +3,10 @@
 pub enum CryptoError {
   /// Diffie Hellman Error
   DiffieHellmanError,
+  /// ECDSA signature error
+  EcdsaSignatureError,
+  /// Ed25519 signature error
+  Ed25519SignatureError,
   /// Ephemeral Secret Key Error
   EphemeralSecretKeyError,
   /// Opaque error originated from `Hkdf::expand`
@@ -25,6 +29,10 @@ pub enum CryptoError {
   InvalidHybridShareLength,
   /// Large HKDF Output
   LargeHkdfOutput,
+  /// ML-DSA signing error
+  MlDsaSigningError,
+  /// ML-DSA verification error
+  MlDsaVerificationError,
   /// ML-KEM decapsulation error
   MlKemDecapsulateError,
   /// ML-KEM encapsulation error
@@ -33,8 +41,8 @@ pub enum CryptoError {
   MlKemGenerationError,
   /// Public Key Agreement Error
   PublicKeyAgreementError,
-  /// Signature Error
-  SignatureError,
+  /// RSA signature error
+  RsaSignatureError,
   /// Sig Key Error
   SigningKeyError,
   /// Unsupported Signature Oid

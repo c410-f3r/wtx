@@ -26,7 +26,8 @@ pub use aead::{
 pub use agreement::{
   Agreement, AgreementDummy,
   global::{
-    EcdhP256Global, EcdhP384Global, P256MlKem768Global, X25519Global, X25519MlKem768Global,
+    EcdhP256Global, EcdhP384Global, EcdhP521Global, P256MlKem768Global, X25519Global,
+    X25519MlKem768Global,
   },
   hybrid::{Hybrid, HybridPk, HybridSs},
 };
@@ -50,8 +51,9 @@ pub use kem::{Kem, KemDummy, global::MlKem768Global};
 pub use signing_key::{
   SigningKey, SigningKeyDummy,
   global::{
-    EcdsaP256SigningKeyGlobal, EcdsaP384SigningKeyGlobal, Ed25519SigningKeyGlobal,
-    RsaPkcs1SigningKeyGlobal, RsaPssSigningKeyGlobal,
+    EcdsaP256SigningKeyGlobal, EcdsaP384SigningKeyGlobal, EcdsaP521SigningKeyGlobal,
+    Ed25519SigningKeyGlobal, MlDsa44SigningKeyGlobal, MlDsa65SigningKeyGlobal,
+    MlDsa87SigningKeyGlobal, RsaPkcs1SigningKeyGlobal, RsaPssSigningKeyGlobal,
   },
 };
 pub use signing_output::SigningOutput;
@@ -62,12 +64,8 @@ pub const AEAD_NONCE_LEN: usize = 12;
 pub const AEAD_TAG_LEN: usize = 16;
 /// Maximum hash length
 //
-// Based on Sha384.
-pub const MAX_HASH_LEN: usize = 48;
-/// Maximum public key length
-//
-// Based on P-384 uncompressed.
-pub const MAX_PK_LEN: usize = 97;
+// Based on Sha512.
+pub const MAX_HASH_LEN: usize = 64;
 
 /// A wrapper around external structures that don't implement `AsRef<[u8]>`.
 #[cfg(any(feature = "crypto-alr", feature = "crypto-graviola", feature = "crypto-ruco"))]
@@ -86,6 +84,7 @@ _create_wrappers!(
   // Agreement
   EcdhP256Alr<>(aws_lc_rs::agreement::EphemeralPrivateKey),
   EcdhP384Alr<>(aws_lc_rs::agreement::EphemeralPrivateKey),
+  EcdhP521Alr<>(aws_lc_rs::agreement::EphemeralPrivateKey),
   X25519Alr<>(aws_lc_rs::agreement::EphemeralPrivateKey),
   // Hash
   #[derive(Clone)]
@@ -104,11 +103,17 @@ _create_wrappers!(
   HmacSha384Alr<>(aws_lc_rs::hmac::Context),
   // Kem
   MlKem768Alr<>(aws_lc_rs::kem::DecapsulationKey),
+  // ML-DSA
+  MlDsa44Alr<>(aws_lc_rs::signature::PqdsaKeyPair),
+  MlDsa65Alr<>(aws_lc_rs::signature::PqdsaKeyPair),
+  MlDsa87Alr<>(aws_lc_rs::signature::PqdsaKeyPair),
   // Signature
   #[derive(Default)]
   EcdsaP256Alr<>(),
   #[derive(Default)]
   EcdsaP384Alr<>(),
+  #[derive(Default)]
+  EcdsaP521Alr<>(),
   #[derive(Default)]
   Ed25519Alr<>(),
   #[derive(Default)]
@@ -116,6 +121,7 @@ _create_wrappers!(
   // Signing Key
   EcdsaP256SigningKeyAlr<>(aws_lc_rs::signature::EcdsaKeyPair),
   EcdsaP384SigningKeyAlr<>(aws_lc_rs::signature::EcdsaKeyPair),
+  EcdsaP521SigningKeyAlr<>(aws_lc_rs::signature::EcdsaKeyPair),
   Ed25519SigningKeyAlr<>(aws_lc_rs::signature::Ed25519KeyPair),
   RsaPkcs1SigningKeyAlr<>((HashTy, aws_lc_rs::signature::RsaKeyPair)),
   RsaPssSigningKeyAlr<>((HashTy, aws_lc_rs::signature::RsaKeyPair)),
@@ -178,6 +184,7 @@ _create_wrappers!(
   // Agreement
   EcdhP256Ruco<>(p256::ecdh::EphemeralSecret),
   EcdhP384Ruco<>(p384::ecdh::EphemeralSecret),
+  EcdhP521Ruco<>(p521::ecdh::EphemeralSecret),
   X25519Ruco<>(x25519_dalek::EphemeralSecret),
   // Hash
   #[derive(Clone)]
@@ -196,11 +203,17 @@ _create_wrappers!(
   HmacSha384Ruco<>(::hmac::Hmac<sha2::Sha384>),
   // Kem
   MlKem768Ruco<>(ml_kem::ml_kem_768::DecapsulationKey),
+  // ML-DSA
+  MlDsa44Ruco<>(ml_dsa::SigningKey<ml_dsa::MlDsa44>),
+  MlDsa65Ruco<>(ml_dsa::SigningKey<ml_dsa::MlDsa65>),
+  MlDsa87Ruco<>(ml_dsa::SigningKey<ml_dsa::MlDsa87>),
   // Signature
   #[derive(Default)]
   EcdsaP256Ruco<>(),
   #[derive(Default)]
   EcdsaP384Ruco<>(),
+  #[derive(Default)]
+  EcdsaP521Ruco<>(),
   #[derive(Default)]
   Ed25519Ruco<>(),
   #[derive(Default)]
@@ -208,6 +221,7 @@ _create_wrappers!(
   // Signing Key
   EcdsaP256SigningKeyRuco<>(p256::ecdsa::SigningKey),
   EcdsaP384SigningKeyRuco<>(p384::ecdsa::SigningKey),
+  EcdsaP521SigningKeyRuco<>(p521::ecdsa::SigningKey),
   Ed25519SigningKeyRuco<>(ed25519_dalek::SigningKey),
 );
 

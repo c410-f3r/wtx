@@ -43,9 +43,11 @@ elliptic-curve = { default-features = false, optional = true, version = "0.14" }
 getrandom = { default-features = false, optional = true, version = "0.4" }
 hkdf = { default-features = false, optional = true, version = "0.13" }
 hmac = { default-features = false, optional = true, version = "0.13" }
+ml-dsa = { default-features = false, optional = true, version = "0.1" }
 ml-kem = { default-features = false, optional = true, version = "0.3" }
 p256 = { default-features = false, optional = true, version = "0.14" }
 p384 = { default-features = false, optional = true, version = "0.14" }
+p521 = { default-features = false, optional = true, version = "0.14" }
 pkcs1 = { default-features = false, optional = true, version = "0.8" }
 pkcs8 = { default-features = false, optional = true, version = "0.11" }
 rand_core = { default-features = false, optional = true, version = "0.10" }
@@ -62,20 +64,18 @@ wtx = { default-features = false, features = ["crypto-alr", "_hack", "macros", "
 
 [features]
 32-tuple-impls = []
-arbitrary = ["dep:arbitrary", "arbitrary?/derive_arbitrary", "std"]
+arbitrary = ["arbitrary/derive_arbitrary", "std"]
 argon2 = ["dep:argon2"]
 asn1 = []
 ccadb = ["x509"]
 client-api-framework = []
-crossbeam-channel = ["dep:crossbeam-channel", "crossbeam-channel?/std", "std"]
+crossbeam-channel = ["crossbeam-channel/std", "std"]
 crypto = []
 crypto-alr = ["dep:aws-lc-rs", "crypto"]
 crypto-graviola = ["crypto", "dep:graviola", "std"]
 crypto-ruco = [
   "dep:aead",
-  "dep:aes-gcm",
   "aes-gcm/aes",
-  "dep:chacha20",
   "chacha20/cipher",
   "chacha20/rng",
   "dep:chacha20poly1305",
@@ -83,31 +83,32 @@ crypto-ruco = [
   "dep:crypto-common",
   "dep:digest",
   "digest/mac",
-  "dep:ed25519-dalek",
-  "ed25519-dalek?/digest",
-  "ed25519-dalek?/pkcs8",
+  "ed25519-dalek/digest",
+  "ed25519-dalek/pkcs8",
   "dep:elliptic-curve",
   "dep:hkdf",
   "dep:hmac",
-  "dep:ml-kem",
-  "dep:p256",
-  "p256?/arithmetic",
-  "p256?/ecdh",
-  "p256?/ecdsa",
-  "p256?/pkcs8",
-  "dep:p384",
-  "p384?/arithmetic",
-  "p384?/ecdh",
-  "p384?/ecdsa",
-  "p384?/pkcs8",
+  "ml-dsa/alloc",
+  "ml-dsa/pkcs8",
+  "ml-kem/alloc",
+  "p256/arithmetic",
+  "p256/ecdh",
+  "p256/ecdsa",
+  "p256/pkcs8",
+  "p384/arithmetic",
+  "p384/ecdh",
+  "p384/ecdsa",
+  "p384/pkcs8",
+  "p521/arithmetic",
+  "p521/ecdh",
+  "p521/ecdsa",
+  "p521/pkcs8",
   "dep:pkcs1",
   "dep:pkcs8",
   "rand_core",
-  "dep:rsa",
   "rsa/encoding",
   "rsa/pkcs1v15",
   "dep:sha1",
-  "dep:sha2",
   "sha2/oid",
   "dep:signature",
   "dep:spki",
@@ -116,7 +117,7 @@ crypto-ruco = [
 database = []
 database-tests = ["macros", "postgres", "schema-manager-dev"]
 default = []
-embassy-net = ["dep:embassy-net", "embassy-net?/proto-ipv4", "embassy-net?/proto-ipv6", "embassy-net?/tcp", "embassy-net?/udp"]
+embassy-net = ["embassy-net/proto-ipv4", "embassy-net/proto-ipv6", "embassy-net/tcp", "embassy-net/udp"]
 embassy-time = ["dep:embassy-time", "epoch-sync"]
 epoch-sync = ["pin-project-lite"]
 error-loc = []
@@ -126,7 +127,7 @@ getrandom = ["dep:getrandom"]
 grpc = []
 grpc-client = ["grpc", "http2-client-pool"]
 grpc-server = ["grpc", "http2-server-framework"]
-hashbrown = ["dep:hashbrown", "hashbrown?/default-hasher", "hashbrown?/inline-more"]
+hashbrown = ["hashbrown/default-hasher", "hashbrown/inline-more"]
 http = []
 http2 = ["foldhash", "hashbrown", "http", "tls"]
 http2-client-pool = ["http2", "std"]
@@ -144,34 +145,34 @@ optimizations = ["memchr", "simdutf8"]
 optimizations-std = ["optimizations", "socket2", "std"]
 parking_lot = ["dep:parking_lot"]
 pin-project-lite = ["dep:pin-project-lite"]
-portable-atomic = ["dep:portable-atomic", "portable-atomic?/fallback"]
+portable-atomic = ["portable-atomic/fallback"]
 portable-atomic-util = ["portable-atomic", "dep:portable-atomic-util", "portable-atomic-util/alloc"]
 postgres = ["crypto", "database", "foldhash", "hashbrown", "tls"]
 postgres-pool = ["postgres", "secret"]
-quick-protobuf = ["dep:quick-protobuf", "quick-protobuf?/std", "std"]
+quick-protobuf = ["quick-protobuf/std", "std"]
 rand_core = ["dep:rand_core"]
-rust_decimal = ["dep:rust_decimal", "rust_decimal?/maths"]
+rust_decimal = ["rust_decimal/maths"]
 schema-manager = ["database"]
 schema-manager-dev = ["schema-manager"]
 secret = ["crypto", "libc", "std"]
-serde = ["hashbrown?/serde", "dep:serde", "serde?/alloc", "serde?/derive"]
-serde_json = ["serde", "dep:serde_json", "serde_json?/alloc", "serde_json?/std", "std"]
+serde = ["hashbrown?/serde", "serde/alloc", "serde/derive"]
+serde_json = ["serde", "serde_json/std", "std"]
 sha3 = ["dep:sha3"]
 simdutf8 = ["dep:simdutf8"]
 smtp = []
-socket2 = ["dep:socket2", "socket2?/all", "std"]
+socket2 = ["socket2/all", "std"]
 std = ["foldhash?/std", "httparse?/std", "memchr?/std", "simdutf8?/std", "wtx-macros?/std", "zlib-rs?/std"]
 tls = ["x509"]
-tokio = ["pin-project-lite", "dep:tokio", "tokio?/io-util", "tokio?/net", "tokio?/rt", "std", "tokio?/sync", "tokio?/time"]
-tracing = ["dep:tracing", "tracing?/attributes"]
-tracing-subscriber = ["std", "dep:tracing-subscriber", "tracing-subscriber?/env-filter"] # `env-filter` requires std
+tokio = ["pin-project-lite", "tokio/io-util", "tokio/net", "tokio/rt", "std", "tokio/sync", "tokio/time"]
+tracing = ["tracing/attributes"]
+tracing-subscriber = ["std", "tracing-subscriber/env-filter"] # `env-filter` requires std
 tracing-tree = ["std", "dep:tracing-tree"]
 uuid = ["dep:uuid"]
 web-socket = ["crypto", "http", "httparse", "tls"]
 web-socket-server-framework = ["web-socket"]
 wtx-macros = ["dep:wtx-macros"]
 x509 = ["asn1", "crypto", "hashbrown"]
-zlib-rs = ["dep:zlib-rs", "zlib-rs?/rust-allocator"]
+zlib-rs = ["zlib-rs/rust-allocator"]
 
 _bench = []
 _hack = ["aws-lc-rs?/aws-lc-sys", "embassy-net?/medium-ip", "embassy-net?/proto-ipv4", "embassy-time?/generic-queue-64", "embassy-time?/std"] # Does not decide for downstream users

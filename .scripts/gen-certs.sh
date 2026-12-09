@@ -17,16 +17,18 @@ db_file_init() {
     echo "echo \"$(cat $CERTS_DIR/key.pem)\" > $remote_data_dir/key.pem" >> $local_file
 }
 
-openssl genpkey -algorithm EC -pkeyopt ec_paramgen_curve:prime256v1 -out $CERTS_DIR/key.pem
-openssl req -new -key $CERTS_DIR/key.pem -subj "/C=FI/CN=vahid" -out $CERTS_DIR/key.csr
-openssl genpkey -algorithm EC -pkeyopt ec_paramgen_curve:prime256v1 -out $CERTS_DIR/root-ca.key
-openssl req -x509 -sha256 -days 3650 -subj "/C=FI/CN=vahid Root CA" \
-    -key $CERTS_DIR/root-ca.key \
-    -out $CERTS_DIR/root-ca.crt \
+openssl genpkey -algorithm EC -pkeyopt ec_paramgen_curve:secp384r1 -out "$CERTS_DIR/key.pem"
+openssl req -new -key "$CERTS_DIR/key.pem" -subj "/C=FI/CN=vahid" -out "$CERTS_DIR/key.csr"
+
+openssl genpkey -algorithm EC -pkeyopt ec_paramgen_curve:secp384r1 -out "$CERTS_DIR/root-ca.key"
+openssl req -x509 -sha384 -days 3650 -subj "/C=FI/CN=vahid Root CA" \
+    -key "$CERTS_DIR/root-ca.key" \
+    -out "$CERTS_DIR/root-ca.crt" \
     -addext "authorityKeyIdentifier=keyid:always,issuer" \
     -addext "basicConstraints=critical,CA:TRUE" \
     -addext "subjectKeyIdentifier=hash"
-cat <<'EOF' > $CERTS_DIR/localhost.ext
+
+cat <<'EOF' > "$CERTS_DIR/localhost.ext"
 authorityKeyIdentifier=keyid,issuer
 basicConstraints=CA:FALSE
 subjectAltName = @alt_names
@@ -35,13 +37,14 @@ subjectKeyIdentifier=hash
 DNS.1 = localhost
 IP.1 = 127.0.0.1
 EOF
-openssl x509 -req -CA $CERTS_DIR/root-ca.crt -CAkey $CERTS_DIR/root-ca.key \
-    -in $CERTS_DIR/key.csr -out $CERTS_DIR/cert.pem \
-    -days 398 -CAcreateserial -extfile $CERTS_DIR/localhost.ext
-cat $CERTS_DIR/cert.pem $CERTS_DIR/root-ca.crt > $CERTS_DIR/fullchain.pem
-rm $CERTS_DIR/key.csr
-rm $CERTS_DIR/localhost.ext
-rm $CERTS_DIR/root-ca.srl
+
+openssl x509 -req -sha384 -CA "$CERTS_DIR/root-ca.crt" -CAkey "$CERTS_DIR/root-ca.key" \
+    -in "$CERTS_DIR/key.csr" -out "$CERTS_DIR/cert.pem" \
+    -days 398 -CAcreateserial -extfile "$CERTS_DIR/localhost.ext"
+
+cat "$CERTS_DIR/cert.pem" "$CERTS_DIR/root-ca.crt" > "$CERTS_DIR/fullchain.pem"
+rm "$CERTS_DIR/key.csr" "$CERTS_DIR/localhost.ext" "$CERTS_DIR/root-ca.srl"
+
 
 # PostgreSQL
 

@@ -4,7 +4,7 @@ use crate::{
   codec::{Decode, Encode},
   misc::Lease,
   tls::{
-    TlsError,
+    AlertDescription, TlsError,
     misc::u16_chunk,
     tls_cc::TlsCc,
     tls_cc_wrappers::{TlsDecodeWrapper, TlsEncodeWrapper},
@@ -12,7 +12,6 @@ use crate::{
 };
 
 /// Handshake state
-#[expect(unused, reason = "future-proof")]
 #[derive(Clone, Debug, Default)]
 pub(crate) struct Cookie<B> {
   /// Opaque bytes
@@ -26,11 +25,14 @@ where
 {
   #[inline]
   fn decode(dw: &mut TlsDecodeWrapper<'de>) -> crate::Result<Self> {
-    Ok(Self {
-      cookie: u16_chunk(dw, TlsError::InvalidCookie, |local_dw| Ok(local_dw.bytes()))?
-        .try_into()
-        .map_err(Into::into)?,
-    })
+    let cookie = u16_chunk(dw, TlsError::InvalidCookie, |local_dw| Ok(local_dw.bytes()))?;
+    if cookie.is_empty() {
+      return Err(crate::Error::TlsErrorReply(
+        TlsError::InvalidCookie,
+        AlertDescription::DecodeError,
+      ));
+    }
+    Ok(Self { cookie: cookie.try_into().map_err(Into::into)? })
   }
 }
 

@@ -349,10 +349,6 @@ fn data_frame_len(bytes_len: usize) -> u32 {
   u32::try_from(bytes_len).unwrap_or_default()
 }
 
-#[expect(
-  clippy::too_many_lines,
-  reason = "Basically calls other functions that have a bunch of parameters"
-)]
 fn do_send_msg<const IS_CLIENT: bool>(
   data: &[u8],
   data_idx: &mut u32,
@@ -376,121 +372,66 @@ fn do_send_msg<const IS_CLIENT: bool>(
     return Err(protocol_err(Http2Error::InvalidSendStreamState));
   }
   let mut wp = WindowsPair::new(hdpm.windows, &mut scrp.windows);
-
-  let Ok(available_send @ 1..=u32::MAX) = u32::try_from(wp.available_send()) else {
-    if enc_buffer.is_empty() {
-      encode_headers::<IS_CLIENT>(enc_buffer, headers, &mut hdpm.hb.hpack_enc, (hsreqh, hsresph))?;
-      let should_stop = push_headers::<IS_CLIENT>(
-        enc_buffer,
-        frames,
-        hpack_idx,
-        (hsreqh, hsresph),
-        is_eos(data, *data_idx, headers),
-        hdpm.hps.max_frame_len,
-        stream_id,
-      )?;
-      if should_stop {
-        final_generic_calls!(cb, hdpm, scrp);
-      } else {
-        change_initial_stream_state::<IS_CLIENT>(&mut scrp.stream_state);
-        scrp.waker.clone_from(waker);
-      }
-      return Ok(SendMsgState::GeneratedHeaders(should_stop));
-    }
-    scrp.waker.clone_from(waker);
-    return Ok(SendMsgState::NeedsMoreWindow);
+  let mut ctx = SendMsgCtx {
+    data,
+    data_idx,
+    enc_buffer,
+    frames,
+    headers,
+    hpack_idx,
+    hsreqh,
+    hsresph,
+    stream_id,
+    waker,
   };
 
-  if enc_buffer.is_empty() {
-    push_fast_path::<IS_CLIENT>(
-      available_send,
-      data,
-      data_idx,
-      enc_buffer,
-      frames,
-      headers,
+  let Ok(available_send @ 1..=u32::MAX) = u32::try_from(wp.available_send()) else {
+    let (state, finalize) = send_without_window::<IS_CLIENT>(
+      &mut ctx,
       &mut hdpm.hb.hpack_enc,
-      hpack_idx,
-      (hsreqh, hsresph),
       hdpm.hps.max_frame_len,
-      stream_id,
-      &mut wp,
+      &mut scrp.stream_state,
+      &mut scrp.waker,
     )?;
-    if !frames.is_empty() {
+    if finalize {
       final_generic_calls!(cb, hdpm, scrp);
-      return Ok(SendMsgState::GeneratedFastPath);
     }
-    let should_stop_from_headers = push_headers::<IS_CLIENT>(
-      enc_buffer,
-      frames,
-      hpack_idx,
-      (hsreqh, hsresph),
-      is_eos(data, *data_idx, headers),
-      hdpm.hps.max_frame_len,
-      stream_id,
-    )?;
-    if should_stop_from_headers {
-      final_generic_calls!(cb, hdpm, scrp);
-      return Ok(SendMsgState::GeneratedHeaders(true));
-    }
-    change_initial_stream_state::<IS_CLIENT>(&mut scrp.stream_state);
-    let should_stop_from_data = push_data(
+    return Ok(state);
+  };
+
+  if ctx.enc_buffer.is_empty() {
+    let (state, finalize) = send_first_payload::<IS_CLIENT>(
+      &mut ctx,
       available_send,
-      data,
-      data_idx,
-      frames,
-      !headers.trailers().has_any(),
+      &mut hdpm.hb.hpack_enc,
       hdpm.hps.max_frame_len,
-      stream_id,
       &mut wp,
+      &mut scrp.stream_state,
+      &mut scrp.waker,
     )?;
-    if should_stop_from_data {
+    if finalize {
       final_generic_calls!(cb, hdpm, scrp);
-    } else {
-      scrp.waker.clone_from(waker);
-      if wp.available_send() > 0 {
-        waker.wake_by_ref();
-      }
     }
-    return Ok(SendMsgState::GeneratedHeadersAndData(should_stop_from_data));
+    return Ok(state);
   }
 
-  if *Usize::from(*data_idx) < data.len() {
-    let should_stop_from_data = push_data(
+  if *Usize::from(*ctx.data_idx) < ctx.data.len() {
+    let (state, finalize) = send_data_continuation(
+      &mut ctx,
       available_send,
-      data,
-      data_idx,
-      frames,
-      !headers.trailers().has_any(),
       hdpm.hps.max_frame_len,
-      stream_id,
       &mut wp,
+      &mut scrp.waker,
     )?;
-    if should_stop_from_data {
+    if finalize {
       final_generic_calls!(cb, hdpm, scrp);
-    } else {
-      scrp.waker.clone_from(waker);
-      if wp.available_send() > 0 {
-        waker.wake_by_ref();
-      }
     }
-    return Ok(SendMsgState::GeneratedData(should_stop_from_data));
+    return Ok(state);
   }
 
-  if headers.trailers().has_any() {
-    let is_not_empty = push_trailers(
-      enc_buffer,
-      frames,
-      headers,
-      &mut hdpm.hb.hpack_enc,
-      hpack_idx,
-      hdpm.hps.max_frame_len,
-      stream_id,
-    )?;
-    if is_not_empty {
-      final_generic_calls!(cb, hdpm, scrp);
-      return Ok(SendMsgState::GeneratedTrailers);
-    }
+  if send_trailers(&mut ctx, &mut hdpm.hb.hpack_enc, hdpm.hps.max_frame_len)? {
+    final_generic_calls!(cb, hdpm, scrp);
+    return Ok(SendMsgState::GeneratedTrailers);
   }
 
   Ok(SendMsgState::Finished)
@@ -627,6 +568,139 @@ fn push_headers_or_trailers(
   Ok(())
 }
 
+fn send_data_continuation(
+  ctx: &mut SendMsgCtx<'_>,
+  available_send: u32,
+  max_frame_len: u32,
+  wp: &mut WindowsPair<'_>,
+  stream_waker: &mut Waker,
+) -> crate::Result<(SendMsgState, bool)> {
+  let should_stop = push_data(
+    available_send,
+    ctx.data,
+    ctx.data_idx,
+    ctx.frames,
+    !ctx.headers.trailers().has_any(),
+    max_frame_len,
+    ctx.stream_id,
+    wp,
+  )?;
+  if !should_stop {
+    stream_waker.clone_from(ctx.waker);
+    if wp.available_send() > 0 {
+      ctx.waker.wake_by_ref();
+    }
+  }
+  Ok((SendMsgState::GeneratedData(should_stop), should_stop))
+}
+
+fn send_first_payload<const IS_CLIENT: bool>(
+  ctx: &mut SendMsgCtx<'_>,
+  available_send: u32,
+  hpack_enc: &mut HpackEncoder,
+  max_frame_len: u32,
+  wp: &mut WindowsPair<'_>,
+  stream_state: &mut StreamState,
+  stream_waker: &mut Waker,
+) -> crate::Result<(SendMsgState, bool)> {
+  push_fast_path::<IS_CLIENT>(
+    available_send,
+    ctx.data,
+    ctx.data_idx,
+    ctx.enc_buffer,
+    ctx.frames,
+    ctx.headers,
+    hpack_enc,
+    ctx.hpack_idx,
+    (ctx.hsreqh, ctx.hsresph),
+    max_frame_len,
+    ctx.stream_id,
+    wp,
+  )?;
+  if !ctx.frames.is_empty() {
+    return Ok((SendMsgState::GeneratedFastPath, true));
+  }
+  let should_stop_from_headers = push_headers::<IS_CLIENT>(
+    ctx.enc_buffer,
+    ctx.frames,
+    ctx.hpack_idx,
+    (ctx.hsreqh, ctx.hsresph),
+    is_eos(ctx.data, *ctx.data_idx, ctx.headers),
+    max_frame_len,
+    ctx.stream_id,
+  )?;
+  if should_stop_from_headers {
+    return Ok((SendMsgState::GeneratedHeaders(true), true));
+  }
+  change_initial_stream_state::<IS_CLIENT>(stream_state);
+  let should_stop_from_data = push_data(
+    available_send,
+    ctx.data,
+    ctx.data_idx,
+    ctx.frames,
+    !ctx.headers.trailers().has_any(),
+    max_frame_len,
+    ctx.stream_id,
+    wp,
+  )?;
+  if !should_stop_from_data {
+    stream_waker.clone_from(ctx.waker);
+    if wp.available_send() > 0 {
+      ctx.waker.wake_by_ref();
+    }
+  }
+  Ok((SendMsgState::GeneratedHeadersAndData(should_stop_from_data), should_stop_from_data))
+}
+
+fn send_trailers(
+  ctx: &mut SendMsgCtx<'_>,
+  hpack_enc: &mut HpackEncoder,
+  max_frame_len: u32,
+) -> crate::Result<bool> {
+  if !ctx.headers.trailers().has_any() {
+    return Ok(false);
+  }
+  push_trailers(
+    ctx.enc_buffer,
+    ctx.frames,
+    ctx.headers,
+    hpack_enc,
+    ctx.hpack_idx,
+    max_frame_len,
+    ctx.stream_id,
+  )
+}
+
+fn send_without_window<const IS_CLIENT: bool>(
+  ctx: &mut SendMsgCtx<'_>,
+  hpack_enc: &mut HpackEncoder,
+  max_frame_len: u32,
+  stream_state: &mut StreamState,
+  stream_waker: &mut Waker,
+) -> crate::Result<(SendMsgState, bool)> {
+  if !ctx.enc_buffer.is_empty() {
+    stream_waker.clone_from(ctx.waker);
+    return Ok((SendMsgState::NeedsMoreWindow, false));
+  }
+  encode_headers::<IS_CLIENT>(ctx.enc_buffer, ctx.headers, hpack_enc, (ctx.hsreqh, ctx.hsresph))?;
+  let should_stop = push_headers::<IS_CLIENT>(
+    ctx.enc_buffer,
+    ctx.frames,
+    ctx.hpack_idx,
+    (ctx.hsreqh, ctx.hsresph),
+    is_eos(ctx.data, *ctx.data_idx, ctx.headers),
+    max_frame_len,
+    ctx.stream_id,
+  )?;
+  if should_stop {
+    Ok((SendMsgState::GeneratedHeaders(true), true))
+  } else {
+    change_initial_stream_state::<IS_CLIENT>(stream_state);
+    stream_waker.clone_from(ctx.waker);
+    Ok((SendMsgState::GeneratedHeaders(false), false))
+  }
+}
+
 fn split_bytes(bytes: &[u8], begin: u32, len: u32) -> (u32, &[u8]) {
   if let Some(rest @ [_not_empty, ..]) = bytes.get(*Usize::from(begin)..) {
     if let Some((lhs, rhs)) = rest.split_at_checked(*Usize::from(len)) {
@@ -656,4 +730,17 @@ pub(crate) struct FrameParams {
   header: [u8; 9],
   is_data: bool,
   range: [u32; 2],
+}
+
+struct SendMsgCtx<'any> {
+  data: &'any [u8],
+  data_idx: &'any mut u32,
+  enc_buffer: &'any mut VectorUsize<u8>,
+  frames: &'any mut ArrayVectorU8<FrameParams, 4>,
+  headers: &'any Headers,
+  hpack_idx: &'any mut u32,
+  hsreqh: HpackStaticRequestHeaders<'any>,
+  hsresph: HpackStaticResponseHeaders,
+  stream_id: U31,
+  waker: &'any Waker,
 }

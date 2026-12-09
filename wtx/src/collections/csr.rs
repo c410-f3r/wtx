@@ -25,7 +25,7 @@ pub enum CsrError {
   #[doc = doc_reserve_overflow!()]
   CapacityOverflow,
   /// When constructing a row, columns must be provided in ascending order.
-  NonAscendingColumnInLineBuilder,
+  NonAscendingColumnInRowBuilder,
 }
 
 /// Parameters of a single column.
@@ -182,7 +182,7 @@ where
   pub fn push(&mut self, column_idx: L, data: CD) -> crate::Result<()> {
     if self.inserted_columns > L::ZERO && column_idx <= self.last_column_idx {
       cold_path();
-      return Err(CsrError::NonAscendingColumnInLineBuilder.into());
+      return Err(CsrError::NonAscendingColumnInRowBuilder.into());
     }
     if self.csr.columns_params.remaining_capacity_max() == L::ZERO {
       cold_path();

@@ -9,19 +9,23 @@ mod secret_data;
 use alloc::string::String;
 use core::ops::Deref;
 pub use encrypted_chunk::{
-  EncryptedChunk, EncryptedChunkArray, EncryptedChunkArrayReprSrc, EncryptedChunkSlice,
-  EncryptedChunkSliceReprSrc, EncryptedChunkStr, EncryptedChunkStrReprSrc,
+  EncryptedChunk, EncryptedChunkArray, EncryptedChunkArrayReprSrc, EncryptedChunkFixedStr,
+  EncryptedChunkFixedStrReprSrc, EncryptedChunkSlice, EncryptedChunkSliceReprSrc,
+  EncryptedChunkStr, EncryptedChunkStrReprSrc,
 };
 #[cfg(target_os = "linux")]
 pub use memfd_secret::{
-  MemFdSecret, MemFdSecretArray, MemFdSecretArrayReprSrc, MemFdSecretSlice,
-  MemFdSecretSliceReprSrc, MemFdSecretStr, MemFdSecretStrReprSrc,
+  MemFdSecret, MemFdSecretArray, MemFdSecretArrayReprSrc, MemFdSecretFixedStr,
+  MemFdSecretFixedStrReprSrc, MemFdSecretSlice, MemFdSecretSliceReprSrc, MemFdSecretStr,
+  MemFdSecretStrReprSrc,
 };
 pub use protected_chunk::ProtectedChunk;
 pub use secret_data::SecretData;
 
-/// A `Secret` backed by a array.
+/// A `Secret` backed by an array.
 pub type SecretArray<const N: usize> = Secret<SecretDataArray<N>>;
+/// A `Secret` backed by a fixed-size string.
+pub type SecretFixedStr<const N: usize> = Secret<SecretDataFixedStr<N>>;
 /// A `Secret` backed by a slice.
 pub type SecretSlice = Secret<SecretDataSlice>;
 /// A `Secret` backed by a string slice.
@@ -30,11 +34,13 @@ pub type SecretStr = Secret<SecretDataStr>;
 cfg_select! {
   target_os = "linux" => {
     type SecretDataArray<const N: usize> = MemFdSecretArray<N>;
+    type SecretDataFixedStr<const N: usize> = MemFdSecretFixedStr<N>;
     type SecretDataSlice = MemFdSecretSlice;
     type SecretDataStr = MemFdSecretStr;
   }
   _ => {
     type SecretDataArray<const N: usize> = EncryptedChunkArray<N>;
+    type SecretDataFixedStr<const N: usize> = EncryptedChunkFixedStr<N>;
     type SecretDataSlice = EncryptedChunkSlice;
     type SecretDataStr = EncryptedChunkStr;
   }
@@ -72,12 +78,15 @@ where
   }
 }
 
-impl TryFrom<String> for SecretStr {
+impl<SD> TryFrom<String> for Secret<SD>
+where
+  SD: SecretData + TryFrom<String, Error = crate::Error>,
+{
   type Error = crate::Error;
 
   #[inline]
-  fn try_from(mut value: String) -> crate::Result<Self> {
-    Self::from_mut(value.as_mut_str())
+  fn try_from(value: String) -> crate::Result<Self> {
+    Ok(Self(SD::try_from(value)?))
   }
 }
 

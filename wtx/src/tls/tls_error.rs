@@ -24,10 +24,14 @@ pub enum TlsError {
   DuplicatedClientHelloParameters,
   /// Duplicated Encrypted Extensions Parameters
   DuplicatedEncryptedExtensionsParameters,
+  /// Duplicated server hello parameters
+  DuplicatedServerHelloParameters,
   /// Duplicated Key Shares
   DuplicatedKeyShares,
   /// Empty Certificate Authorities
   EmptyCertificateAuthorities,
+  /// Empty hello retry request
+  EmptyHelloRetryRequest,
   /// Invalid Negotiated ALPN
   EmptyNegotiatedAlpnClient,
   /// Invalid Negotiated ALPN
@@ -38,6 +42,10 @@ pub enum TlsError {
   EmptyPlaintext,
   /// Trailing Data In Handshake
   ExcessHandshakeData(RoleTy),
+  /// Hello retry request cipher mismatch
+  HelloRetryRequestCipherMismatch,
+  /// Hello retry request received twice
+  HelloRetryRequestReceivedTwice,
   /// Incomplete Handshake
   IncompleteHandshake,
   /// Invalid AES data
@@ -70,6 +78,8 @@ pub enum TlsError {
   InvalidFinishedRecord,
   /// Invalid Handshake Length
   InvalidHandshakeLen,
+  /// Illegal hello retry request
+  IllegalHelloRetryRequest,
   /// Invalid Handshake Type
   InvalidHandshakeTy,
   /// Invalid Legacy Compression Method (Server)
@@ -136,6 +146,8 @@ pub enum TlsError {
   PostHandshakeDecError(HandshakeTy),
   /// Record extrapolates the maximum fragment length
   ReceivedRecordIsTooLarge,
+  /// Second server hello version mismatch
+  SecondServerHelloVersionMismatch,
   /// Too many key updates
   TooManyKeyUpdates,
   /// Too many warning alerts
