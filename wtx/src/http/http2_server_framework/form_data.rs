@@ -10,7 +10,7 @@ use crate::{
       misc::check_header_and_method,
     },
   },
-  misc::{bytes_split_once_seq, from_utf8_basic},
+  misc::{bytes_split_once_seq, from_ascii, from_utf8_basic},
 };
 use core::str;
 
@@ -108,7 +108,7 @@ impl<'any> FormDataBlock<'any> {
     consume_content_types(&mut content_type, data)?;
     let value = consume_value(data, delimiter)?;
     Some(Self {
-      content_type: content_type.and_then(|el| from_utf8_basic(el).ok()),
+      content_type: content_type.and_then(|el| from_ascii(el).ok()),
       filename: filename.and_then(|el| from_utf8_basic(el).ok()),
       name: from_utf8_basic(name).ok()?,
       value,

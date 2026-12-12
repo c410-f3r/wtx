@@ -1,10 +1,9 @@
 use crate::calendar::{
-  CalendarError, Microsecond, Millisecond, NANOSECONDS_PER_MICROSECONDS,
-  NANOSECONDS_PER_MILLISECOND,
+  CalendarError, Microsecond, Millisecond, NANOSECONDS_PER_MICROSECOND, NANOSECONDS_PER_MILLISECOND,
 };
 use core::hint;
 
-/// This particular structure can represent at most one second in nanosecond.
+/// This particular structure can represent at most one second in nanoseconds.
 #[cfg_attr(feature = "serde", derive(serde::Deserialize, serde::Serialize))]
 #[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
 pub struct Nanosecond(u32);
@@ -32,11 +31,11 @@ impl Nanosecond {
 
   /// Converts to the number of milliseconds
   #[inline]
-  pub const fn to_ms(self) -> Millisecond {
+  pub const fn to_milliseconds(self) -> Millisecond {
     match Millisecond::from_num((self.0 / NANOSECONDS_PER_MILLISECOND) as u16) {
       Ok(elem) => elem,
       Err(_err) => {
-        // SAFETY: the maximum value of this instance divided by `NANOSECONDS_PER_MICROSECONDS`
+        // SAFETY: the maximum value of this instance divided by `NANOSECONDS_PER_MICROSECOND`
         //         will never overflow the maximum allowed value.
         unsafe { hint::unreachable_unchecked() }
       }
@@ -45,11 +44,11 @@ impl Nanosecond {
 
   /// Converts to the number of microseconds
   #[inline]
-  pub const fn to_us(self) -> Microsecond {
-    match Microsecond::from_num(self.0 / NANOSECONDS_PER_MICROSECONDS) {
+  pub const fn to_microseconds(self) -> Microsecond {
+    match Microsecond::from_num(self.0 / NANOSECONDS_PER_MICROSECOND) {
       Ok(elem) => elem,
       Err(_err) => {
-        // SAFETY: the maximum value of this instance divided by `NANOSECONDS_PER_MICROSECONDS`
+        // SAFETY: the maximum value of this instance divided by `NANOSECONDS_PER_MICROSECOND`
         //         will never overflow the maximum allowed value.
         unsafe { hint::unreachable_unchecked() }
       }

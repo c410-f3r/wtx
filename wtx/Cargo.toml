@@ -7,6 +7,7 @@ embassy-time = { default-features = false, optional = true, version = "0.5" }
 foldhash = { default-features = false, optional = true, version = "0.2" }
 graviola = { default-features = false, optional = true, version = "0.4" }
 hashbrown = { default-features = false, optional = true, version = "0.17" }
+hostname = { default-features = false, optional = true, version = "0.4" }
 httparse = { default-features = false, optional = true, version = "1.0" }
 libc = { default-features = false, optional = true, version = "0.2" }
 memchr = { default-features = false, optional = true, version = "2.0" }
@@ -159,7 +160,7 @@ serde = ["hashbrown?/serde", "serde/alloc", "serde/derive"]
 serde_json = ["serde", "serde_json/std", "std"]
 sha3 = ["dep:sha3"]
 simdutf8 = ["dep:simdutf8"]
-smtp = []
+smtp = ["secret", "tls"]
 socket2 = ["socket2/all", "std"]
 std = ["foldhash?/std", "httparse?/std", "memchr?/std", "simdutf8?/std", "wtx-macros?/std", "zlib-rs?/std"]
 tls = ["x509"]

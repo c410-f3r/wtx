@@ -29,7 +29,7 @@ mod url_encoding;
 
 pub use base64::{
   Base64Alphabet, Base64Error, base64_decode, base64_decoded_len_ub, base64_encode,
-  base64_encoded_len,
+  base64_encode_many, base64_encoded_len,
 };
 pub use codec_controller::CodecController;
 pub use codec_error::CodecError;
@@ -46,7 +46,7 @@ pub use generic_codec::{DecodeWrapper, EncodeWrapper, GenericCodec};
 pub use hex::*;
 pub use misc::{
   decode_base64_into_buffer, decode_hex_into_buffer, encode_base64_into_buffer,
-  encode_hex_into_buffer,
+  encode_base64_many_into_buffer, encode_hex_into_buffer,
 };
 pub use pem::Pem;
 pub use url_encoding::*;

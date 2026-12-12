@@ -1,4 +1,4 @@
-use crate::calendar::{CalendarError, NANOSECONDS_PER_MICROSECONDS, Nanosecond};
+use crate::calendar::{CalendarError, NANOSECONDS_PER_MICROSECOND, Nanosecond};
 use core::hint::unreachable_unchecked;
 
 /// This particular structure can represent at most one second in microseconds.
@@ -26,8 +26,8 @@ impl Microsecond {
     self.0
   }
 
-  pub(crate) const fn to_ns(self) -> Nanosecond {
-    match Nanosecond::from_num(self.0.wrapping_mul(NANOSECONDS_PER_MICROSECONDS)) {
+  pub(crate) const fn to_nanoseconds(self) -> Nanosecond {
+    match Nanosecond::from_num(self.0.wrapping_mul(NANOSECONDS_PER_MICROSECOND)) {
       Ok(elem) => elem,
       // SAFETY: 999_999 * 1000 will never overflow the maximum allowed value of a nanosecond
       Err(_err) => unsafe { unreachable_unchecked() },

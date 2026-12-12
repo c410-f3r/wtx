@@ -5,7 +5,7 @@ use crate::{
       parsed_data::ParsedData,
       push::{push_four_digits_year, push_two_spaces_day},
     },
-    misc::nanosecond_string,
+    misc::nanoseconds_string,
   },
   codec::nstr::nstr16,
   collections::{ArrayStr, ArrayStrU8},
@@ -60,9 +60,9 @@ where
         CalendarToken::Dot => {
           string.push('.')?;
         }
-        CalendarToken::DotNano => {
+        CalendarToken::DotNanoseconds => {
           string.push('.')?;
-          string.push_str(&nanosecond_string(self.time().nanosecond().num()))?;
+          string.push_str(&nanoseconds_string(self.time().nanosecond().num()))?;
         }
         CalendarToken::FourDigitYear => {
           push_four_digits_year(self.date(), &mut string)?;

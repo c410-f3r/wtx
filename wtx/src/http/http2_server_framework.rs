@@ -718,7 +718,19 @@ async fn stream_fut<DA, EC, EN, ER, EX, M, TCX>(
         let req = msg_data.into_request(method);
         log_req(&ip, &req);
         let mut auto_stream = AutoStream::new(stream_data, ip, server_stream.protocol(), req);
-        let status = stream_http_router.auto(&mut auto_stream, (0, &steps)).await?;
+        let status = match stream_http_router.auto(&mut auto_stream, (0, &steps)).await {
+          Ok(status) => status,
+          Err(err) => {
+            auto_stream.req.clear();
+            send_response::<ER, EX, TCX>(
+              &mut server_stream,
+              auto_stream.req.msg_data,
+              StatusCode::InternalServerError,
+            )
+            .await?;
+            return Err(err);
+          }
+        };
         send_response::<ER, EX, TCX>(&mut server_stream, auto_stream.req.msg_data, status).await?;
       }
       StreamRoute::Manual { req, steps } => {
@@ -741,7 +753,19 @@ async fn stream_fut<DA, EC, EN, ER, EX, M, TCX>(
         let req = msg_data.into_request(method);
         log_req(&ip, &req);
         let mut auto_stream = AutoStream::new(stream_data, ip, server_stream.protocol(), req);
-        let status = stream_http_router.auto(&mut auto_stream, (0, &steps)).await?;
+        let status = match stream_http_router.auto(&mut auto_stream, (0, &steps)).await {
+          Ok(status) => status,
+          Err(err) => {
+            auto_stream.req.clear();
+            send_response::<ER, EX, TCX>(
+              &mut server_stream,
+              auto_stream.req.msg_data,
+              StatusCode::InternalServerError,
+            )
+            .await?;
+            return Err(err);
+          }
+        };
         if status == StatusCode::MethodNotAllowed {
           auto_stream.req.clear();
         }

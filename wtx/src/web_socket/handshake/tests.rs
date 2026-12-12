@@ -111,12 +111,7 @@ async fn do_test_client_and_server_frames<CC, SC>(
   let mut ws = WebSocketConnector::default()
     .set_compression(client_compression)
     .set_no_masking(client_no_masking)
-    .connect(
-      TlsConnectorBuilder::std(uri)
-        .build(&TlsConfig::plaintext(), &mut ChaCha20::from_std_random().unwrap())
-        .await
-        .unwrap(),
-    )
+    .connect(TlsConnectorBuilder::std(uri).build(&TlsConfig::plaintext()).await.unwrap())
     .await
     .unwrap();
   call_tests!(

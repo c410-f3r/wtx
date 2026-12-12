@@ -56,7 +56,7 @@ where
 impl<E, T> Encode<Postgres<E>> for PgArray<T>
 where
   E: From<crate::Error>,
-  T: SingleTypeStorage + Lease<[T::Item]>,
+  T: Lease<[T::Item]> + SingleTypeStorage,
   T::Item: Encode<Postgres<E>> + Typed<Postgres<E>>,
 {
   #[inline]

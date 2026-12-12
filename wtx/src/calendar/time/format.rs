@@ -1,7 +1,7 @@
 use crate::{
   calendar::{
     CalendarError, CalendarToken, Time, Utc, format::parsed_data::ParsedData,
-    misc::nanosecond_string,
+    misc::nanoseconds_string,
   },
   collections::{ArrayStr, ArrayStrU8},
 };
@@ -38,9 +38,9 @@ impl Time {
         CalendarToken::Colon => {
           string.push(':')?;
         }
-        CalendarToken::DotNano => {
+        CalendarToken::DotNanoseconds => {
           string.push('.')?;
-          string.push_str(&nanosecond_string(self.nanosecond().num()))?;
+          string.push_str(&nanoseconds_string(self.nanosecond().num()))?;
         }
         CalendarToken::TwoDigitHour => {
           string.push_str(self.hour().num_str())?;

@@ -86,12 +86,11 @@ pub async fn postgres_client(
   use std::net::TcpStream;
   use wtx::{
     database::client::postgres::{ClientBuffer, Config, PostgresClient},
-    rng::{ChaCha20, CryptoSeedableRng},
     tls::{TlsConfig, TlsConnectorBuilder},
   };
   let uri = wtx::net::Uri::new(uri_str);
   let mut tls_connector = TlsConnectorBuilder::std(uri)
-    .build(TlsConfig::from_trust_anchors_pem([root_ca])?, ChaCha20::from_std_random()?)
+    .build(TlsConfig::from_trust_anchors_pem([root_ca])?)
     .await?;
   PostgresClient::connect(
     ClientBuffer::new(usize::MAX, tls_connector.rng_mut()),

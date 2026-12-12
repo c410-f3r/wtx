@@ -19,7 +19,7 @@ async fn simple_connection(runtime: &StdRuntime) {
   let _client_jh = runtime
     .spawn(async move {
       let mut tls_stream = TlsConnectorBuilder::std(uri)
-        .build(TlsConfig::from_trust_anchors_pem([_ROOT_CA]).unwrap(), &mut client_rng)
+        .build_with_rng(TlsConfig::from_trust_anchors_pem([_ROOT_CA]).unwrap(), &mut client_rng)
         .await
         .unwrap()
         .connect()

@@ -8,7 +8,7 @@ use crate::client_api_framework::{
       fir_params_items_values::FirParamsItemValues, fir_req_item_values::FirReqItemValues,
       fir_res_item_values::FirRespItemValues,
     },
-    misc::{fresdiv_non_lf_params, split_params},
+    misc::{fresdiv_non_lf_params, fresdiv_non_lf_params_without_bounds, split_params},
     sir::{sir_aux_item_values::SirAuxItemValues, sir_pkg_attr::SirPkaAttr},
   },
   transport_group::TransportGroup,
@@ -149,7 +149,8 @@ impl<'module, 'others>
           fbefsiv_opt.as_ref().map(|el| &el.fbsiv_item.sig.ident).into_iter();
         let fpiv_params_iter0 = fpiv_params.iter();
         let fpiv_params_iter1 = fpiv_params.iter();
-        let fresdiv_params_iter0 = fresdiv_non_lf_params(fresdiv_params);
+        let fresdiv_params_iter0_without_bounds =
+          fresdiv_non_lf_params_without_bounds(fresdiv_params);
         let fpiv_where_predicates_iter = fpiv_where_predicates.iter();
         let freqdiv_where_predicates_iter = freqdiv_where_predicates.iter();
         let fresdiv_where_predicates_iter0 = fresdiv_where_predicates.iter();
@@ -166,7 +167,7 @@ impl<'module, 'others>
             __API, __DRSR, __TRANSPORT, #tp
           > for #camel_case_pkg_ident<
             #(#fpiv_params_iter0,)*
-            #(#fresdiv_params_iter0,)*
+            #(#fresdiv_params_iter0_without_bounds,)*
             wtx::codec::protocol::#dfe_ext_req_ctnt_wrapper<#freqdiv_ident<#freqdiv_params>>
           >
           where

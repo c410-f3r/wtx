@@ -65,7 +65,7 @@ pub(crate) const DAYS_PER_QUADCENTURY: u32 = 146_097;
 pub(crate) const EPOCH_CE_DAYS: u32 = 719_163;
 pub(crate) const MINUTES_PER_HOUR: u8 = 60;
 pub(crate) const MILLISECONDS_PER_SECOND: u16 = 1_000;
-pub(crate) const NANOSECONDS_PER_MICROSECONDS: u32 = 1_000;
+pub(crate) const NANOSECONDS_PER_MICROSECOND: u32 = 1_000;
 pub(crate) const NANOSECONDS_PER_MILLISECOND: u32 = 1_000_000;
 pub(crate) const NANOSECONDS_PER_SECOND: u32 = 1_000_000_000;
 pub(crate) const SECONDS_PER_DAY: u32 = crate::misc::int_conv::u16u32(SECONDS_PER_HOUR) * 24;
@@ -133,6 +133,6 @@ mod tests {
     let addr = "pool.ntp.org:123".to_socket_addrs().unwrap().into_iter().next().unwrap();
     let _ = fetch_and_set_epoch_offset(addr, &mut udp_socket).await.unwrap();
     assert!(EPOCH_OFFSET.get() > 1000000);
-    assert!(Datetime::now().unwrap().timestamp_secs_and_ns().0 > 1784244618);
+    assert!(Datetime::now().unwrap().timestamp_seconds_and_nanoseconds().0 > 1784244618);
   }
 }

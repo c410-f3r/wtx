@@ -1,9 +1,9 @@
 use crate::{
   collections::{
-    ExpansionTy, LinearStorageLen as _,
+    CollectionsError, ExpansionTy, LinearStorageLen as _,
     linear_storage::{LinearStorage, linear_storage_slice::LinearStorageSlice},
   },
-  misc::Lease,
+  misc::{Lease, sum_len},
 };
 use core::{
   hint::cold_path,
@@ -166,11 +166,10 @@ pub(crate) trait LinearStorageMut<T>: LinearStorage<T> {
     I::IntoIter: Clone,
     T: Copy,
   {
-    let mut others_len_usize: usize = 0;
     let iter = others.into_iter();
-    for other in iter.clone() {
-      others_len_usize = others_len_usize.wrapping_add(other.lease().data().len());
-    }
+    let Some(others_len_usize) = sum_len(iter.clone().map(|elem| elem.lease().data().len())) else {
+      return Err(CollectionsError::LinearStorageLenOverflow.into());
+    };
     let others_len = Self::Len::from_usize(others_len_usize)?;
     self.reserve(others_len)?;
     let mut this_len = self.len();

@@ -1,5 +1,7 @@
 use crate::{
-  codec::{Base64Alphabet, encode_base64_into_buffer, nstr::NStr64},
+  codec::{
+    Base64Alphabet, encode_base64_into_buffer, encode_base64_many_into_buffer, nstr::NStr64,
+  },
   collections::VectorUsize,
   crypto::{Hash as _, Hmac as _, HmacSha256Global, Sha256Global},
   database::{
@@ -262,8 +264,11 @@ pub(crate) fn sasl_second(
     &mut PostgresEncodeWrapper::new(buffer),
     |local_ew| {
       local_ew.buffer().extend_from_copyable_slice(b"c=")?;
-      let _ = encode_base64_into_buffer(ALPHABET, local_ew.buffer(), method_header)?;
-      let _ = encode_base64_into_buffer(ALPHABET, local_ew.buffer(), tls_server_end_point)?;
+      let _ = encode_base64_many_into_buffer(
+        ALPHABET,
+        local_ew.buffer(),
+        &[method_header, tls_server_end_point],
+      )?;
       let _ = local_ew.buffer().extend_from_copyable_slices([b",r=", response_nonce])?;
 
       let local_bytes = local_ew.buffer().get(idx.wrapping_add(5)..).unwrap_or_default();

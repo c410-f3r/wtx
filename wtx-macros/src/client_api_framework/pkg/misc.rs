@@ -1,4 +1,4 @@
-use proc_macro2::Span;
+use proc_macro2::{Ident, Span};
 use quote::ToTokens as _;
 use syn::{
   AngleBracketedGenericArguments, Attribute, GenericArgument, GenericParam, PathArguments,
@@ -14,6 +14,16 @@ pub(crate) fn fresdiv_non_lf_params(
   fresdiv_params: &Punctuated<GenericParam, syn::token::Comma>,
 ) -> impl Iterator<Item = &GenericParam> {
   fresdiv_params.iter().filter(|param| !matches!(param, GenericParam::Lifetime(_)))
+}
+
+pub(crate) fn fresdiv_non_lf_params_without_bounds(
+  fresdiv_params: &Punctuated<GenericParam, syn::token::Comma>,
+) -> impl Iterator<Item = &Ident> {
+  fresdiv_params.iter().filter_map(|param| match param {
+    GenericParam::Const(elem) => Some(&elem.ident),
+    GenericParam::Lifetime(_) => None,
+    GenericParam::Type(elem) => Some(&elem.ident),
+  })
 }
 
 pub(crate) fn from_camel_case_to_snake_case(string: &str) -> String {

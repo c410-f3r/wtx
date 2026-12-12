@@ -1,7 +1,7 @@
 use crate::{calendar::CalendarError, sync::AtomicU64};
 use core::sync::atomic::Ordering;
 
-const NTP_TO_UNIX_SECS: u64 = 2_208_988_800;
+const NTP_TO_UNIX_SECONDS: u64 = 2_208_988_800;
 
 #[derive(Debug)]
 pub(crate) struct EpochOffset(AtomicU64);
@@ -22,8 +22,8 @@ impl EpochOffset {
     if self.get() > 0 {
       return Err(CalendarError::EpochWasAlreadyAdjusted.into());
     }
-    let uptime_secs = crate::calendar::Instant::since_boot_secs()?;
-    let offset = ntp_seconds.saturating_sub(NTP_TO_UNIX_SECS).saturating_sub(uptime_secs);
+    let uptime_seconds = crate::calendar::Instant::since_boot_seconds()?;
+    let offset = ntp_seconds.saturating_sub(NTP_TO_UNIX_SECONDS).saturating_sub(uptime_seconds);
     self.0.store(offset, Ordering::Relaxed);
     Ok(())
   }

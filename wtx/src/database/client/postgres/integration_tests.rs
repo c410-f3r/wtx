@@ -413,7 +413,7 @@ async fn executor() -> PostgresClient<crate::Error, TcpStream, PlaintextCtx> {
   PostgresClient::connect(
     client_buffer,
     &Config::from_uri(&uri).unwrap(),
-    TlsConnectorBuilder::std(uri).build(TlsConfig::plaintext(), rng).await.unwrap(),
+    TlsConnectorBuilder::std(uri).build_with_rng(TlsConfig::plaintext(), rng).await.unwrap(),
   )
   .await
   .unwrap()

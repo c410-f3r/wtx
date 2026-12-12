@@ -6,6 +6,7 @@ mod memfd_secret;
 mod protected_chunk;
 mod secret_data;
 
+use crate::{collections::SingleTypeStorage, misc::Lease};
 use alloc::string::String;
 use core::ops::Deref;
 pub use encrypted_chunk::{
@@ -76,6 +77,17 @@ where
   pub fn peek(&self) -> crate::Result<SD::ReprSrc<'_>> {
     self.0.repr_src()
   }
+}
+
+impl<SD> Lease<Secret<SD>> for Secret<SD> {
+  #[inline]
+  fn lease(&self) -> &Secret<SD> {
+    self
+  }
+}
+
+impl<SD> SingleTypeStorage for Secret<SD> {
+  type Item = SD;
 }
 
 impl<SD> TryFrom<String> for Secret<SD>

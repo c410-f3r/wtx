@@ -128,6 +128,13 @@ impl<'any, T> From<&'any mut [T]> for MaybeUninitSlice<'any, T> {
   }
 }
 
+impl<'any, T, const N: usize> From<&'any mut [T; N]> for MaybeUninitSlice<'any, T> {
+  #[inline]
+  fn from(value: &'any mut [T; N]) -> Self {
+    Self::from_initialized(value)
+  }
+}
+
 impl<'any, T> From<&'any mut [MaybeUninit<T>]> for MaybeUninitSlice<'any, T> {
   #[inline]
   fn from(value: &'any mut [MaybeUninit<T>]) -> Self {

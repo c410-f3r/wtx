@@ -282,7 +282,7 @@ fn write_subject_key_identifier(file_buffer: &mut VectorUsize<u8>, ta: &CvTrustA
 }
 
 fn write_validity(file_buffer: &mut VectorUsize<u8>, ta: &CvTrustAnchor<&[u8]>) {
-  let not_before = ta.validity().not_before.datetime().timestamp_secs_and_ns().0;
-  let not_after = ta.validity().not_after.datetime().timestamp_secs_and_ns().0;
+  let not_before = ta.validity().not_before.datetime().timestamp_seconds_and_nanoseconds().0;
+  let not_after = ta.validity().not_after.datetime().timestamp_seconds_and_nanoseconds().0;
   file_buffer.write_fmt(format_args!("({},{})", not_before, not_after)).unwrap();
 }

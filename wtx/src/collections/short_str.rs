@@ -125,6 +125,25 @@ where
   }
 }
 
+impl<L> PartialEq<str> for ShortStr<'_, L>
+where
+  L: LinearStorageLen,
+{
+  #[inline]
+  fn eq(&self, other: &str) -> bool {
+    self.into_str() == other
+  }
+}
+impl<L> PartialEq<&str> for ShortStr<'_, L>
+where
+  L: LinearStorageLen,
+{
+  #[inline]
+  fn eq(&self, other: &&str) -> bool {
+    self.into_str() == *other
+  }
+}
+
 impl<'any, L> TryFrom<&'any [u8]> for ShortStr<'any, L>
 where
   L: LinearStorageLen,

@@ -14,7 +14,7 @@ pub(crate) mod cv_trust_anchor;
 
 use crate::{
   asn1::OID_X509_COMMON_NAME,
-  misc::{Lease, bytes_pos1, from_utf8_basic},
+  misc::{Lease, bytes_pos1, from_ascii},
   net::Uri,
   x509::{
     AttributeTypeAndValue, CvCrl, CvIntermediate, FlaggedExtension, GeneralName, Name, SignatureTy,
@@ -582,7 +582,7 @@ fn matches_rfc822_host(constraint: &[u8], host: &[u8]) -> bool {
 
 #[inline]
 fn matches_uri(lhs: &[u8], rhs: &[u8]) -> crate::Result<bool> {
-  let lhs_uri = Uri::new(from_utf8_basic(lhs)?);
+  let lhs_uri = Uri::new(from_ascii(lhs)?);
   Ok(matches_rfc822(lhs_uri.host().as_bytes(), rhs))
 }
 

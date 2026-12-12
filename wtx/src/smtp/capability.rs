@@ -1,0 +1,71 @@
+create_enum! {
+  /// SMTP extensions
+  #[repr(u32)]
+  #[derive(Clone, Copy, Debug, Eq, PartialEq)]
+  pub enum Capability<u32> {
+    /// 8BITMIME
+    EightBitMime = (0b0000_0000_0000_0000_0000_0000_0000_0001, "8BITMIME"),
+    /// ATRN
+    Atrn = (0b0000_0000_0000_0000_0000_0000_0000_0010, "ATRN"),
+    /// AUTH
+    Auth = (0b0000_0000_0000_0000_0000_0000_0000_0100, "AUTH"),
+    /// BINARYMIME
+    BinaryMime = (0b0000_0000_0000_0000_0000_0000_0000_1000, "BINARYMIME"),
+    /// BURL
+    Burl = (0b0000_0000_0000_0000_0000_0000_0001_0000, "BURL"),
+    /// CHECKPOINT
+    Checkpoint = (0b0000_0000_0000_0000_0000_0000_0010_0000, "CHECKPOINT"),
+    /// CHUNKING
+    Chunking = (0b0000_0000_0000_0000_0000_0000_0100_0000, "CHUNKING"),
+    /// CONNEG
+    Conneg = (0b0000_0000_0000_0000_0000_0000_1000_0000, "CONNEG"),
+    /// CONPERM
+    Conperm = (0b0000_0000_0000_0000_0000_0001_0000_0000, "CONPERM"),
+    /// DELIVERBY
+    DeliverBy = (0b0000_0000_0000_0000_0000_0010_0000_0000, "DELIVERBY"),
+    /// DSN
+    Dsn = (0b0000_0000_0000_0000_0000_0100_0000_0000, "DSN"),
+    /// ENHANCEDSTATUSCODES
+    EnhancedStatusCodes = (0b0000_0000_0000_0000_0000_1000_0000_0000, "ENHANCEDSTATUSCODES"),
+    /// ETRN
+    Etrn = (0b0000_0000_0000_0000_0001_0000_0000_0000, "ETRN"),
+    /// FUTURERELEASE
+    FutureRelease = (0b0000_0000_0000_0000_0010_0000_0000_0000, "FUTURERELEASE"),
+    /// HELP
+    Help = (0b0000_0000_0000_0000_0100_0000_0000_0000, "HELP"),
+    /// MT-PRIORITY
+    MtPriority = (0b0000_0000_0000_0000_1000_0000_0000_0000, "MT-PRIORITY"),
+    /// MTRK
+    Mtrk = (0b0000_0000_0000_0001_0000_0000_0000_0000, "MTRK"),
+    /// NO-SOLICITING
+    NoSoliciting = (0b0000_0000_0000_0010_0000_0000_0000_0000, "NO-SOLICITING"),
+    /// ONEX
+    Onex = (0b0000_0000_0000_0100_0000_0000_0000_0000, "ONEX"),
+    /// PIPELINING
+    Pipelining = (0b0000_0000_0000_1000_0000_0000_0000_0000, "PIPELINING"),
+    /// REQUIRETLS
+    RequireTls = (0b0000_0000_0001_0000_0000_0000_0000_0000, "REQUIRETLS"),
+    /// RRVS
+    Rrvs = (0b0000_0000_0010_0000_0000_0000_0000_0000, "RRVS"),
+    /// SIZE
+    Size = (0b0000_0000_0100_0000_0000_0000_0000_0000, "SIZE"),
+    /// SMTPUTF8
+    SmtpUtf8 = (0b0000_0000_1000_0000_0000_0000_0000_0000, "SMTPUTF8"),
+    /// STARTTLS
+    StartTls = (0b0000_0001_0000_0000_0000_0000_0000_0000, "STARTTLS"),
+    /// VERB
+    Verb = (0b0000_0010_0000_0000_0000_0000_0000_0000, "VERB"),
+    /// EXPN
+    Expn = (0b0000_0100_0000_0000_0000_0000_0000_0000, "EXPN"),
+    /// VRFY
+    Vrfy = (0b0000_1000_0000_0000_0000_0000_0000_0000, "VRFY"),
+  }
+}
+
+impl Capability {
+  /// Returns `true` if the current instance is contained in `bits`.
+  #[inline]
+  pub fn has_bit(self, bits: u32) -> bool {
+    bits & u32::from(self) != 0
+  }
+}

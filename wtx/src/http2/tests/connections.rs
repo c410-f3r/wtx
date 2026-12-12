@@ -29,7 +29,7 @@ async fn client(uri: &UriString, runtime: &StdRuntime) {
   let mut msg_buffer = MsgBufferString::default();
   msg_buffer.headers.reserve(6).unwrap();
   let tls_stream = TlsConnectorBuilder::std(uri)
-    .build(&TlsConfig::plaintext(), ChaCha20::from_std_random().unwrap())
+    .build(&TlsConfig::plaintext())
     .await
     .unwrap()
     .connect()

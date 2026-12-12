@@ -29,7 +29,7 @@ impl Millisecond {
     self.0
   }
 
-  pub(crate) const fn to_ns(self) -> Nanosecond {
+  pub(crate) const fn to_nanoseconds(self) -> Nanosecond {
     match Nanosecond::from_num(u16u32(self.0).wrapping_mul(NANOSECONDS_PER_MILLISECOND)) {
       Ok(elem) => elem,
       // SAFETY: 999 * 1_000_000 will never overflow the maximum allowed value of a nanosecond

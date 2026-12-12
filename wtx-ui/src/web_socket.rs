@@ -13,11 +13,7 @@ use wtx::{
 pub(crate) async fn connect(uri: &str, cb: impl Fn(&str)) -> wtx::Result<()> {
   let uri_ref = UriRef::new(uri);
   let mut ws = WebSocketConnector::default()
-    .connect(
-      TlsConnectorBuilder::tokio(uri_ref)
-        .build(TlsConfig::from_ccadb()?, ChaCha20::from_std_random()?)
-        .await?,
-    )
+    .connect(TlsConnectorBuilder::tokio(uri_ref).build(TlsConfig::from_ccadb()?).await?)
     .await?;
   let mut read_frame_buffer = VectorUsize::new();
   let mut stdin_buffer = Vec::new();

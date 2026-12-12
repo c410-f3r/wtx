@@ -443,7 +443,7 @@ fn clamp_expiry(expires_at_ub: u64, lifetime: Duration, now: u64) -> u64 {
 
 #[inline]
 fn datetime_from_timestamp(timestamp: u64) -> crate::Result<Datetime<Utc>> {
-  Ok(Datetime::from_timestamp_secs(i64::try_from(timestamp)?)?)
+  Ok(Datetime::from_timestamp_seconds(i64::try_from(timestamp)?)?)
 }
 
 #[inline]
@@ -469,7 +469,7 @@ fn next_rotation(expires_at_ub: u64, expires_at: u64, lifetime: Duration, now: u
 
 #[inline]
 fn now_timestamp() -> crate::Result<u64> {
-  Ok(u64::try_from(Datetime::now()?.timestamp_secs_and_ns().0)?)
+  Ok(u64::try_from(Datetime::now()?.timestamp_seconds_and_nanoseconds().0)?)
 }
 
 #[inline]

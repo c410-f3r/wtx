@@ -23,6 +23,7 @@ jobs:
           - script: internal-tests3.sh
           - script: internal-tests4.sh
           - script: internal-tests5.sh
+          - script: smtp-sink.sh
           - script: mdbook.sh
             install-crate: mdbook
     steps:
@@ -36,6 +37,8 @@ jobs:
           components: clippy, rustfmt
           toolchain: nightly-2026-11-16
       - uses: Swatinem/rust-cache@v2
+      - if: matrix.script == 'smtp-sink.sh'
+        run: sudo DEBIAN_FRONTEND=noninteractive apt-get install -y postfix
       - if: matrix.script == 'kani.sh'
         run: cargo kani setup
       - run: .scripts/${{ matrix.script }}
