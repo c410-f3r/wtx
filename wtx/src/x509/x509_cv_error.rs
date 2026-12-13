@@ -1,3 +1,5 @@
+use crate::x509::CvCertTy;
+
 /// X.509 chain validation error
 #[derive(Debug)]
 pub enum X509CvError {
@@ -29,8 +31,10 @@ pub enum X509CvError {
   ExceedDepth,
   /// Subject name matches an excluded name constraint subtree.
   HasExcludedCerts,
-  /// Certificate or CRL validity period has expired.
-  HasExpiredCerts,
+  /// Certificate validity period has expired.
+  HasExpiredCerts(CvCertTy),
+  /// Certificate revocation list validity period has expired.
+  HasExpiredCrl(CvCertTy),
   /// Key Usage bits are incompatible with the certificate role.
   HasIncompatibleKeyUsage,
   /// Signature algorithm or key is incompatible for verification.

@@ -262,7 +262,7 @@ impl State<'_> {
     Ok(())
   }
 
-  fn on_method(&mut self, local_method: Method, name: &str, value: &str) {
+  const fn on_method(&mut self, local_method: Method, name: &str, value: &str) {
     if push_enum(
       &mut self.expanded_headers_len,
       &mut self.has_fields,
@@ -304,7 +304,7 @@ impl State<'_> {
     );
   }
 
-  fn on_protocol(&mut self, local_protocol: Protocol, name: &str, value: &str) {
+  const fn on_protocol(&mut self, local_protocol: Protocol, name: &str, value: &str) {
     if push_enum(
       &mut self.expanded_headers_len,
       &mut self.has_fields,
@@ -335,7 +335,7 @@ impl State<'_> {
     );
   }
 
-  fn on_status(&mut self, local_status: StatusCode, name: &str, value: &str) {
+  const fn on_status(&mut self, local_status: StatusCode, name: &str, value: &str) {
     if push_enum(
       &mut self.expanded_headers_len,
       &mut self.has_fields,

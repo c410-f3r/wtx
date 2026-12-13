@@ -15,7 +15,7 @@ impl<'bytes, 'lr> LinesStr<'bytes, 'lr> {
   /// # Safety
   ///
   /// `bytes` must be ASCII and `lines_range` must point to valid ranges of `bytes`.
-  pub(crate) unsafe fn new(bytes: &'bytes [u8], lines_range: &'lr LinesRange) -> Self {
+  pub(crate) const unsafe fn new(bytes: &'bytes [u8], lines_range: &'lr LinesRange) -> Self {
     Self { bytes, lines_range }
   }
 }

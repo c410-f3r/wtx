@@ -13,23 +13,23 @@ pub(crate) struct SmtpDecodeWrapper<'bytes, 'rem> {
 }
 
 impl<'bytes, 'rem> SmtpDecodeWrapper<'bytes, 'rem> {
-  pub(crate) fn new(bytes: &'bytes [u8], lines_range: &'rem mut LinesRange) -> Self {
+  pub(crate) const fn new(bytes: &'bytes [u8], lines_range: &'rem mut LinesRange) -> Self {
     Self { bytes, curr_idx: 0, lines_range }
   }
 
-  pub(crate) fn bytes(&self) -> &'bytes [u8] {
+  pub(crate) const fn bytes(&self) -> &'bytes [u8] {
     self.bytes
   }
 
-  pub(crate) fn curr_idx(&self) -> u16 {
+  pub(crate) const fn curr_idx(&self) -> u16 {
     self.curr_idx
   }
 
-  pub(crate) fn curr_idx_mut(&mut self) -> &mut u16 {
+  pub(crate) const fn curr_idx_mut(&mut self) -> &mut u16 {
     &mut self.curr_idx
   }
 
-  pub(crate) fn lines_range_mut(&mut self) -> &mut LinesRange {
+  pub(crate) const fn lines_range_mut(&mut self) -> &mut LinesRange {
     &mut *self.lines_range
   }
 }

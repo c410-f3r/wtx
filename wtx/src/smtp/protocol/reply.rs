@@ -80,7 +80,7 @@ impl<'bytes, 'lr> Reply<'bytes, 'lr> {
     self.esc != [0; 3]
   }
 
-  pub(crate) fn is_2xx(&self) -> bool {
+  pub(crate) const fn is_2xx(&self) -> bool {
     matches!(self.code, 200..=299)
   }
 
@@ -94,11 +94,11 @@ impl<'bytes, 'lr> Reply<'bytes, 'lr> {
     unsafe { LinesStr::new(bytes, lines_range) }
   }
 
-  pub(crate) fn code(&self) -> u16 {
+  pub(crate) const fn code(&self) -> u16 {
     self.code
   }
 
-  pub(crate) fn lines_str(&self) -> LinesStr<'bytes, 'lr> {
+  pub(crate) const fn lines_str(&self) -> LinesStr<'bytes, 'lr> {
     self.lines_str
   }
 }

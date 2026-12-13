@@ -2,6 +2,7 @@
 //
 // Static methods are called when their associated entities are instantiated.
 
+pub(crate) mod cv_cert_ty;
 pub(crate) mod cv_certificate;
 pub(crate) mod cv_crl;
 pub(crate) mod cv_crl_expiration;
@@ -17,8 +18,8 @@ use crate::{
   misc::{Lease, bytes_pos1, from_ascii},
   net::Uri,
   x509::{
-    AttributeTypeAndValue, CvCrl, CvIntermediate, FlaggedExtension, GeneralName, Name, SignatureTy,
-    SubjectPublicKeyInfo, Validity, VerifiedPath, X509CvError,
+    AttributeTypeAndValue, CvCertTy, CvCrl, CvIntermediate, FlaggedExtension, GeneralName, Name,
+    SignatureTy, SubjectPublicKeyInfo, Validity, VerifiedPath, X509CvError,
     cv::{
       cv_certificate::CvCertificate, cv_crl_expiration::CvCrlExpiration,
       cv_evaluation_depth::CvEvaluationDepth, cv_policy::CvPolicy, cv_trust_anchor::CvTrustAnchor,
@@ -68,7 +69,7 @@ where
     return false;
   }
 
-  if !validate_ica_dyn(
+  if !validate_ica_dyn::<_, IS_EE, false>(
     &cert.authority_key_identifier,
     cv_policy,
     cert.has_unknown_critical_extension,
@@ -97,7 +98,7 @@ where
       continue;
     }
 
-    if !validate_ica_dyn(
+    if !validate_ica_dyn::<_, false, true>(
       trust_anchor.authority_key_identifier(),
       cv_policy,
       trust_anchor.has_unknown_critical_extension(),
@@ -336,7 +337,7 @@ where
         .as_ref()
         .is_some_and(|next_update| *cv_policy.validation_time() < next_update.datetime());
       if !is_valid {
-        *last_err = Some(X509CvError::HasExpiredCerts);
+        *last_err = Some(X509CvError::HasExpiredCrl(CvCertTy::from_booleans(IS_EE, false)));
         return false;
       }
     }
@@ -673,7 +674,7 @@ fn validate_eku<const IS_EE: bool>(
 }
 
 #[inline]
-fn validate_ica_dyn<C>(
+fn validate_ica_dyn<C, const IS_EE: bool, const IS_TRUST_ANCHOR: bool>(
   aki_opt: &Option<AuthorityKeyIdentifier>,
   cv_policy: &CvPolicy<C>,
   has_unknown_critical_extension: bool,
@@ -689,7 +690,7 @@ fn validate_ica_dyn<C>(
   let not_before = validity.not_before.datetime();
   let not_after = validity.not_after.datetime();
   if *cv_policy.validation_time() < not_before || *cv_policy.validation_time() > not_after {
-    *last_err = Some(X509CvError::HasExpiredCerts);
+    *last_err = Some(X509CvError::HasExpiredCerts(CvCertTy::from_booleans(IS_EE, IS_TRUST_ANCHOR)));
     return false;
   }
   'ski: {
