@@ -52,6 +52,7 @@ pub use certificate::Certificate;
 pub use crl::Crl;
 pub use crl_reason::CrlReason;
 pub use cv::{
+  cv_cert_ty::CvCertTy,
   cv_certificate::{CvCertificate, CvEndEntity, CvIntermediate},
   cv_crl::CvCrl,
   cv_crl_expiration::CvCrlExpiration,

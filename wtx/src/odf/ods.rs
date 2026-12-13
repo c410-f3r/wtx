@@ -63,7 +63,7 @@ impl Ods {
 
   /// New instance from raw parameters.
   #[inline]
-  pub fn new(
+  pub const fn new(
     defined_names: DynVectorU8<(OdsStr, OdsStr), 1>,
     sheets: DynVectorU8<Sheet, 1>,
   ) -> Self {
