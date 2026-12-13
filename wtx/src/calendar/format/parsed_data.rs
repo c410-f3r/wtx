@@ -6,7 +6,7 @@ use crate::{
   codec::FromRadix10 as _,
 };
 
-const NANO_MULTIPLIERS: &[u32; 10] =
+const NANOSECONDS_MULTIPLIERS: &[u32; 10] =
   &[1_000_000_000, 100_000_000, 10_000_000, 1_000_000, 100_000, 10_000, 1_000, 100, 10, 1];
 
 pub(crate) enum ParsedData<TZ> {
@@ -33,11 +33,17 @@ where
     if !bytes.is_empty() {
       return Err(CalendarError::InvalidParsingBytes.into());
     }
-    let nano = if let Some(elem) = params.nanos { elem.try_into()? } else { Nanosecond::ZERO };
+    let nanoseconds =
+      if let Some(elem) = params.nanoseconds { elem.try_into()? } else { Nanosecond::ZERO };
     match (params.year, params.month, params.day, params.hour, params.minute, params.second) {
-      (None, None, None, Some(hour), Some(minute), Some(second)) => Ok(Self::Time(
-        Time::from_hms_ns(hour.try_into()?, minute.try_into()?, second.try_into()?, nano),
-      )),
+      (None, None, None, Some(hour), Some(minute), Some(second)) => {
+        Ok(Self::Time(Time::from_hms_nanoseconds(
+          hour.try_into()?,
+          minute.try_into()?,
+          second.try_into()?,
+          nanoseconds,
+        )))
+      }
       (Some(year), Some(month), Some(day), None, None, None) => {
         let date = Date::from_ymd(year.try_into()?, month, day.try_into()?)?;
         check_weekday(date, params.weekday)?;
@@ -49,7 +55,12 @@ where
         check_weekday(date, params.weekday)?;
         Ok(Self::Datetime(Datetime::new(
           date,
-          Time::from_hms_ns(hour.try_into()?, minute.try_into()?, second.try_into()?, nano),
+          Time::from_hms_nanoseconds(
+            hour.try_into()?,
+            minute.try_into()?,
+            second.try_into()?,
+            nanoseconds,
+          ),
           TZ::from_minutes(tz_minutes)?,
         )))
       }
@@ -145,7 +156,7 @@ fn parse_abbreviated_weekday<'bytes>(
   Ok(rhs)
 }
 
-fn parse_dot_nano<'bytes>(
+fn parse_dot_nanoseconds<'bytes>(
   bytes: &'bytes [u8],
   params: &mut Params,
 ) -> crate::Result<Option<&'bytes [u8]>> {
@@ -161,10 +172,10 @@ fn parse_dot_nano<'bytes>(
   }
   let (num, rhs) = rest.split_at_checked(idx).unwrap_or_default();
   let take_len = idx.min(9);
-  let (nano_bytes, _) = num.split_at_checked(take_len).unwrap_or_default();
-  let value = u32::from_radix_10(nano_bytes)?;
-  let multiplier = NANO_MULTIPLIERS.get(take_len).copied().unwrap_or_default();
-  params.nanos = Some(value.wrapping_mul(multiplier));
+  let (nanoseconds_bytes, _) = num.split_at_checked(take_len).unwrap_or_default();
+  let value = u32::from_radix_10(nanoseconds_bytes)?;
+  let multiplier = NANOSECONDS_MULTIPLIERS.get(take_len).copied().unwrap_or_default();
+  params.nanoseconds = Some(value.wrapping_mul(multiplier));
   Ok(Some(rhs))
 }
 
@@ -268,8 +279,8 @@ fn process_token<'bytes>(
     CalendarToken::Comma => parse_token_literal(b",", bytes)?,
     CalendarToken::Dash => parse_token_literal(b"-", bytes)?,
     CalendarToken::Dot => parse_token_literal(b".", bytes)?,
-    CalendarToken::DotNano => {
-      let Some(rslt) = parse_dot_nano(bytes, params)? else {
+    CalendarToken::DotNanoseconds => {
+      let Some(rslt) = parse_dot_nanoseconds(bytes, params)? else {
         return Ok(None);
       };
       rslt
@@ -332,7 +343,7 @@ struct Params {
   hour: Option<u8>,
   minute: Option<u8>,
   month: Option<Month>,
-  nanos: Option<u32>,
+  nanoseconds: Option<u32>,
   second: Option<u8>,
   time_zone: Option<i16>,
   weekday: Option<Weekday>,

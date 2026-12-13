@@ -32,7 +32,7 @@ impl Instant {
   #[inline]
   pub fn now_datetime() -> crate::Result<Datetime<Utc>> {
     let timestamp = Instant::now_timestamp()?;
-    Ok(Datetime::from_timestamp_secs_and_ns(
+    Ok(Datetime::from_timestamp_seconds_and_nanoseconds(
       timestamp.as_secs().cast_signed(),
       timestamp.subsec_nanos().try_into()?,
     )?)
@@ -50,7 +50,7 @@ impl Instant {
 
   #[allow(clippy::unnecessary_wraps, reason = "depends on feature")]
   #[cfg(feature = "epoch-sync")]
-  pub(crate) fn since_boot_secs() -> crate::Result<u64> {
+  pub(crate) fn since_boot_seconds() -> crate::Result<u64> {
     cfg_select! {
       feature = "embassy-time" => Ok(embassy_time::Instant::now().as_secs()),
       _ => Err(crate::Error::Calendar(CalendarError::InstantNeedsBackend)),
@@ -144,6 +144,6 @@ impl Default for Instant {
 
 #[cfg(all(feature = "embassy-time", not(feature = "std")))]
 #[inline]
-fn embassy_timestamp(secs: u64) -> Duration {
-  Duration::from_secs(secs.saturating_add(crate::calendar::EPOCH_OFFSET.get()))
+fn embassy_timestamp(seconds: u64) -> Duration {
+  Duration::from_secs(seconds.saturating_add(crate::calendar::EPOCH_OFFSET.get()))
 }

@@ -266,8 +266,8 @@ where
         )
       },
       Validity::new(
-        Time::new(Datetime::from_timestamp_secs(raw.7.0)?, false),
-        Time::new(Datetime::from_timestamp_secs(raw.7.1)?, false),
+        Time::new(Datetime::from_timestamp_seconds(raw.7.0)?, false),
+        Time::new(Datetime::from_timestamp_seconds(raw.7.1)?, false),
       ),
     ))
   }

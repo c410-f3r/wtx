@@ -14,16 +14,13 @@ use wtx::{
   collections::ArrayVectorCopy,
   misc::process_utf8_stream,
   net::{Stream, StreamReader, StreamWriter, Uri},
-  rng::{ChaCha20, CryptoSeedableRng as _},
   tls::{TlsConfig, TlsConnectorBuilder},
 };
 
 #[tokio::main]
 async fn main() -> wtx::Result<()> {
   let domain = Uri::new("github.com:443");
-  let tls_connector = TlsConnectorBuilder::tokio(domain)
-    .build(TlsConfig::from_ccadb()?, ChaCha20::from_std_random()?)
-    .await?;
+  let tls_connector = TlsConnectorBuilder::tokio(domain).build(TlsConfig::from_ccadb()?).await?;
   let tls_stream = tls_connector.connect().await?.tls_stream;
   let (stream_channel, mut stream_reader, mut stream_writer) = tls_stream.into_split()?;
   let (sender, mut receiver) = unbounded_channel();

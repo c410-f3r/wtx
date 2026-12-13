@@ -4,7 +4,7 @@ use crate::{
   collections::{ArrayVectorCopy, MaybeUninitSlice, ShortBoxSliceU16, TryExtend, VectorUsize},
   crypto::AEAD_TAG_LEN,
   futures::{FnMutFut, Sleep},
-  misc::{TryArithmetic as _, unlikely_elem},
+  misc::{ArithmeticError, TryArithmetic as _, sum_slices_len, unlikely_elem},
   net::{BufStreamReader, StreamReader, StreamWriter},
   tls::{
     AlertDescription, CHANGE_CIPHER_SPEC, MAX_KEY_UPDATES, MAX_WARNING_ALERTS, RECORD_HEADER_LEN,
@@ -527,7 +527,9 @@ pub(crate) async fn write_payloads<SW>(
 where
   SW: StreamWriter,
 {
-  let total_len: usize = payloads.iter().map(|slice| slice.len()).sum();
+  let Some(total_len) = sum_slices_len(payloads) else {
+    return Err(ArithmeticError::AddOverflow.into());
+  };
   let mut total_unwritten = total_len;
   writer_buffer.reserve(total_len)?;
   let mut payloads_iter = payloads.iter().copied();

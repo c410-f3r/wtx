@@ -37,7 +37,7 @@ where
     Ok(
       TlsConnectorBuilder::new(EX::default(), uri)
         .set_tcp_params(self.tcp_params)
-        .build(&*tls_config, &self.rng)
+        .build_with_rng(&*tls_config, &self.rng)
         .await?
         .connect()
         .await?

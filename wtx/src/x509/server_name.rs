@@ -1,4 +1,4 @@
-use crate::misc::{Either, Lease, from_utf8_basic};
+use crate::misc::{Either, Lease, from_ascii};
 use core::net::IpAddr;
 
 /// An IP address or a domain
@@ -53,7 +53,7 @@ impl<'this> ServerName<&'this [u8]> {
   /// Tries to first convert `data` to [`IpAddr`]. If unsuccessful, fallbacks to a domain.
   #[inline]
   pub fn from_ascii_bytes(data: &'this [u8]) -> crate::Result<Self> {
-    if let Ok(ip_addr) = from_utf8_basic(data)?.parse() {
+    if let Ok(ip_addr) = from_ascii(data)?.parse() {
       return Ok(Self(Either::Left(ip_addr)));
     }
     Ok(Self(Either::Right(data)))

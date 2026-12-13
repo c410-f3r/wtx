@@ -5,7 +5,9 @@ use crate::{
       fir_aux_item_values::FirAuxItemValues, fir_params_items_values::FirParamsItemValues,
       fir_req_item_values::FirReqItemValues, fir_res_item_values::FirRespItemValues,
     },
-    misc::{EMPTY_GEN_ARGS, EMPTY_PATH_SEGS, fresdiv_non_lf_params},
+    misc::{
+      EMPTY_GEN_ARGS, EMPTY_PATH_SEGS, fresdiv_non_lf_params, fresdiv_non_lf_params_without_bounds,
+    },
     sir::sir_aux_item_values::{
       BuilderCommonValues, BuilderExtendedValues, CreateMethodReturningBuilderParams,
       FnCommonValues, SirAuxItemValues,
@@ -82,7 +84,7 @@ impl SirAuxItemValues {
       } = *frespdiv;
       let fpiv_params_iter = fpiv_params.iter();
       let fresdiv_params_iter0 = fresdiv_non_lf_params(fresdiv_params);
-      let fresdiv_params_iter1 = fresdiv_non_lf_params(fresdiv_params);
+      let fresdiv_params_iter1 = fresdiv_non_lf_params_without_bounds(fresdiv_params);
       let fresdiv_where_predicates_iter = fresdiv_where_predicates.iter();
       let method = quote::quote!(
         /// Final building method that creates a package with all the necessary values.

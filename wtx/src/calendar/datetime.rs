@@ -37,8 +37,8 @@ impl Datetime<Utc> {
 
   /// Creates a new instance from a UNIX timestamp expressed in seconds.
   #[inline]
-  pub const fn from_timestamp_secs(second: i64) -> Result<Self, CalendarError> {
-    Self::from_timestamp_secs_and_ns(second, Nanosecond::ZERO)
+  pub const fn from_timestamp_seconds(seconds: i64) -> Result<Self, CalendarError> {
+    Self::from_timestamp_seconds_and_nanoseconds(seconds, Nanosecond::ZERO)
   }
 
   /// Creates a new instance from a UNIX timestamp expressed in seconds alongside the number of
@@ -48,12 +48,12 @@ impl Datetime<Utc> {
     reason = "resulting values of divisions and modules don't extrapolate associated types"
   )]
   #[inline]
-  pub const fn from_timestamp_secs_and_ns(
+  pub const fn from_timestamp_seconds_and_nanoseconds(
     seconds: i64,
     nanosecond: Nanosecond,
   ) -> Result<Self, CalendarError> {
-    if seconds < Self::MIN.timestamp_secs_and_ns_utc().0
-      || seconds > Self::MAX.timestamp_secs_and_ns_utc().0
+    if seconds < Self::MIN.timestamp_seconds_and_nanoseconds_utc().0
+      || seconds > Self::MAX.timestamp_seconds_and_nanoseconds_utc().0
     {
       return Err(CalendarError::InvalidTimestamp);
     }
@@ -79,7 +79,11 @@ impl Datetime<Utc> {
       Ok(val) => val,
       Err(err) => return Err(err),
     };
-    Ok(Self::new(date, Time::from_hms_ns(local_hour, local_minute, local_second, nanosecond), Utc))
+    Ok(Self::new(
+      date,
+      Time::from_hms_nanoseconds(local_hour, local_minute, local_second, nanosecond),
+      Utc,
+    ))
   }
 
   /// Shortcut for [`Datetime::now`].
@@ -88,15 +92,15 @@ impl Datetime<Utc> {
     Instant::now_datetime()
   }
 
-  /// A [`Self::now`] version where the number of seconds are erased.
+  /// A [`Self::now`] version truncated to second precision.
   #[inline]
-  pub fn now_trunc_to_secs() -> crate::Result<Self> {
-    Ok(Datetime::now()?.trunc_to_secs())
+  pub fn now_trunc_to_seconds() -> crate::Result<Self> {
+    Ok(Datetime::now()?.trunc_to_seconds())
   }
 
-  // FIXME(STABLE): Use `timestamp_secs_and_ns` with constant traits
+  // FIXME(STABLE): Use `timestamp_seconds_and_nanoseconds` with constant traits
   #[inline]
-  const fn timestamp_secs_and_ns_utc(self) -> (i64, Nanosecond) {
+  const fn timestamp_seconds_and_nanoseconds_utc(self) -> (i64, Nanosecond) {
     let time = self.time();
     let mut rslt = i32i64(self.date().ce_days());
     rslt = rslt.wrapping_sub(u32i64(EPOCH_CE_DAYS));
@@ -125,7 +129,7 @@ where
       CalendarToken::TwoDigitMinute,
       CalendarToken::Colon,
       CalendarToken::TwoDigitSecond,
-      CalendarToken::DotNano,
+      CalendarToken::DotNanoseconds,
       CalendarToken::TimeZone,
     ];
     Self::parse(bytes, TOKENS.iter().copied())
@@ -237,12 +241,12 @@ where
       // SAFETY: `data` only stores instances created by `Nanosecond::from_num`
       unsafe { unreachable_unchecked() }
     };
-    Time::from_hms_ns(hour, minute, second, nanosecond)
+    Time::from_hms_nanoseconds(hour, minute, second, nanosecond)
   }
 
   /// UNIX timestamp in seconds as well as the number of nanoseconds.
   #[inline]
-  pub fn timestamp_secs_and_ns(self) -> (i64, Nanosecond) {
+  pub fn timestamp_seconds_and_nanoseconds(self) -> (i64, Nanosecond) {
     let time = self.time();
     let mut rslt = i32i64(self.date().ce_days());
     rslt = rslt.wrapping_sub(u32i64(EPOCH_CE_DAYS));
@@ -276,25 +280,32 @@ where
     }
   }
 
-  /// Returns a new instance with the number of nanoseconds truncated to milliseconds.
+  /// Returns a new instance truncated to date precision.
   #[inline]
   #[must_use = must_use_itself_generic_doc!()]
-  pub const fn trunc_to_ms(self) -> Self {
-    Self::new(self.date(), self.time().trunc_to_ms(), self.tz)
+  pub const fn trunc_to_date(self) -> Self {
+    Self::new(self.date(), Time::ZERO, self.tz)
   }
 
-  /// Returns a new instance with the number of nanoseconds totally erased.
+  /// Returns a new instance truncated to millisecond precision.
   #[inline]
   #[must_use = must_use_itself_generic_doc!()]
-  pub const fn trunc_to_secs(self) -> Self {
-    Self::new(self.date(), self.time().trunc_to_sec(), self.tz)
+  pub const fn trunc_to_milliseconds(self) -> Self {
+    Self::new(self.date(), self.time().trunc_to_milliseconds(), self.tz)
   }
 
-  /// Returns a new instance with the number of nanoseconds truncated to microseconds.
+  /// Returns a new instance truncated to second precision.
   #[inline]
   #[must_use = must_use_itself_generic_doc!()]
-  pub const fn trunc_to_us(self) -> Self {
-    Self::new(self.date(), self.time().trunc_to_us(), self.tz)
+  pub const fn trunc_to_seconds(self) -> Self {
+    Self::new(self.date(), self.time().trunc_to_seconds(), self.tz)
+  }
+
+  /// Returns a new instance truncated to microsecond precision.
+  #[inline]
+  #[must_use = must_use_itself_generic_doc!()]
+  pub const fn trunc_to_microseconds(self) -> Self {
+    Self::new(self.date(), self.time().trunc_to_microseconds(), self.tz)
   }
 
   #[inline]

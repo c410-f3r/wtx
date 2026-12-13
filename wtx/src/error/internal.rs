@@ -230,6 +230,14 @@ impl From<crate::http::SessionError> for Error {
   }
 }
 
+#[cfg(feature = "smtp")]
+impl From<crate::smtp::SmtpError> for Error {
+  #[inline]
+  fn from(from: crate::smtp::SmtpError) -> Self {
+    Self::Smtp(from)
+  }
+}
+
 #[cfg(feature = "tls")]
 impl From<crate::tls::TlsError> for Error {
   #[inline]

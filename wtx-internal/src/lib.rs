@@ -6,7 +6,6 @@ use {
   wtx::{
     collections::{ArrayStrU8, VectorUsize},
     net::Uri,
-    rng::{ChaCha20, CryptoSeedableRng as _},
     tls::{PlaintextCtx, TlsConfig, TlsConnectorBuilder},
     web_socket::{
       Frame, OpCode, WebSocket, WebSocketConnector, WebSocketPayloadOrigin,
@@ -28,9 +27,7 @@ pub async fn autobahn_case_conn(
     .set_compression(ZlibRs::default())
     .set_no_masking(false)
     .connect(
-      TlsConnectorBuilder::tokio(Uri::new(uri.as_str()))
-        .build(TlsConfig::plaintext(), ChaCha20::from_std_random()?)
-        .await?,
+      TlsConnectorBuilder::tokio(Uri::new(uri.as_str())).build(TlsConfig::plaintext()).await?,
     )
     .await
 }
@@ -42,9 +39,7 @@ pub async fn autobahn_close(host: &str) -> wtx::Result<()> {
   let uri = ArrayStrU8::<128>::try_from(format_args!("http://{host}/updateReports?agent=wtx"))?;
   WebSocketConnector::default()
     .connect(
-      TlsConnectorBuilder::tokio(Uri::new(uri.as_str()))
-        .build(TlsConfig::plaintext(), ChaCha20::from_std_random()?)
-        .await?,
+      TlsConnectorBuilder::tokio(Uri::new(uri.as_str())).build(TlsConfig::plaintext()).await?,
     )
     .await?
     .write_frame(Frame::new_fin(OpCode::Close, &mut [])?)
@@ -58,9 +53,7 @@ pub async fn autobahn_get_case_count(buffer: &mut VectorUsize<u8>, host: &str) -
   let uri = ArrayStrU8::<128>::try_from(format_args!("http://{host}/getCaseCount"))?;
   let mut ws = WebSocketConnector::default()
     .connect(
-      TlsConnectorBuilder::tokio(Uri::new(uri.as_str()))
-        .build(TlsConfig::plaintext(), ChaCha20::from_std_random()?)
-        .await?,
+      TlsConnectorBuilder::tokio(Uri::new(uri.as_str())).build(TlsConfig::plaintext()).await?,
     )
     .await?;
   let rslt = ws

@@ -8,7 +8,7 @@ mod tests;
 use crate::{
   collections::{ArrayVectorCopy, ShortBoxStrU8, ShortSliceU8, ShortStrU8, VectorU16},
   http::{DEFAULT_MAX_CHILDREN, DEFAULT_MAX_DEPTH},
-  misc::{bytes_pos1, from_utf8_basic},
+  misc::{bytes_pos1, from_ascii},
 };
 use core::{
   hint::{cold_path, unreachable_unchecked},
@@ -396,7 +396,7 @@ impl<T, const MC: usize, const MD: usize> RouterBuilder<'_, T, MC, MD> {
         CompareRowRslt::Unmatched => return Err(RouterError::AddErrInvalidStart.into()),
       }
     } else {
-      let row_route = from_utf8_basic(local_route)?.try_into()?;
+      let row_route = from_ascii(local_route)?.try_into()?;
       rows.push(Row::new(ArrayVectorCopy::new(), row_route, local_ty, None))?;
       return Ok(row_idx);
     };

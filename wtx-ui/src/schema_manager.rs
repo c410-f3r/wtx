@@ -13,7 +13,6 @@ use wtx::{
   },
   misc::{EnvVars, find_file},
   net::UriRef,
-  rng::{ChaCha20, CryptoSeedableRng as _},
   tls::{TlsConfig, TlsConnectorBuilder},
 };
 
@@ -29,9 +28,7 @@ pub(crate) async fn schema_manager(sm: SchemaManager) -> wtx::Result<()> {
   let uri = UriRef::new(&var);
   match uri.scheme() {
     "postgres" | "postgresql" => {
-      let mut tls_connector = TlsConnectorBuilder::tokio(uri)
-        .build(TlsConfig::plaintext(), ChaCha20::from_std_random()?)
-        .await?;
+      let mut tls_connector = TlsConnectorBuilder::tokio(uri).build(TlsConfig::plaintext()).await?;
       let executor = PostgresClient::<wtx::Error, _, _>::connect(
         ClientBuffer::new(usize::MAX, tls_connector.rng_mut()),
         &Config::from_uri(&uri)?,

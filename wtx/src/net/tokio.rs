@@ -37,9 +37,6 @@ impl<T> StreamCommon for ReadHalf<T> where T: AsyncRead {}
 
 impl StreamCommon for TcpStream {}
 
-#[cfg(unix)]
-impl StreamCommon for tokio::net::UnixStream {}
-
 impl<T> StreamCommon for WriteHalf<T> where T: AsyncWrite {}
 
 impl StreamReader for OwnedReadHalf {
@@ -66,14 +63,6 @@ impl StreamReader for TcpStream {
   }
 }
 
-#[cfg(unix)]
-impl StreamReader for tokio::net::UnixStream {
-  #[inline]
-  async fn read(&mut self, bytes: MaybeUninitSlice<'_, u8>) -> crate::Result<Option<NonZeroUsize>> {
-    ReadFut::new(bytes.into_tokio_read_buf(), self).await
-  }
-}
-
 impl StreamWriter for OwnedWriteHalf {
   #[inline]
   async fn write_all(&mut self, bytes: &[u8]) -> crate::Result<()> {
@@ -89,21 +78,6 @@ impl StreamWriter for OwnedWriteHalf {
 }
 
 impl StreamWriter for TcpStream {
-  #[inline]
-  async fn write_all(&mut self, bytes: &[u8]) -> crate::Result<()> {
-    <Self as AsyncWriteExt>::write_all(self, bytes).await?;
-    Ok(())
-  }
-
-  #[inline]
-  async fn write_all_vectored(&mut self, bytes: &[&[u8]]) -> crate::Result<()> {
-    _local_write_all_vectored!(bytes, self, |io_slices| self.write_vectored(io_slices).await);
-    Ok(())
-  }
-}
-
-#[cfg(unix)]
-impl StreamWriter for tokio::net::UnixStream {
   #[inline]
   async fn write_all(&mut self, bytes: &[u8]) -> crate::Result<()> {
     <Self as AsyncWriteExt>::write_all(self, bytes).await?;
@@ -156,5 +130,84 @@ where
     let Self { read_buf, reader } = &mut *self;
     ready!(Pin::new(reader).poll_read(cx, read_buf))?;
     Poll::Ready(Ok(NonZeroUsize::new(read_buf.filled().len())))
+  }
+}
+
+#[cfg(unix)]
+mod unix {
+  use crate::{
+    collections::MaybeUninitSlice,
+    net::{Stream, StreamCommon, StreamReader, StreamWriter, tokio::ReadFut},
+  };
+  use core::num::NonZeroUsize;
+  use tokio::{
+    io::AsyncWriteExt,
+    net::{
+      UnixStream,
+      unix::{OwnedReadHalf, OwnedWriteHalf},
+    },
+  };
+
+  impl StreamCommon for OwnedReadHalf {}
+  impl StreamReader for OwnedReadHalf {
+    #[inline]
+    async fn read(
+      &mut self,
+      bytes: MaybeUninitSlice<'_, u8>,
+    ) -> crate::Result<Option<NonZeroUsize>> {
+      ReadFut::new(bytes.into_tokio_read_buf(), self).await
+    }
+  }
+  impl StreamWriter for OwnedWriteHalf {
+    #[inline]
+    async fn write_all(&mut self, bytes: &[u8]) -> crate::Result<()> {
+      <Self as AsyncWriteExt>::write_all(self, bytes).await?;
+      Ok(())
+    }
+
+    #[inline]
+    async fn write_all_vectored(&mut self, bytes: &[&[u8]]) -> crate::Result<()> {
+      _local_write_all_vectored!(bytes, self, |io_slices| self.write_vectored(io_slices).await);
+      Ok(())
+    }
+  }
+
+  impl StreamCommon for OwnedWriteHalf {}
+
+  impl Stream for UnixStream {
+    type ChannelOwned = ();
+    type ReadHalfOwned = OwnedReadHalf;
+    type WriteHalfOwned = OwnedWriteHalf;
+
+    #[inline]
+    fn into_split(
+      self,
+    ) -> crate::Result<(Self::ChannelOwned, Self::ReadHalfOwned, Self::WriteHalfOwned)> {
+      let (read, write) = self.into_split();
+      Ok(((), read, write))
+    }
+  }
+  impl StreamCommon for UnixStream {}
+  impl StreamReader for UnixStream {
+    #[inline]
+    async fn read(
+      &mut self,
+      bytes: MaybeUninitSlice<'_, u8>,
+    ) -> crate::Result<Option<NonZeroUsize>> {
+      ReadFut::new(bytes.into_tokio_read_buf(), self).await
+    }
+  }
+  impl StreamWriter for UnixStream {
+    #[inline]
+    async fn write_all(&mut self, bytes: &[u8]) -> crate::Result<()> {
+      <Self as AsyncWriteExt>::write_all(self, bytes).await?;
+      Ok(())
+    }
+
+    #[inline]
+    async fn write_all_vectored(&mut self, bytes: &[&[u8]]) -> crate::Result<()> {
+      _local_write_all_vectored!(bytes, self, |io_slices| self.write_vectored(io_slices).await);
+      Ok(())
+    }
   }
 }

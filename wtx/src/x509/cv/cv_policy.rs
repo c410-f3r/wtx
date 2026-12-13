@@ -32,7 +32,7 @@ impl<C> CvPolicy<C> {
       extended_key_usage: ExtendedKeyUsage::default(),
       key_usage: KeyUsage::default(),
       mode: CvPolicyMode::Strict,
-      validation_time: validation_time.trunc_to_secs(),
+      validation_time: validation_time.trunc_to_seconds(),
     }
   }
 
@@ -125,7 +125,7 @@ impl<C> CvPolicy<C> {
   /// Overwrites the validation time.
   #[inline]
   pub const fn set_validation_time(&mut self, value: Datetime<Utc>) {
-    self.validation_time = value.trunc_to_secs();
+    self.validation_time = value.trunc_to_seconds();
   }
 
   /// No certificate can have an expiration time lesser than this value.

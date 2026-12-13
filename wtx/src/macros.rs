@@ -124,7 +124,7 @@ macro_rules! create_enum {
           $($variant_n_fixed => Self::$variant_ident_fixed,)*
           _ => return Err($crate::Error::UnexpectedUint {
             identifier: stringify!($enum_ident).try_into().unwrap_or_default(),
-            received: from.into()
+            received: u16::try_from(from).unwrap_or(u16::MAX)
           }),
         };
         Ok(rslt)

@@ -5,7 +5,12 @@ use crate::calendar::{
 fn _2025_04_20_14_20_30_1234() -> Datetime<Utc> {
   Datetime::new(
     Date::new(Year::from_num(2025).unwrap(), DayOfYear::from_num(110).unwrap()).unwrap(),
-    Time::from_hms_ns(Hour::N14, Sixty::N20, Sixty::N30, Nanosecond::from_num(1234).unwrap()),
+    Time::from_hms_nanoseconds(
+      Hour::N14,
+      Sixty::N20,
+      Sixty::N30,
+      Nanosecond::from_num(1234).unwrap(),
+    ),
     Utc,
   )
 }
@@ -93,7 +98,7 @@ fn from_iso8601() {
 }
 
 #[test]
-fn from_timestamp_secs() {
+fn from_timestamp_seconds() {
   let elements = [
     (1662921288, "2022-09-11T18:34:48Z"),
     (1662921287, "2022-09-11T18:34:47Z"),
@@ -105,9 +110,9 @@ fn from_timestamp_secs() {
     (2034061609, "2034-06-16T09:06:49Z"),
   ];
   for (timestamp, str) in elements {
-    let instance = Datetime::from_timestamp_secs(timestamp).unwrap();
+    let instance = Datetime::from_timestamp_seconds(timestamp).unwrap();
     assert_eq!(instance.iso8601().as_str(), str);
-    assert_eq!(instance.timestamp_secs_and_ns().0, timestamp);
+    assert_eq!(instance.timestamp_seconds_and_nanoseconds().0, timestamp);
   }
 }
 
@@ -156,21 +161,21 @@ fn iso8601() {
 fn matches_utc_conversion() {
   let local = Datetime::new(Date::EPOCH, Time::ZERO, DynTz::new(60).unwrap());
   let utc = local.to_utc().unwrap();
-  assert_eq!(local.timestamp_secs_and_ns(), utc.timestamp_secs_and_ns());
+  assert_eq!(local.timestamp_seconds_and_nanoseconds(), utc.timestamp_seconds_and_nanoseconds());
 }
 
 #[test]
 fn timestamp() {
-  assert_eq!(Datetime::MIN.timestamp_secs_and_ns().0, -1096193779200);
-  assert_eq!(Datetime::MAX.timestamp_secs_and_ns().0, 971890963199);
-  assert_eq!(_2025_04_20_14_20_30_1234().timestamp_secs_and_ns().0, 1745158830);
+  assert_eq!(Datetime::MIN.timestamp_seconds_and_nanoseconds().0, -1096193779200);
+  assert_eq!(Datetime::MAX.timestamp_seconds_and_nanoseconds().0, 971890963199);
+  assert_eq!(_2025_04_20_14_20_30_1234().timestamp_seconds_and_nanoseconds().0, 1745158830);
 }
 
 #[test]
 fn times_zones() {
-  assert_eq!(Datetime::MIN.timestamp_secs_and_ns().0, -1096193779200);
-  assert_eq!(Datetime::MAX.timestamp_secs_and_ns().0, 971890963199);
-  assert_eq!(_2025_04_20_14_20_30_1234().timestamp_secs_and_ns().0, 1745158830);
+  assert_eq!(Datetime::MIN.timestamp_seconds_and_nanoseconds().0, -1096193779200);
+  assert_eq!(Datetime::MAX.timestamp_seconds_and_nanoseconds().0, 971890963199);
+  assert_eq!(_2025_04_20_14_20_30_1234().timestamp_seconds_and_nanoseconds().0, 1745158830);
 }
 
 #[test]
@@ -209,7 +214,7 @@ where
 {
   Datetime::new(
     Date::from_ymd(y.try_into().unwrap(), mon.try_into().unwrap(), d.try_into().unwrap()).unwrap(),
-    Time::from_hms_ms(
+    Time::from_hms_milliseconds(
       h.try_into().unwrap(),
       min.try_into().unwrap(),
       s.try_into().unwrap(),

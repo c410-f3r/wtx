@@ -177,6 +177,8 @@ pub enum Error {
   Generic(ShortBoxStrU16),
   /// Generic static error
   GenericStatic(ShortStrU8<'static>),
+  /// Invalid ASCII.
+  InvalidAscii,
   /// Invalid PPM value
   InvalidPpmValue,
   /// Invalid UTF-8.
@@ -307,6 +309,9 @@ pub enum Error {
   #[cfg(feature = "http-session")]
   #[doc = associated_element_doc!()]
   Session(crate::http::SessionError),
+  #[cfg(feature = "smtp")]
+  #[doc = associated_element_doc!()]
+  Smtp(crate::smtp::SmtpError),
   #[cfg(feature = "tls")]
   #[doc = associated_element_doc!()]
   Tls(crate::tls::TlsError),

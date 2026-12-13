@@ -5,7 +5,10 @@ use crate::{
     AEAD_NONCE_LEN, AEAD_TAG_LEN, Aead as _, Aes256GcmGlobal, Hash as _, Sha256Global,
     gen_aead_nonce,
   },
-  misc::{LeaseMut as _, SensitiveBytes, mlock_slice, munlock_slice, unlikely_unreachable},
+  misc::{
+    ArithmeticError, LeaseMut as _, SensitiveBytes, mlock_slice, munlock_slice, sum_slices_len,
+    unlikely_unreachable,
+  },
   rng::{ChaCha20, CryptoSeedableRng as _, Rng as _},
   secret::{ProtectedChunk, SecretData},
 };
@@ -42,7 +45,7 @@ impl EncryptedChunk {
     let nonce = gen_aead_nonce(&mut rng);
     let secret = gen_secret_key(&context, &salt);
     let tag = Aes256GcmGlobal::encrypt_in_place_parts(&[], nonce, &mut data_wrapper, &secret)?;
-    let aead = gen_aead(&data_wrapper, nonce, tag);
+    let aead = gen_aead(&data_wrapper, nonce, tag)?;
     mlock_slice(&mut context)?;
     Ok(Self { aead, context, salt })
   }
@@ -122,8 +125,10 @@ fn gen_aead(
   encrypted: &SensitiveBytes<&mut [u8]>,
   nonce: [u8; AEAD_NONCE_LEN],
   tag: [u8; AEAD_TAG_LEN]
-) -> ProtectedChunk {
-  let all_len = nonce.len().wrapping_add(encrypted.len()).wrapping_add(tag.len());
+) -> crate::Result<ProtectedChunk> {
+  let Some(all_len) = sum_slices_len([&nonce, &encrypted[..], &tag]) else {
+    return Err(ArithmeticError::AddOverflow.into());
+  };
   let mut aead = ProtectedChunk::zeroed(all_len);
   let rest = if let Some((enc_nonce, rest)) = aead.split_first_chunk_mut::<AEAD_NONCE_LEN>() {
     enc_nonce.copy_from_slice(&nonce);
@@ -136,7 +141,7 @@ fn gen_aead(
     content.copy_from_slice(encrypted);
     enc_tag.copy_from_slice(&tag);
   }
-  aead
+  Ok(aead)
 }
 
 fn gen_secret_key(context: &[u8], salt: &[u8; SECRET_LEN]) -> SensitiveBytes<[u8; SECRET_LEN]> {

@@ -42,7 +42,6 @@ macro_rules! create_integration_tests {
       #[cfg(feature = "postgres")]
       create_integration_test!(
         {
-          use crate::rng::CryptoSeedableRng;
           let uri = crate::net::UriRef::new(crate::tests::_vars().wtx_database_uri_postgres.as_str());
           let config = crate::database::client::postgres::Config::from_uri(&uri).unwrap();
           let mut tls_connector = crate::tls::TlsConnectorBuilder::new(
@@ -51,7 +50,6 @@ macro_rules! create_integration_tests {
           )
           .build(
             crate::tls::TlsConfig::plaintext(),
-            crate::rng::ChaCha20::from_std_random().unwrap(),
           )
           .await
           .unwrap();

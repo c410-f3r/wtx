@@ -94,6 +94,11 @@ path = "examples/secret.rs"
 required-features = ["secret"]
 
 [[example]]
+name = "smtp-client"
+path = "examples/smtp-client.rs"
+required-features = ["smtp-client"]
+
+[[example]]
 name = "tls-client"
 path = "examples/tls-client.rs"
 required-features = ["tls-client"]
@@ -107,7 +112,6 @@ required-features = ["tls-client-concurrent"]
 name = "tls-context"
 path = "examples/tls-context.rs"
 required-features = ["tls-context"]
-
 
 [[example]]
 name = "tls-server"
@@ -168,6 +172,7 @@ http2-server-framework-form-data = ["tokio", "wtx/crypto-alr", "wtx/http2-server
 http2-server-framework-redirect = ["tokio", "wtx/crypto-alr", "wtx/http2-server-framework", "wtx/tokio"]
 http2-server-framework-session = ["serde", "serde_json", "tokio", "wtx/argon2", "wtx/crypto-alr", "wtx/http2-server-framework", "wtx/http-session", "wtx/macros", "wtx/postgres-pool", "wtx/tokio"]
 secret = ["wtx/secret"]
+smtp-client = ["tokio", "wtx/ccadb", "wtx/crypto-alr", "wtx/smtp", "wtx/tokio"]
 tls-client = ["tokio", "wtx/ccadb", "wtx/crypto-alr", "wtx/tls", "wtx/tokio"]
 tls-client-concurrent = ["tokio", "wtx/ccadb", "wtx/crypto-alr", "wtx/tls", "wtx/tokio"]
 tls-context = ["wtx/tls"]

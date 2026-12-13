@@ -13,7 +13,6 @@ extern crate wtx_examples;
 use wtx::{
   collections::VectorUsize,
   net::Uri,
-  rng::{ChaCha20, CryptoSeedableRng as _},
   sync::{Arc, AsyncMutex},
   tls::{TlsConfig, TlsConnectorBuilder},
   web_socket::{Frame, OpCode, WebSocketConnector, WebSocketPayloadOrigin},
@@ -23,9 +22,8 @@ use wtx_examples::{ROOT_CA, uri_from_args};
 #[tokio::main]
 async fn main() -> wtx::Result<()> {
   let uri = Uri::new(uri_from_args());
-  let tls_connector = TlsConnectorBuilder::tokio(uri)
-    .build(TlsConfig::from_trust_anchors_pem([ROOT_CA])?, ChaCha20::from_std_random()?)
-    .await?;
+  let tls_connector =
+    TlsConnectorBuilder::tokio(uri).build(TlsConfig::from_trust_anchors_pem([ROOT_CA])?).await?;
   let ws = WebSocketConnector::default().connect(tls_connector).await?;
   let (stream_channel, mut stream_reader, stream_writer) = ws.into_split()?;
   let stream_writer_channel = Arc::new(AsyncMutex::new(stream_writer));

@@ -38,6 +38,7 @@ pub use ascii::*;
 use core::{
   any::type_name,
   hash::{Hash, Hasher as _},
+  hint::cold_path,
 };
 pub use default_array::DefaultArray;
 pub use either::{Either, RefOrOwned};
@@ -153,6 +154,17 @@ where
 
   deserializer.deserialize_seq(LocalVisitor(buffer))?;
   Ok(())
+}
+
+/// Tries to convert a sequence of ASCII bytes into `str`.
+#[inline]
+#[track_caller]
+pub const fn from_ascii(bytes: &[u8]) -> crate::Result<&str> {
+  if !bytes.is_ascii() {
+    return Err(crate::Error::InvalidAscii);
+  }
+  // SAFETY: `bytes` is ASCII and ASCII is a subset of UTF-8
+  Ok(unsafe { core::str::from_utf8_unchecked(bytes) })
 }
 
 /// Useful when a request returns an optional field but the actual usage is within a
@@ -293,6 +305,35 @@ pub fn sip_hash(hash: impl Hash) -> u64 {
   let mut hasher = core::hash::SipHasher::new();
   hash.hash(&mut hasher);
   hasher.finish()
+}
+
+#[inline]
+pub(crate) fn sum_len<I>(lens: I) -> Option<usize>
+where
+  I: IntoIterator<Item = usize>,
+{
+  let mut has_overflow = false;
+  let mut len = 0usize;
+  for elem in lens {
+    let (sum, is_overflow) = len.overflowing_add(elem);
+    len = sum;
+    has_overflow |= is_overflow;
+  }
+  if has_overflow {
+    cold_path();
+    None
+  } else {
+    Some(len)
+  }
+}
+
+#[inline]
+pub(crate) fn sum_slices_len<E, I, T>(slices: I) -> Option<usize>
+where
+  E: AsRef<[T]>,
+  I: IntoIterator<Item = E>,
+{
+  sum_len(slices.into_iter().map(|elem| elem.as_ref().len()))
 }
 
 /// A tracing register with optioned parameters.

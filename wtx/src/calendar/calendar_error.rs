@@ -55,7 +55,7 @@ pub enum CalendarError {
   },
   /// `Instant` doesn't have a time provider.
   InstantNeedsBackend,
-  /// A minute or second can only have up to 59 seconds
+  /// Minutes and seconds can only have values up to 59
   InvalidSixty {
     /// Invalid received number
     received: u8,

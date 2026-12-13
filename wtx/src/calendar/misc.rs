@@ -38,6 +38,6 @@ where
   }
 }
 
-pub(crate) fn nanosecond_string(nanosecond: u32) -> NStr32 {
-  nstr32_fmt(nanosecond, NumStrFmt::new().pad(AsciiGraphic::ZERO, 9))
+pub(crate) fn nanoseconds_string(nanoseconds: u32) -> NStr32 {
+  nstr32_fmt(nanoseconds, NumStrFmt::new().pad(AsciiGraphic::ZERO, 9))
 }

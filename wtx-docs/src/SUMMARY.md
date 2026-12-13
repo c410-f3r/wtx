@@ -15,6 +15,7 @@
 - [HTTP/2 Server Framework](http2-server-framework/README.md)
 - [Internal Development](internal-development/README.md)
 - [Secrets](secrets/README.md)
+- [SMTP](smtp/README.md)
 - [TLS](tls/README.md)
 - [UI Tools](ui-tools/README.md)
 - [WebSocket](web-socket/README.md)

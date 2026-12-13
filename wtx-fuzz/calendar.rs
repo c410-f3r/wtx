@@ -12,7 +12,7 @@ libfuzzer_sys::fuzz_target!(|data: (&[u8], &[u8])| {
   let _rslt2 = Datetime::<Utc>::from_iso8601(value);
 
   if let Ok(bytes) = <[u8; 8]>::try_from(value.get(..8).unwrap_or_default()) {
-    let _rslt3 = Datetime::<Utc>::from_timestamp_secs(i64::from_ne_bytes(bytes));
+    let _rslt3 = Datetime::<Utc>::from_timestamp_seconds(i64::from_ne_bytes(bytes));
   }
 
   for chunk in fmt.as_chunks::<2>().0.iter().copied() {

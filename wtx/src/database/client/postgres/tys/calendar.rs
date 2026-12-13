@@ -50,16 +50,17 @@ where
 {
   #[inline]
   fn decode(dw: &mut PostgresDecodeWrapper<'_, '_>) -> Result<Self, E> {
-    let micros: i64 = Decode::<Postgres<E>>::decode(dw)?;
-    Ok(match micros {
+    let microseconds: i64 = Decode::<Postgres<E>>::decode(dw)?;
+    Ok(match microseconds {
       i64::MAX => Datetime::MAX,
       i64::MIN => Datetime::MIN,
       _ => {
-        let (epoch_secs, _) = PG_EPOCH.timestamp_secs_and_ns();
-        let this_secs = micros.div_euclid(1_000_000);
-        let this_nanoseconds = u32::try_from(micros.rem_euclid(1_000_000)).map_err(From::from)?;
-        let ts_diff = epoch_secs.wrapping_add(this_secs);
-        Datetime::from_timestamp_secs_and_ns(
+        let (epoch_seconds, _) = PG_EPOCH.timestamp_seconds_and_nanoseconds();
+        let this_seconds = microseconds.div_euclid(1_000_000);
+        let this_nanoseconds =
+          u32::try_from(microseconds.rem_euclid(1_000_000)).map_err(From::from)?;
+        let ts_diff = epoch_seconds.wrapping_add(this_seconds);
+        Datetime::from_timestamp_seconds_and_nanoseconds(
           ts_diff,
           Nanosecond::from_num(this_nanoseconds.wrapping_mul(1_000)).map_err(crate::Error::from)?,
         )
@@ -81,14 +82,14 @@ where
         if self < &PG_MIN {
           return Err(E::from(PostgresError::TimeStructureOverflow.into()));
         }
-        let (this_secs, this_ns) = self.timestamp_secs_and_ns();
-        if !this_ns.num().is_multiple_of(1_000) {
+        let (this_seconds, this_nanoseconds) = self.timestamp_seconds_and_nanoseconds();
+        if !this_nanoseconds.num().is_multiple_of(1_000) {
           return Err(E::from(PostgresError::TimeStructureWithGreaterPrecision.into()));
         }
-        let this_microseconds = this_ns.num() / 1_000;
-        let (epoch_secs, _) = PG_EPOCH.timestamp_secs_and_ns();
-        let secs_diff = this_secs.wrapping_sub(epoch_secs).wrapping_mul(1_000_000);
-        let rslt = secs_diff.wrapping_add(this_microseconds.into());
+        let this_microseconds = this_nanoseconds.num() / 1_000;
+        let (epoch_seconds, _) = PG_EPOCH.timestamp_seconds_and_nanoseconds();
+        let seconds_diff = this_seconds.wrapping_sub(epoch_seconds).wrapping_mul(1_000_000);
+        let rslt = seconds_diff.wrapping_add(this_microseconds.into());
         Encode::<Postgres<E>>::encode(&rslt, ew)
       }
     }
@@ -120,9 +121,10 @@ where
       i32::MAX => Date::MAX,
       i32::MIN => Date::MIN,
       _ => {
-        let days_in_secs = i64::from(SECONDS_PER_DAY).wrapping_mul(days.into());
-        let timestamp = days_in_secs.wrapping_add(PG_EPOCH.timestamp_secs_and_ns().0);
-        Datetime::from_timestamp_secs(timestamp).map_err(crate::Error::from)?.date()
+        let days_in_seconds = i64::from(SECONDS_PER_DAY).wrapping_mul(days.into());
+        let timestamp =
+          days_in_seconds.wrapping_add(PG_EPOCH.timestamp_seconds_and_nanoseconds().0);
+        Datetime::from_timestamp_seconds(timestamp).map_err(crate::Error::from)?.date()
       }
     })
   }
@@ -146,8 +148,9 @@ where
             .into(),
           ));
         }
-        let this_timestamp = Datetime::new(*self, Time::ZERO, Utc).timestamp_secs_and_ns().0;
-        let diff = this_timestamp.wrapping_sub(PG_EPOCH.timestamp_secs_and_ns().0);
+        let this_timestamp =
+          Datetime::new(*self, Time::ZERO, Utc).timestamp_seconds_and_nanoseconds().0;
+        let diff = this_timestamp.wrapping_sub(PG_EPOCH.timestamp_seconds_and_nanoseconds().0);
         let days = diff.try_div(i64::from(SECONDS_PER_DAY))?;
         Encode::<Postgres<E>>::encode(&i32::try_from(days).map_err(crate::Error::from)?, ew)
       }
@@ -173,5 +176,6 @@ test!(date, Date, Date::from_ymd(4.try_into().unwrap(), Month::January, Day::N6)
 test!(
   datetime,
   Datetime<Utc>,
-  Datetime::from_timestamp_secs_and_ns(123456789, Nanosecond::from_num(12000).unwrap()).unwrap()
+  Datetime::from_timestamp_seconds_and_nanoseconds(123456789, Nanosecond::from_num(12000).unwrap())
+    .unwrap()
 );

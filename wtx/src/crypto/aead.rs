@@ -12,7 +12,7 @@ use crate::{
   },
   collections::{ExpansionTy, LinearStorageLen, Vector},
   crypto::{AEAD_NONCE_LEN, AEAD_TAG_LEN, CryptoError, dummy_crypto_call},
-  misc::{SensitiveBytes, memset_slice_volatile},
+  misc::{ArithmeticError, SensitiveBytes, memset_slice_volatile, sum_slices_len},
 };
 use core::{marker::PhantomData, mem::DropGuard, range::Range, str};
 
@@ -131,17 +131,17 @@ pub trait Aead {
   where
     L: LinearStorageLen,
   {
+    let empty_tag = [0; AEAD_TAG_LEN];
     let nonce_len = L::from_usize(AEAD_NONCE_LEN)?;
     let tag_len = L::from_usize(AEAD_TAG_LEN)?;
     let begin = buffer.len();
-    let data_len = AEAD_NONCE_LEN.wrapping_add(plaintext.len()).wrapping_add(AEAD_TAG_LEN);
+    let parts = [nonce.as_slice(), plaintext, empty_tag.as_slice()];
+    let Some(data_len) = sum_slices_len(parts) else {
+      return Err(ArithmeticError::AddOverflow.into());
+    };
     let base64_len = L::from_usize(base64_encoded_len(data_len, true).unwrap_or(usize::MAX))?;
     buffer.expand(ExpansionTy::Additional(base64_len), 0)?;
-    let _ = buffer.extend_from_copyable_slices([
-      nonce.as_slice(),
-      plaintext,
-      [0; AEAD_TAG_LEN].as_slice(),
-    ])?;
+    let _ = buffer.extend_from_copyable_slices(parts)?;
     let added_len = buffer.len().wrapping_sub(begin);
     let mut guard = DropGuard::new(buffer, |local| {
       memset_slice_volatile(local.get_mut(begin.usize()..).unwrap_or_default(), 0);

@@ -1,5 +1,83 @@
 #![allow(non_upper_case_globals, reason = "macro parameters")]
 
+use crate::{
+  http::HttpError,
+  misc::{Lease, from_ascii},
+};
+use core::str;
+
+static TABLE: &[u8; 256] = &[
+  0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+  0, b'!', b'"', b'#', b'$', b'%', b'&', b'\'', 0, 0, b'*', b'+', 0, b'-', b'.', 0, b'0', b'1',
+  b'2', b'3', b'4', b'5', b'6', b'7', b'8', b'9', 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+  0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, b'^', b'_', b'`', b'a', b'b', b'c',
+  b'd', b'e', b'f', b'g', b'h', b'i', b'j', b'k', b'l', b'm', b'n', b'o', b'p', b'q', b'r', b's',
+  b't', b'u', b'v', b'w', b'x', b'y', b'z', 0, b'|', 0, b'~', 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+  0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+  0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+  0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+  0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+];
+
+/// HTTP header name
+#[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
+pub struct HeaderName<S>(S);
+
+impl<S> HeaderName<S>
+where
+  S: Lease<str>,
+{
+  /// New generic instance that doesn't verify `content`.
+  #[inline]
+  pub const fn new(content: S) -> Self {
+    Self(content)
+  }
+
+  /// Generic type content.
+  #[inline]
+  pub const fn content(&self) -> &S {
+    &self.0
+  }
+
+  /// Generic type content in string form
+  #[inline]
+  pub fn str(&self) -> &str {
+    self.0.lease()
+  }
+
+  fn check_header_name(content: &[u8]) -> crate::Result<&str> {
+    if content.first().copied() == Some(b':') {
+      return from_ascii(content);
+    }
+    for idx in content {
+      #[expect(
+        clippy::indexing_slicing,
+        reason = "An array of 256 elements will never panic with a 0..255 index"
+      )]
+      if TABLE[usize::from(*idx)] == 0 {
+        return Err(HttpError::InvalidHttp2pContent.into());
+      }
+    }
+    // SAFETY: `TABLE` is a subset of ASCII
+    unsafe { Ok(str::from_utf8_unchecked(content)) }
+  }
+}
+
+impl<'this> HeaderName<&'this str> {
+  /// New instance from a set of valid bytes
+  #[inline]
+  pub fn from_checked_bytes(content: &'this [u8]) -> crate::Result<Self> {
+    Ok(HeaderName(Self::check_header_name(content)?))
+  }
+}
+
+impl<'hn> From<HeaderName<&'hn str>> for HeaderName<&'hn [u8]> {
+  #[inline]
+  fn from(from: HeaderName<&'hn str>) -> Self {
+    Self(from.0.as_bytes())
+  }
+}
+
 macro_rules! create_statics {
   (
     $(
@@ -74,84 +152,6 @@ macro_rules! create_statics {
       }
     }
   };
-}
-
-use crate::{
-  http::HttpError,
-  misc::{Lease, from_utf8_basic},
-};
-use core::str;
-
-static TABLE: &[u8; 256] = &[
-  0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-  0, b'!', b'"', b'#', b'$', b'%', b'&', b'\'', 0, 0, b'*', b'+', 0, b'-', b'.', 0, b'0', b'1',
-  b'2', b'3', b'4', b'5', b'6', b'7', b'8', b'9', 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-  0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, b'^', b'_', b'`', b'a', b'b', b'c',
-  b'd', b'e', b'f', b'g', b'h', b'i', b'j', b'k', b'l', b'm', b'n', b'o', b'p', b'q', b'r', b's',
-  b't', b'u', b'v', b'w', b'x', b'y', b'z', 0, b'|', 0, b'~', 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-  0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-  0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-  0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-  0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-];
-
-/// HTTP header name
-#[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
-pub struct HeaderName<S>(S);
-
-impl<S> HeaderName<S>
-where
-  S: Lease<str>,
-{
-  /// New generic instance that doesn't verify `content`.
-  #[inline]
-  pub const fn new(content: S) -> Self {
-    Self(content)
-  }
-
-  /// Generic type content.
-  #[inline]
-  pub const fn content(&self) -> &S {
-    &self.0
-  }
-
-  /// Generic type content in string form
-  #[inline]
-  pub fn str(&self) -> &str {
-    self.0.lease()
-  }
-
-  fn check_header_name(content: &[u8]) -> crate::Result<&str> {
-    if content.first().copied() == Some(b':') {
-      return Ok(from_utf8_basic(content)?);
-    }
-    for idx in content {
-      #[expect(
-        clippy::indexing_slicing,
-        reason = "An array of 256 elements will never panic with a 0..255 index"
-      )]
-      if TABLE[usize::from(*idx)] == 0 {
-        return Err(HttpError::InvalidHttp2pContent.into());
-      }
-    }
-    // SAFETY: `TABLE` is a subset of ASCII
-    unsafe { Ok(str::from_utf8_unchecked(content)) }
-  }
-}
-
-impl<'this> HeaderName<&'this str> {
-  /// New instance from a set of valid bytes
-  #[inline]
-  pub fn from_checked_bytes(content: &'this [u8]) -> crate::Result<Self> {
-    Ok(HeaderName(Self::check_header_name(content)?))
-  }
-}
-
-impl<'hn> From<HeaderName<&'hn str>> for HeaderName<&'hn [u8]> {
-  #[inline]
-  fn from(from: HeaderName<&'hn str>) -> Self {
-    Self(from.0.as_bytes())
-  }
 }
 
 create_statics! {

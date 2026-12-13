@@ -1,21 +1,40 @@
 use crate::{
   collections::VectorUsize,
   misc::{Lease, LeaseMut},
+  smtp::protocol::LinesRange,
 };
 
 /// Struct used to represent decoded elements.
 #[derive(Debug, PartialEq)]
-pub(crate) struct _SmtpDecodeWrapper<'de> {
-  bytes: &'de [u8],
+pub(crate) struct SmtpDecodeWrapper<'bytes, 'rem> {
+  bytes: &'bytes [u8],
+  curr_idx: u16,
+  lines_range: &'rem mut LinesRange,
 }
 
-impl<'de> _SmtpDecodeWrapper<'de> {
-  pub(crate) const fn _from_bytes(bytes: &'de [u8]) -> Self {
-    Self { bytes }
+impl<'bytes, 'rem> SmtpDecodeWrapper<'bytes, 'rem> {
+  pub(crate) fn new(bytes: &'bytes [u8], lines_range: &'rem mut LinesRange) -> Self {
+    Self { bytes, curr_idx: 0, lines_range }
+  }
+
+  pub(crate) fn bytes(&self) -> &'bytes [u8] {
+    self.bytes
+  }
+
+  pub(crate) fn curr_idx(&self) -> u16 {
+    self.curr_idx
+  }
+
+  pub(crate) fn curr_idx_mut(&mut self) -> &mut u16 {
+    &mut self.curr_idx
+  }
+
+  pub(crate) fn lines_range_mut(&mut self) -> &mut LinesRange {
+    &mut *self.lines_range
   }
 }
 
-impl Lease<[u8]> for _SmtpDecodeWrapper<'_> {
+impl Lease<[u8]> for SmtpDecodeWrapper<'_, '_> {
   #[inline]
   fn lease(&self) -> &[u8] {
     self.bytes

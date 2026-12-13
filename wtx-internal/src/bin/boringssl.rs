@@ -106,7 +106,8 @@ async fn exec_tests<TCX, const IS_CLIENT: bool>(
     let stream_fd = RefCell::new(None::<OwnedFd>);
     let rslt = if IS_CLIENT {
       let fut = async {
-        let mut connector = TlsConnectorBuilder::tokio(uri).build(&tls_config, rng).await?;
+        let mut connector =
+          TlsConnectorBuilder::tokio(uri).build_with_rng(&tls_config, rng).await?;
         *stream_fd.borrow_mut() = Some(duplicate_stream(connector.stream()));
         connector.stream_mut().write_all(&options.shim_id.to_le_bytes()).await?;
         let rslt = connector.connect().await?;

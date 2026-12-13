@@ -2,6 +2,7 @@
 //!
 //! Groups all elements that interact with packages.
 
+mod maybe_owned;
 mod pkg_with_helper;
 mod pkgs_aux;
 
@@ -10,6 +11,7 @@ use crate::{
   codec::{DecodeSeq, Encode, GenericCodec},
   collections::VectorUsize,
 };
+pub use maybe_owned::MaybeOwned;
 pub use pkg_with_helper::*;
 pub use pkgs_aux::*;
 

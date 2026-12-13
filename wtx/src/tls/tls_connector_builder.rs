@@ -53,8 +53,24 @@ where
   }
 
   /// Transforms itself into [`TlsConnector`] according to the internal parameters.
+  #[cfg(feature = "std")]
   #[inline]
-  pub async fn build<RNG, TCG, TCX>(
+  pub async fn build<TCG, TCX>(
+    self,
+    config: TCG,
+  ) -> crate::Result<TlsConnector<crate::rng::ChaCha20, EX::TcpStream, TCG, U>>
+  where
+    TCG: Lease<TlsConfig<TCX>> + SingleTypeStorage<Item = TCX>,
+  {
+    use crate::rng::CryptoSeedableRng as _;
+    let addr = self.uri.lease().hostname_with_implied_port();
+    let stream = EX::TcpStream::connect(addr, self.tcp_params).await?;
+    Ok(TlsConnector::new(config, crate::rng::ChaCha20::from_std_random()?, stream, self.uri))
+  }
+
+  /// Transforms itself into [`TlsConnector`] according to the internal parameters.
+  #[inline]
+  pub async fn build_with_rng<RNG, TCG, TCX>(
     self,
     config: TCG,
     rng: RNG,

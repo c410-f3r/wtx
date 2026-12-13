@@ -6,7 +6,7 @@ use crate::{
   calendar::{
     CalendarError, CalendarToken, Hour, IDuration, MINUTES_PER_HOUR, Microsecond, Millisecond,
     NANOSECONDS_PER_SECOND, SECONDS_PER_DAY, SECONDS_PER_HOUR, SECONDS_PER_MINUTE, Sixty,
-    misc::nanosecond_string, nanosecond::Nanosecond,
+    misc::nanoseconds_string, nanosecond::Nanosecond,
   },
   collections::{ArrayStr, ArrayStrU8},
   misc::int_conv::{i32i64, u8i32, u8u32, u16i32, u16u32, u32i64},
@@ -16,7 +16,7 @@ use core::{
   hint::{cold_path, unreachable_unchecked},
 };
 
-/// Clock time with nanosecond precision.
+/// Clock time with precision in nanoseconds.
 //
 // With a considerable and probably unworthy effort it is possible to save 2 bytes.
 //
@@ -32,30 +32,32 @@ pub struct Time {
 
 impl Time {
   /// Instance with the maximum allowed value of `23:59:59.999_999_999`
-  pub const MAX: Self = Self::from_hms_ns(Hour::N23, Sixty::N59, Sixty::N59, Nanosecond::MAX);
+  pub const MAX: Self =
+    Self::from_hms_nanoseconds(Hour::N23, Sixty::N59, Sixty::N59, Nanosecond::MAX);
   /// Instance with the minimum allowed value of `00:00:00.000_000_000`
-  pub const ZERO: Self = Self::from_hms_ns(Hour::N0, Sixty::N0, Sixty::N0, Nanosecond::ZERO);
+  pub const ZERO: Self =
+    Self::from_hms_nanoseconds(Hour::N0, Sixty::N0, Sixty::N0, Nanosecond::ZERO);
 
-  /// New instance without nanosecond precision.
+  /// New instance without precision in nanoseconds.
   #[inline]
   pub const fn from_hms(hour: Hour, minute: Sixty, second: Sixty) -> Self {
     Self { hour, minute, second, nanosecond: Nanosecond::ZERO }
   }
 
-  /// New instance with milliseconds precision.
+  /// New instance with precision in milliseconds.
   #[inline]
-  pub const fn from_hms_ms(
+  pub const fn from_hms_milliseconds(
     hour: Hour,
     minute: Sixty,
     second: Sixty,
     millisecond: Millisecond,
   ) -> Self {
-    Self::from_hms_ns(hour, minute, second, millisecond.to_ns())
+    Self::from_hms_nanoseconds(hour, minute, second, millisecond.to_nanoseconds())
   }
 
-  /// New instance with nanosecond precision.
+  /// New instance with precision in nanoseconds.
   #[inline]
-  pub const fn from_hms_ns(
+  pub const fn from_hms_nanoseconds(
     hour: Hour,
     minute: Sixty,
     second: Sixty,
@@ -64,15 +66,15 @@ impl Time {
     Self { hour, minute, second, nanosecond }
   }
 
-  /// New instance with microseconds precision.
+  /// New instance with precision in microseconds.
   #[inline]
-  pub const fn from_hms_us(
+  pub const fn from_hms_microseconds(
     hour: Hour,
     minute: Sixty,
     second: Sixty,
     microsecond: Microsecond,
   ) -> Self {
-    Self::from_hms_ns(hour, minute, second, microsecond.to_ns())
+    Self::from_hms_nanoseconds(hour, minute, second, microsecond.to_nanoseconds())
   }
 
   /// Creates a new instance based on the string representation of the ISO-8601 specification.
@@ -84,7 +86,7 @@ impl Time {
       CalendarToken::TwoDigitMinute,
       CalendarToken::Colon,
       CalendarToken::TwoDigitSecond,
-      CalendarToken::DotNano,
+      CalendarToken::DotNanoseconds,
     ];
     Self::parse(bytes, TOKENS.iter().copied())
   }
@@ -102,7 +104,7 @@ impl Time {
     Ok(this)
   }
 
-  /// Hours of a day
+  /// Hours of a day.
   #[inline]
   pub const fn hour(self) -> Hour {
     self.hour
@@ -120,18 +122,18 @@ impl Time {
     let nanosecond = self.nanosecond();
     if nanosecond.num() > 0 {
       let _rslt5 = array.push('.');
-      let _rslt6 = array.push_str(&nanosecond_string(nanosecond.num()));
+      let _rslt6 = array.push_str(&nanoseconds_string(nanosecond.num()));
     }
     array
   }
 
-  /// Minutes of a hour.
+  /// Minutes of an hour.
   #[inline]
   pub const fn minute(self) -> Sixty {
     self.minute
   }
 
-  /// Nanosecond of a second
+  /// Nanoseconds of a second.
   #[inline]
   pub const fn nanosecond(self) -> Nanosecond {
     self.nanosecond
@@ -159,7 +161,7 @@ impl Time {
       return Err(CalendarError::ArithmeticOverflow);
     };
     Ok((
-      Self::from_hms_ns(
+      Self::from_hms_nanoseconds(
         match Hour::from_num(this_hours) {
           Ok(elem) => elem,
           // SAFETY: `hms_from_seconds` keeps `hours` within bounds
@@ -197,7 +199,7 @@ impl Time {
     Ok((time, -rhs))
   }
 
-  /// Seconds of a minute
+  /// Seconds of a minute.
   #[inline]
   pub const fn second(self) -> Sixty {
     self.second
@@ -224,30 +226,30 @@ impl Time {
     Ok(this)
   }
 
-  /// Returns a new instance with the number of nanoseconds truncated to milliseconds.
+  /// Returns a new instance truncated to millisecond precision.
   #[inline]
   #[must_use = must_use_itself_generic_doc!()]
-  pub const fn trunc_to_ms(self) -> Self {
+  pub const fn trunc_to_milliseconds(self) -> Self {
     let mut new = self;
-    new.nanosecond = new.nanosecond.to_ms().to_ns();
+    new.nanosecond = new.nanosecond.to_milliseconds().to_nanoseconds();
     new
   }
 
-  /// Returns a new instance with the number of nanoseconds totally erased.
+  /// Returns a new instance truncated to second precision.
   #[inline]
   #[must_use = must_use_itself_generic_doc!()]
-  pub const fn trunc_to_sec(self) -> Self {
+  pub const fn trunc_to_seconds(self) -> Self {
     let mut new = self;
     new.nanosecond = Nanosecond::ZERO;
     new
   }
 
-  /// Returns a new instance with the number of nanoseconds truncated to microseconds.
+  /// Returns a new instance truncated to microsecond precision.
   #[inline]
   #[must_use = must_use_itself_generic_doc!()]
-  pub const fn trunc_to_us(self) -> Self {
+  pub const fn trunc_to_microseconds(self) -> Self {
     let mut new = self;
-    new.nanosecond = new.nanosecond.to_us().to_ns();
+    new.nanosecond = new.nanosecond.to_microseconds().to_nanoseconds();
     new
   }
 

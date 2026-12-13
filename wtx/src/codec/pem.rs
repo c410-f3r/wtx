@@ -1,9 +1,9 @@
 use crate::{
   codec::{
     Base64Alphabet, CodecError, Decode, DecodeWrapper, Encode, EncodeWrapper, GenericCodec,
-    base64_decode, base64_decoded_len_ub, base64_encode, base64_encoded_len,
+    base64_decode, base64_decoded_len_ub, encode_base64_into_buffer,
   },
-  collections::{ArrayStrU8, ArrayVectorU8, ExpansionTy, TryExtend, VectorUsize},
+  collections::{ArrayStrU8, ArrayVectorU8, TryExtend, VectorUsize},
   misc::{Lease, LeaseMut, bytes_split_once1, strip_new_line},
 };
 use core::ops::Range;
@@ -73,25 +73,14 @@ where
 {
   #[inline]
   fn encode(&self, ew: &mut EncodeWrapper<'_, &mut VectorUsize<u8>>) -> crate::Result<()> {
-    let buffer_base64 = &mut *ew.encode_aux;
     let buffer_out = &mut *ew.buffer;
-    let idx = buffer_base64.len();
     for (label_string, block) in &self.data {
       let label = label_string.as_bytes();
       let decoded = block.lease();
-      let additional = base64_encoded_len(decoded.len(), true).unwrap_or_default();
-      buffer_base64.truncate(idx);
-      buffer_base64.expand(ExpansionTy::Additional(additional), 0)?;
-      let output = buffer_base64.get_mut(idx..).unwrap_or_default();
-      let len = base64_encode(Base64Alphabet::Standard, decoded, output)?.len();
-      let encoded = buffer_base64.get(idx..idx.wrapping_add(len)).unwrap_or_default();
       let _ = buffer_out.extend_from_copyable_slices([b"-----BEGIN ", label, b"-----\n"])?;
-      let (lines, final_line) = encoded.as_chunks::<64>();
-      for line in lines {
-        let _ = buffer_out.extend_from_copyable_slices([line.as_slice(), b"\n"])?;
-      }
-      if !final_line.is_empty() {
-        let _ = buffer_out.extend_from_copyable_slices([final_line, b"\n"])?;
+      for chunk in decoded.chunks(48) {
+        let _ = encode_base64_into_buffer(Base64Alphabet::Standard, buffer_out, chunk)?;
+        buffer_out.extend_from_copyable_slice(b"\n")?;
       }
       let _ = buffer_out.extend_from_copyable_slices([b"-----END ", label, b"-----\n"])?;
     }

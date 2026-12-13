@@ -27,7 +27,6 @@ use syn::{
   punctuated::Punctuated,
   token::{Eq, Pub, Semi, Type},
 };
-
 pub(crate) fn pkg(
   attrs: proc_macro::TokenStream,
   item: proc_macro::TokenStream,

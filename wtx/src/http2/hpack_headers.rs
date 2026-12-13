@@ -1,6 +1,6 @@
 use crate::{
   collections::{Block, BlocksDequeU32},
-  misc::Usize,
+  misc::{Usize, sum_slices_len},
 };
 use core::str;
 
@@ -52,14 +52,17 @@ where
   {
     let iter = values.into_iter();
     let name_len: u32 = name.len().try_into()?;
-    let mut total_len = name_len.wrapping_add(32);
-    for elem in iter.clone() {
-      total_len = total_len.wrapping_add(elem.len().try_into()?);
-    }
-    if total_len > self.max_bytes {
+    let Some(total_len_usize) = sum_slices_len(iter.clone().map(str::as_bytes))
+      .and_then(|el| el.checked_add(Usize::from(name_len).into_usize())?.checked_add(32))
+    else {
       self.clear();
       return Ok(());
-    }
+    };
+    let Some(total_len) = u32::try_from(total_len_usize).ok().filter(|el| *el <= self.max_bytes)
+    else {
+      self.clear();
+      return Ok(());
+    };
     self.remove_until_max_bytes(total_len, cb);
     self.bd.push_front_from_copyable_data(
       [name].into_iter().chain(iter).map(str::as_bytes),

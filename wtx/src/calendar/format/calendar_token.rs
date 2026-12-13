@@ -22,15 +22,15 @@ use crate::calendar::CalendarError;
 ///
 /// # Time Formats
 ///
-/// | Format  | Example  | Description                                     |
-/// | ------- | -------- | ----------------------------------------------- |
-/// | `%H`    | `00`     | Hour with two zero-padded digits                |
-/// |         |          |                                                 |
-/// | `%M`    | `59`     | Sixty with two zero-padded digits               |
-/// |         |          |                                                 |
-/// | `%S`    | `59`     | Second with two zero-padded digits              |
-/// |         |          |                                                 |
-/// | `%f?`   | `.12345` | Optional number of nanosecond with a dot prefix |
+/// | Format  | Example  | Description                                      |
+/// | ------- | -------- | ------------------------------------------------ |
+/// | `%H`    | `00`     | Hour with two zero-padded digits                 |
+/// |         |          |                                                  |
+/// | `%M`    | `59`     | Sixty with two zero-padded digits                |
+/// |         |          |                                                  |
+/// | `%S`    | `59`     | Second with two zero-padded digits               |
+/// |         |          |                                                  |
+/// | `%f?`   | `.12345` | Optional number of nanoseconds with a dot prefix |
 ///
 /// # Literal Formats
 ///
@@ -61,7 +61,7 @@ pub enum CalendarToken {
   /// Literal `.`
   Dot,
   /// Optional `%f?` `123_456_789`
-  DotNano,
+  DotNanoseconds,
   /// `%Y` (2001)
   FourDigitYear,
   /// `%A` (Sunday)
@@ -104,7 +104,7 @@ impl TryFrom<[u8; 2]> for CalendarToken {
       [0, b'.'] => Self::Dot,
       [0, b','] => Self::Comma,
       [0, b'-'] => Self::Dash,
-      [b'f', b'?'] => Self::DotNano,
+      [b'f', b'?'] => Self::DotNanoseconds,
       [0, b'Y'] => Self::FourDigitYear,
       [0, b'A'] => Self::FullWeekdayName,
       [0, b'T'] => Self::Separator,

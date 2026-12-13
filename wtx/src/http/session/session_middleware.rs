@@ -111,8 +111,8 @@ where
       _trace!("Session found in headers does not match database session");
       return Ok(None);
     }
-    let now =
-      u64::try_from(Datetime::now()?.timestamp_secs_and_ns().0).map_err(crate::Error::from)?;
+    let now = u64::try_from(Datetime::now()?.timestamp_seconds_and_nanoseconds().0)
+      .map_err(crate::Error::from)?;
     if should_expire(&db, now) {
       _trace!("Session found in database is expired and will be removed");
       pool_guard.delete(&db.session_key).await?;

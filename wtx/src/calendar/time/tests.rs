@@ -1,7 +1,12 @@
 use crate::calendar::{Hour, IDuration, Sixty, Time, nanosecond::Nanosecond};
 
 fn _8_48_05_234_445_009() -> Time {
-  Time::from_hms_ns(Hour::N8, Sixty::N48, Sixty::N5, Nanosecond::from_num(234_445_009).unwrap())
+  Time::from_hms_nanoseconds(
+    Hour::N8,
+    Sixty::N48,
+    Sixty::N5,
+    Nanosecond::from_num(234_445_009).unwrap(),
+  )
 }
 
 fn _14_20_30() -> Time {
@@ -157,7 +162,7 @@ fn seconds_from_mn() {
 }
 
 fn instance(h: u8, m: u8, s: u8, ms: u16) -> Time {
-  Time::from_hms_ms(
+  Time::from_hms_milliseconds(
     h.try_into().unwrap(),
     m.try_into().unwrap(),
     s.try_into().unwrap(),

@@ -7,7 +7,7 @@ use crate::{
 };
 use core::time::Duration;
 
-/// Signed Duration. A span of time with nanosecond precision.
+/// Signed Duration. A span of time with precision in nanoseconds.
 ///
 /// Differently from [`core::time::Duration`], this structure allows negative values.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
@@ -81,29 +81,29 @@ impl IDuration {
   /// Creates a new instance from the specified number of whole seconds and additional
   /// nanoseconds.
   ///
-  ///  If the number of nanosecond is greater than 1 billion (the number of nanoseconds in a
+  /// If the number of nanoseconds is greater than 1 billion (the number of nanoseconds in a
   /// second), then it will carry over into the seconds provided.
   #[expect(clippy::arithmetic_side_effects, reason = "divisor is constant")]
   #[inline]
-  pub const fn new(mut seconds: i64, mut nanosecond: i32) -> Result<IDuration, CalendarError> {
-    match seconds.checked_add(i32i64(nanosecond) / u32i64(NANOSECONDS_PER_SECOND)) {
+  pub const fn new(mut seconds: i64, mut nanoseconds: i32) -> Result<IDuration, CalendarError> {
+    match seconds.checked_add(i32i64(nanoseconds) / u32i64(NANOSECONDS_PER_SECOND)) {
       Some(elem) => {
         seconds = elem;
       }
       None => return Err(CalendarError::ArithmeticOverflow),
     }
-    nanosecond %= NANOSECONDS_PER_SECOND.cast_signed();
-    if seconds > 0 && nanosecond < 0 {
+    nanoseconds %= NANOSECONDS_PER_SECOND.cast_signed();
+    if seconds > 0 && nanoseconds < 0 {
       seconds = seconds.wrapping_sub(1);
-      nanosecond = nanosecond.wrapping_add(NANOSECONDS_PER_SECOND.cast_signed());
-    } else if seconds < 0 && nanosecond > 0 {
+      nanoseconds = nanoseconds.wrapping_add(NANOSECONDS_PER_SECOND.cast_signed());
+    } else if seconds < 0 && nanoseconds > 0 {
       seconds = seconds.wrapping_add(1);
-      nanosecond = nanosecond.wrapping_sub(NANOSECONDS_PER_SECOND.cast_signed());
+      nanoseconds = nanoseconds.wrapping_sub(NANOSECONDS_PER_SECOND.cast_signed());
     }
     if seconds == i64::MIN {
       return Err(CalendarError::ArithmeticOverflow);
     }
-    Ok(Self { seconds, nanoseconds: nanosecond })
+    Ok(Self { seconds, nanoseconds })
   }
 
   /// Returns the number of days contained in this instance.
@@ -120,7 +120,7 @@ impl IDuration {
     self.seconds / u16i64(SECONDS_PER_HOUR)
   }
 
-  /// Returns `true` if the number of seconds and nanoseconds are zero
+  /// Returns `true` if the seconds and nanoseconds are zero
   #[inline]
   pub const fn is_zero(self) -> bool {
     self.seconds == 0 && self.nanoseconds == 0
@@ -147,7 +147,7 @@ impl IDuration {
     self.seconds
   }
 
-  /// Returns the number of nanosecond past the number of whole seconds.
+  /// Returns the number of nanoseconds past the number of whole seconds.
   #[inline]
   pub const fn nanoseconds(self) -> i32 {
     self.nanoseconds

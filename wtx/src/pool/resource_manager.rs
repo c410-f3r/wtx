@@ -198,7 +198,7 @@ pub(crate) mod database {
       Ok(_executor!(&self.uri, |postgres_config, uri| {
         let tls_connector = TlsConnectorBuilder::new(EX::default(), uri)
           .set_tcp_params(self.tcp_params)
-          .build(tls_config, rng)
+          .build_with_rng(tls_config, rng)
           .await?;
         PostgresClient::connect(client_buffer, &postgres_config, tls_connector)
       }))
@@ -222,7 +222,7 @@ pub(crate) mod database {
       *resource = _executor!(&self.uri, |postgres_config, uri| {
         let tls_connector = TlsConnectorBuilder::new(EX::default(), uri)
           .set_tcp_params(self.tcp_params)
-          .build(tls_config, rng)
+          .build_with_rng(tls_config, rng)
           .await?;
         PostgresClient::connect(client_buffer, &postgres_config, tls_connector)
       });

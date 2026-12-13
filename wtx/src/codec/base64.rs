@@ -1,9 +1,20 @@
+macro_rules! base64_dispatch {
+  ($alphabet:expr, $func:ident, $($arg:expr),* $(,)?) => {
+    match $alphabet {
+      Base64Alphabet::Standard => $func::<standard::Standard>($($arg),*),
+      Base64Alphabet::StandardNoPad => $func::<standard::StandardNoPad>($($arg),*),
+      Base64Alphabet::Url => $func::<url::Url>($($arg),*),
+      Base64Alphabet::UrlNoPad => $func::<url::UrlNoPad>($($arg),*),
+    }
+  };
+}
+
 pub(crate) mod standard;
 pub(crate) mod url;
 
 use crate::{
-  codec::alphabet::{Alphabet as _, DecodeStep, EncodeStep},
-  misc::int_conv::u8i16,
+  codec::alphabet::{Alphabet, DecodeStep, EncodeStep},
+  misc::{int_conv::u8i16, sum_slices_len},
 };
 
 /// Set of allowed characters
@@ -47,50 +58,10 @@ pub enum Base64Error {
 #[inline]
 pub fn base64_decode<'to>(
   alphabet: Base64Alphabet,
-  mut from: &[u8],
+  from: &[u8],
   to: &'to mut [u8],
 ) -> crate::Result<&'to mut [u8]> {
-  let (_, decoder, _, pad_opt) = parts(alphabet);
-  if let Some(pad) = pad_opt {
-    if !from.len().is_multiple_of(4) {
-      return Err(Base64Error::InvalidLength.into());
-    }
-    from = strip_padding(from, *pad);
-  }
-
-  let Some(len) = decoded_len_no_pad(from.len()) else {
-    return Err(Base64Error::InvalidLength.into());
-  };
-  let Some(local_to) = to.get_mut(..len) else {
-    return Err(Base64Error::SmallOutput.into());
-  };
-
-  let (from_chunks, from_chunks_rem) = from.as_chunks::<4>();
-  let (to_chunks, to_chunks_mut) = local_to.as_chunks_mut::<3>();
-
-  let mut err = 0;
-  for (from_chunk, to_chunk) in from_chunks.iter().zip(to_chunks) {
-    err |= decode_3bytes(decoder, from_chunk, to_chunk);
-  }
-
-  if !from_chunks_rem.is_empty() {
-    let mut buffer_in = [b'A'; 4];
-    let mut buffer_out = [0u8; 3];
-    if let Some(elem) = buffer_in.get_mut(..from_chunks_rem.len()) {
-      elem.copy_from_slice(from_chunks_rem);
-    }
-    err |= decode_3bytes(decoder, &buffer_in, &mut buffer_out);
-    err |= match from_chunks_rem.len() {
-      2 => u8::from((buffer_out[1] | buffer_out[2]) != 0),
-      3 => u8::from(buffer_out[2] != 0),
-      _ => 1,
-    };
-    if let Some(elem) = buffer_out.get(..to_chunks_mut.len()) {
-      to_chunks_mut.copy_from_slice(elem);
-    }
-  }
-
-  if err == 0 { Ok(local_to) } else { Err(Base64Error::InvalidDecoding.into()) }
+  base64_dispatch!(alphabet, base64_decode_inner, from, to)
 }
 
 /// Base64 Decoded Length - Upper Bound
@@ -105,54 +76,27 @@ pub const fn base64_decoded_len_ub(encoded_len: usize) -> usize {
   chunks.wrapping_add(surplus).wrapping_mul(3)
 }
 
-/// Encodes `data` into `out` returning the affected part.
+/// Encodes a piece of bytes into `to` returning the affected part.
 #[inline]
 pub fn base64_encode<'to>(
   alphabet: Base64Alphabet,
   from: &[u8],
   to: &'to mut [u8],
 ) -> crate::Result<&'to str> {
-  let (base, _, encoder, pad_opt) = parts(alphabet);
-  let Some(len) = base64_encoded_len(from.len(), pad_opt.is_some()) else {
-    return Err(Base64Error::EncodingLengthOverflow.into());
-  };
-  let Some(local_to) = to.get_mut(..len) else {
-    return Err(Base64Error::SmallOutput.into());
-  };
-  let (from_chunks, from_chunks_rem) = from.as_chunks::<3>();
-  let (to_chunks, to_chunks_rem) = local_to.as_chunks_mut::<4>();
-  let mut to_chunks_iter = to_chunks.iter_mut();
-  for (from_chunk, to_chunk) in from_chunks.iter().zip(to_chunks_iter.by_ref()) {
-    encode_3bytes(*base, encoder, from_chunk, to_chunk);
-  }
-  if let Some(pad) = pad_opt
-    && let Some(to_chunk) = to_chunks_iter.next()
-  {
-    let mut buffer = [0u8; 3];
-    if let Some(elem) = buffer.get_mut(..from_chunks_rem.len()) {
-      elem.copy_from_slice(from_chunks_rem);
-    }
-    encode_3bytes(*base, encoder, &buffer, to_chunk);
-    let flag = from_chunks_rem.len() == 1;
-    let mask = u8::from(flag).wrapping_sub(1);
-    to_chunk[2] = (to_chunk[2] & mask) | (pad & !mask);
-    to_chunk[3] = *pad;
-  } else {
-    let mut buffer_in = [0u8; 3];
-    let mut buffer_out = [0u8; 4];
-    if let Some(elem) = buffer_in.get_mut(..from_chunks_rem.len()) {
-      elem.copy_from_slice(from_chunks_rem);
-    }
-    encode_3bytes(*base, encoder, &buffer_in, &mut buffer_out);
-    if let Some(elem) = buffer_out.get(..to_chunks_rem.len()) {
-      to_chunks_rem.copy_from_slice(elem);
-    }
-  }
-  // SAFETY: Base64 bytes are ASCII.
-  Ok(unsafe { core::str::from_utf8_unchecked(local_to) })
+  base64_dispatch!(alphabet, base64_encode_inner, from, to)
 }
 
-/// Calculates the encoded length of `decoded_len`. Returns `None` is case of an overflow.
+/// Encodes several pieces of bytes into `out` returning the affected part.
+#[inline]
+pub fn base64_encode_many<'to>(
+  alphabet: Base64Alphabet,
+  from: &[&[u8]],
+  to: &'to mut [u8],
+) -> crate::Result<&'to str> {
+  base64_dispatch!(alphabet, base64_encode_many_inner, from, to)
+}
+
+/// Calculates the encoded length of `decoded_len`. Returns `None` in case of an overflow.
 #[inline]
 pub const fn base64_encoded_len(decoded_len: usize, is_padded: bool) -> Option<usize> {
   let rem = decoded_len % 3;
@@ -164,6 +108,163 @@ pub const fn base64_encoded_len(decoded_len: usize, is_padded: bool) -> Option<u
     if is_padded { len.checked_add(4) } else { len.checked_add(rem.wrapping_add(1)) }
   } else {
     Some(len)
+  }
+}
+
+#[inline(always)]
+fn base64_decode_inner<'to, A>(mut from: &[u8], to: &'to mut [u8]) -> crate::Result<&'to mut [u8]>
+where
+  A: Alphabet,
+{
+  if let Some(pad) = A::PAD {
+    if !from.len().is_multiple_of(4) {
+      return Err(Base64Error::InvalidLength.into());
+    }
+    from = strip_padding(from, pad);
+  }
+
+  let Some(len) = decoded_len_no_pad(from.len()) else {
+    return Err(Base64Error::InvalidLength.into());
+  };
+  let Some(local_to) = to.get_mut(..len) else {
+    return Err(Base64Error::SmallOutput.into());
+  };
+
+  let (from_chunks, from_chunks_rem) = from.as_chunks::<4>();
+  let (to_chunks, to_chunks_mut) = local_to.as_chunks_mut::<3>();
+
+  let mut err = 0;
+  for (from_chunk, to_chunk) in from_chunks.iter().zip(to_chunks) {
+    err |= decode_3bytes(A::DECODER, from_chunk, to_chunk);
+  }
+
+  if !from_chunks_rem.is_empty() {
+    let mut buffer_in = [b'A'; 4];
+    let mut buffer_out = [0u8; 3];
+    if let Some(elem) = buffer_in.get_mut(..from_chunks_rem.len()) {
+      elem.copy_from_slice(from_chunks_rem);
+    }
+    err |= decode_3bytes(A::DECODER, &buffer_in, &mut buffer_out);
+    err |= match from_chunks_rem.len() {
+      2 => u8::from((buffer_out[1] | buffer_out[2]) != 0),
+      3 => u8::from(buffer_out[2] != 0),
+      _ => 1,
+    };
+    if let Some(elem) = buffer_out.get(..to_chunks_mut.len()) {
+      to_chunks_mut.copy_from_slice(elem);
+    }
+  }
+
+  if err == 0 { Ok(local_to) } else { Err(Base64Error::InvalidDecoding.into()) }
+}
+
+#[inline(always)]
+fn base64_encode_inner<'to, A>(from: &[u8], to: &'to mut [u8]) -> crate::Result<&'to str>
+where
+  A: Alphabet,
+{
+  let Some(len) = base64_encoded_len(from.len(), A::PAD.is_some()) else {
+    return Err(Base64Error::EncodingLengthOverflow.into());
+  };
+  let Some(local_to) = to.get_mut(..len) else {
+    return Err(Base64Error::SmallOutput.into());
+  };
+  let (from_chunks, from_chunks_rem) = from.as_chunks::<3>();
+  let (to_chunks, to_chunks_rem) = local_to.as_chunks_mut::<4>();
+  let mut to_chunks_iter = to_chunks.iter_mut();
+  for (from_chunk, to_chunk) in from_chunks.iter().zip(to_chunks_iter.by_ref()) {
+    encode_3bytes(A::BASE, A::ENCODER, from_chunk, to_chunk);
+  }
+  base64_encode_tail::<A>(from_chunks_rem, &mut to_chunks_iter, to_chunks_rem);
+  // SAFETY: Base64 bytes are ASCII.
+  Ok(unsafe { core::str::from_utf8_unchecked(local_to) })
+}
+
+#[inline(always)]
+fn base64_encode_many_inner<'to, A>(from: &[&[u8]], to: &'to mut [u8]) -> crate::Result<&'to str>
+where
+  A: Alphabet,
+{
+  if let [piece] = from {
+    return base64_encode_inner::<A>(piece, to);
+  }
+  let Some(len) = sum_slices_len(from).and_then(|el| base64_encoded_len(el, A::PAD.is_some()))
+  else {
+    return Err(Base64Error::EncodingLengthOverflow.into());
+  };
+  let Some(local_to) = to.get_mut(..len) else {
+    return Err(Base64Error::SmallOutput.into());
+  };
+  let (to_chunks, to_chunks_rem) = local_to.as_chunks_mut::<4>();
+  let mut to_chunks_iter = to_chunks.iter_mut();
+  let mut pending = [0u8; 3];
+  let mut pending_len = 0usize;
+  for mut piece in from.iter().copied() {
+    while pending_len > 0
+      && let Some(([first], rhs)) = piece.split_at_checked(1)
+      && let Some(pending_elem) = pending.get_mut(pending_len)
+    {
+      *pending_elem = *first;
+      piece = rhs;
+      pending_len = pending_len.wrapping_add(1);
+      if pending_len >= 3 {
+        if let Some(to_chunk) = to_chunks_iter.next() {
+          encode_3bytes(A::BASE, A::ENCODER, &pending, to_chunk);
+        }
+        pending_len = 0;
+      }
+    }
+    let (chunks, rem) = piece.as_chunks::<3>();
+    for (chunk, to_chunk) in chunks.iter().zip(to_chunks_iter.by_ref()) {
+      encode_3bytes(A::BASE, A::ENCODER, chunk, to_chunk);
+    }
+    match rem {
+      [b0] => {
+        pending[0] = *b0;
+        pending_len = 1;
+      }
+      [b0, b1] => {
+        pending[0] = *b0;
+        pending[1] = *b1;
+        pending_len = 2;
+      }
+      _ => {}
+    }
+  }
+  if pending_len > 0 {
+    let rem = pending.get(..pending_len).unwrap_or_default();
+    base64_encode_tail::<A>(rem, &mut to_chunks_iter, to_chunks_rem);
+  }
+  // SAFETY: Base64 bytes are ASCII.
+  Ok(unsafe { core::str::from_utf8_unchecked(local_to) })
+}
+
+#[inline(always)]
+fn base64_encode_tail<A>(
+  rem: &[u8],
+  to_chunks_iter: &mut core::slice::IterMut<'_, [u8; 4]>,
+  to_chunks_rem: &mut [u8],
+) where
+  A: Alphabet,
+{
+  let mut buffer = [0u8; 3];
+  if let Some(elem) = buffer.get_mut(..rem.len()) {
+    elem.copy_from_slice(rem);
+  }
+  if let Some(pad) = A::PAD {
+    if let Some(to_chunk) = to_chunks_iter.next() {
+      encode_3bytes(A::BASE, A::ENCODER, &buffer, to_chunk);
+      let flag = rem.len() == 1;
+      let mask = u8::from(flag).wrapping_sub(1);
+      to_chunk[2] = (to_chunk[2] & mask) | (pad & !mask);
+      to_chunk[3] = pad;
+    }
+  } else {
+    let mut buffer_out = [0u8; 4];
+    encode_3bytes(A::BASE, A::ENCODER, &buffer, &mut buffer_out);
+    if let Some(elem) = buffer_out.get(..to_chunks_rem.len()) {
+      to_chunks_rem.copy_from_slice(elem);
+    }
   }
 }
 
@@ -186,9 +287,6 @@ fn decode_3bytes(decoder: &'static [DecodeStep], from: &[u8; 4], to: &mut [u8; 3
   let b_i16 = decode_6bits(decoder, from[1]);
   let c_i16 = decode_6bits(decoder, from[2]);
   let d_i16 = decode_6bits(decoder, from[3]);
-  if (a_i16 | b_i16 | c_i16 | d_i16) < 0 {
-    return 1;
-  }
   let b0 = u8::try_from(a_i16).unwrap_or_default();
   let b1 = u8::try_from(b_i16).unwrap_or_default();
   let b2 = u8::try_from(c_i16).unwrap_or_default();
@@ -196,7 +294,7 @@ fn decode_3bytes(decoder: &'static [DecodeStep], from: &[u8; 4], to: &mut [u8; 3
   to[0] = (b0 << 2) | (b1 >> 4);
   to[1] = (b1 << 4) | (b2 >> 2);
   to[2] = (b2 << 6) | b3;
-  0
+  u8::from((a_i16 | b_i16 | c_i16 | d_i16) < 0)
 }
 
 /// Outputs `0b00xx_xxxx`.
@@ -269,30 +367,6 @@ fn encode_6bits(base: u8, encoder: &'static [EncodeStep], from: i16) -> u8 {
 }
 
 #[inline(always)]
-const fn parts(
-  alphabet: Base64Alphabet,
-) -> (&'static u8, &'static [DecodeStep], &'static [EncodeStep], &'static Option<u8>) {
-  match alphabet {
-    Base64Alphabet::Standard => (
-      &standard::Standard::BASE,
-      standard::Standard::DECODER,
-      standard::Standard::ENCODER,
-      &standard::Standard::PAD,
-    ),
-    Base64Alphabet::StandardNoPad => (
-      &standard::StandardNoPad::BASE,
-      standard::StandardNoPad::DECODER,
-      standard::StandardNoPad::ENCODER,
-      &standard::StandardNoPad::PAD,
-    ),
-    Base64Alphabet::Url => (&url::Url::BASE, url::Url::DECODER, url::Url::ENCODER, &url::Url::PAD),
-    Base64Alphabet::UrlNoPad => {
-      (&url::UrlNoPad::BASE, url::UrlNoPad::DECODER, url::UrlNoPad::ENCODER, &url::UrlNoPad::PAD)
-    }
-  }
-}
-
-#[inline(always)]
 fn strip_padding(bytes: &[u8], pad: u8) -> &[u8] {
   match bytes {
     [rest @ .., b0, b1] => {
@@ -320,7 +394,9 @@ fn strip_padding(bytes: &[u8], pad: u8) -> &[u8] {
 
 #[cfg(test)]
 mod tests {
-  use crate::codec::{Base64Alphabet, base64::base64_encoded_len, base64_decode, base64_encode};
+  use crate::codec::{
+    Base64Alphabet, base64::base64_encoded_len, base64_decode, base64_encode, base64_encode_many,
+  };
 
   #[test]
   fn decode_has_correct_output() {
@@ -346,6 +422,21 @@ mod tests {
   fn encoded_len_has_correct_output() {
     assert_eq!(base64_encoded_len(20, false).unwrap(), 27);
     assert_eq!(base64_encoded_len(190, true).unwrap(), 256);
+  }
+
+  #[test]
+  fn encode_many_has_correct_output() {
+    const ENCODED: &str = "QUJDREVGRw==";
+    assert_eq!(
+      base64_encode_many(
+        Base64Alphabet::Standard,
+        &["".as_bytes(), b"A", b"BC", b"DEFG"],
+        &mut [0; 32]
+      )
+      .unwrap(),
+      ENCODED
+    );
+    assert_eq!(base64_encode(Base64Alphabet::Standard, b"ABCDEFG", &mut [0; 32]).unwrap(), ENCODED);
   }
 
   #[test]

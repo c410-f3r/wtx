@@ -316,10 +316,13 @@ where
   /// ```rust
   /// let uri = wtx::net::Uri::new("foo://user:password@hostname:80/path?query=value#hash");
   /// assert_eq!(uri.user(), "user");
+  /// let uri = wtx::net::Uri::new("foo://user@hostname:80/path?query=value#hash");
+  /// assert_eq!(uri.user(), "user");
   /// ```
   #[inline]
   pub fn user(&self) -> &str {
-    if let Some(elem) = str_split_once1(self.userinfo(), AsciiGraphic::COLON) { elem.0 } else { "" }
+    let userinfo = self.userinfo();
+    str_split_once1(userinfo, AsciiGraphic::COLON).map_or(userinfo, |elem| elem.0)
   }
 
   /// ```rust
@@ -393,6 +396,8 @@ where
         [b'p', b'o', b's', b't', b'g', b'r', b'e', b's', b'q', b'l', ..]
         | [b'p', b'o', b's', b't', b'g', b'r', b'e', b's', ..],
       ) => Some(5432),
+      Some([b's', b'm', b't', b'p', b's', ..]) => Some(465),
+      Some([b's', b'm', b't', b'p', ..]) => Some(25),
       _ => None,
     }
   }

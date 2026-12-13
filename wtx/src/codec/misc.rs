@@ -1,10 +1,10 @@
 use crate::{
   codec::{
     Base64Alphabet, HexEncMode, base64_decode, base64_decoded_len_ub, base64_encode,
-    base64_encoded_len, hex_decode, hex_encode,
+    base64_encode_many, base64_encoded_len, hex_decode, hex_encode,
   },
   collections::{CapacityUpperBound, Truncate, TryExtend},
-  misc::{Lease as _, LeaseMut},
+  misc::{Lease as _, LeaseMut, sum_slices_len},
 };
 
 /// Decodes Base64 into a buffer
@@ -50,6 +50,23 @@ where
   let max_encoded_len = base64_encoded_len(bytes.len(), true).unwrap_or_default();
   encode_into_buffer(buffer, max_encoded_len.min(B::CAPACITY_UPPER_BOUND), |slice| {
     Ok(base64_encode(alphabet, bytes, slice)?.len())
+  })
+}
+
+/// Encodes several Base64 pieces into a buffer
+#[inline]
+pub fn encode_base64_many_into_buffer<'buffer, B>(
+  alphabet: Base64Alphabet,
+  buffer: &'buffer mut B,
+  bytes: &[&[u8]],
+) -> crate::Result<&'buffer str>
+where
+  B: CapacityUpperBound + LeaseMut<[u8]> + Truncate + TryExtend<(u8, usize)>,
+{
+  let max_encoded_len =
+    sum_slices_len(bytes).and_then(|el| base64_encoded_len(el, true)).unwrap_or_default();
+  encode_into_buffer(buffer, max_encoded_len.min(B::CAPACITY_UPPER_BOUND), |slice| {
+    Ok(base64_encode_many(alphabet, bytes, slice)?.len())
   })
 }
 

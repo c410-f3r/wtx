@@ -20,7 +20,8 @@ async fn main() -> wtx::Result<()> {
   let hb = Http2Buffer::new(&mut rng);
   let hrp = HttpRecvParams::with_optioned_params();
   let tls_config = TlsConfig::from_ccadb()?;
-  let tcr = TlsConnectorBuilder::tokio(&uri).build(tls_config, rng).await?.connect().await?;
+  let tcr =
+    TlsConnectorBuilder::tokio(&uri).build_with_rng(tls_config, rng).await?.connect().await?;
   let (frame_reader, http2) = Http2::connect(hb, hrp, tcr.tls_stream.into_split()?).await?;
   let _jh = tokio::spawn(frame_reader);
   let res = http2
