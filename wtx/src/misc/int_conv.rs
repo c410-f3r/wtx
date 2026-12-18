@@ -28,10 +28,6 @@ pub(crate) const fn i32i64(val: i32) -> i64 {
   val as i64
 }
 
-pub(crate) const fn i32i128(val: i32) -> i128 {
-  val as i128
-}
-
 pub(crate) const fn i32f64(val: i32) -> f64 {
   val as f64
 }

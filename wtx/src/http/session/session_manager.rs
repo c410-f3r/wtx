@@ -5,7 +5,7 @@ use crate::{
   collections::{ArrayStrU8, FixedStr, ShortBoxStrU8, SuffixGuard, VectorU16},
   crypto::{Aead as _, Aes128GcmGlobal, gen_aead_nonce},
   http::{
-    Header, KnownHeaderName, MsgBufferString, SessionCsrf, SessionState, SessionStore,
+    Header, HeaderNameStatic, MsgBufferString, SessionCsrf, SessionState, SessionStore,
     cookie::SetCookieGeneric, session::session_manager_builder::SessionManagerBuilder,
   },
   misc::{AsciiAlphaNumeric, LeaseMut, serde_json_deserialize_from_slice},
@@ -183,6 +183,7 @@ pub struct SessionManagerInner<CS, E, RNG> {
   lifetime: Option<Duration>,
   #[cfg(feature = "http2-server-framework")]
   session_cookie_name: CookieNameTy,
+  session_error_type_hint: bool,
   sync: AsyncMutex<SessionManagerSync<CS, E, RNG>>,
 }
 
@@ -190,6 +191,7 @@ impl<CS, E, RNG> SessionManagerInner<CS, E, RNG> {
   pub(crate) const fn new(
     grace_period: Duration,
     lifetime: Option<Duration>,
+    session_error_type_hint: bool,
     #[cfg(feature = "http2-server-framework")] session_cookie_name: CookieNameTy,
     sync: AsyncMutex<SessionManagerSync<CS, E, RNG>>,
   ) -> Self {
@@ -198,8 +200,16 @@ impl<CS, E, RNG> SessionManagerInner<CS, E, RNG> {
       lifetime,
       #[cfg(feature = "http2-server-framework")]
       session_cookie_name,
+      session_error_type_hint,
       sync,
     }
+  }
+
+  /// Indicates whether responses should carry an `x-session-error-type` header when the presented
+  /// session cookie is no longer usable.
+  #[inline]
+  pub const fn session_error_type_hint(&self) -> bool {
+    self.session_error_type_hint
   }
 
   #[cfg(feature = "http2-server-framework")]
@@ -322,7 +332,7 @@ where
     MD: LeaseMut<MsgBufferString>,
   {
     msg_data.lease_mut().headers.push(Header::from_name_and_value(
-      KnownHeaderName::XCsrfToken.into(),
+      HeaderNameStatic::X_CSRF_TOKEN.str(),
       state.session_csrf.as_str(),
     ))
   }
@@ -362,7 +372,7 @@ where
       },
     );
     let cookie_rslt = msg_data.lease_mut().headers.push_from_fmt(Header::from_name_and_value(
-      KnownHeaderName::SetCookie.into(),
+      HeaderNameStatic::SET_COOKIE.str(),
       format_args!("{value}"),
     ));
     self.cookie_def.expires = prev_expires;
@@ -443,7 +453,7 @@ fn clamp_expiry(expires_at_ub: u64, lifetime: Duration, now: u64) -> u64 {
 
 #[inline]
 fn datetime_from_timestamp(timestamp: u64) -> crate::Result<Datetime<Utc>> {
-  Ok(Datetime::from_timestamp_seconds(i64::try_from(timestamp)?)?)
+  Datetime::from_timestamp_seconds(i64::try_from(timestamp)?)
 }
 
 #[inline]

@@ -1,7 +1,7 @@
 use crate::{
   calendar::{Datetime, Utc},
   collections::DynStrU8,
-  fixed_point::IPpm32,
+  fixed_decimal::IPpm32,
 };
 use rust_decimal::Decimal;
 

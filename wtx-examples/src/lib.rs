@@ -24,13 +24,13 @@
 pub mod grpc_bindings;
 
 /// Public key
-pub static PUBLIC_KEY: &[u8] = include_bytes!("../../.certs/cert.pem");
+pub static PUBLIC_KEY: &[u8] = include_bytes!("../../.certs/ee-cert.pem");
 /// Secret key
 ///
 /// !!! Secret keys shouldn't be static. This is only used for demonstration purposes !!!
-pub static SECRET_KEY: &[u8] = include_bytes!("../../.certs/key.pem");
+pub static SECRET_KEY: &[u8] = include_bytes!("../../.certs/ee-secret.pem");
 /// Root CA
-pub static ROOT_CA: &[u8] = include_bytes!("../../.certs/root-ca.crt");
+pub static ROOT_CA: &[u8] = include_bytes!("../../.certs/root-ca-cert.pem");
 
 /// Generic Postgres client
 #[cfg(feature = "postgres")]

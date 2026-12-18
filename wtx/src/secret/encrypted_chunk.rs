@@ -6,10 +6,9 @@ use crate::{
     gen_aead_nonce,
   },
   misc::{
-    ArithmeticError, LeaseMut as _, SensitiveBytes, mlock_slice, munlock_slice, sum_slices_len,
-    unlikely_unreachable,
+    LeaseMut as _, SensitiveBytes, mlock_slice, munlock_slice, sum_slices_len, unlikely_unreachable,
   },
-  rng::{ChaCha20, CryptoSeedableRng as _, Rng as _},
+  rng::CryptoRng,
   secret::{ProtectedChunk, SecretData},
 };
 use alloc::string::String;
@@ -33,16 +32,26 @@ pub struct EncryptedChunk {
 }
 
 impl EncryptedChunk {
-  /// New instance where `data` will be zeroed regardless if an error occurred.
+  /// A [`EncryptedChunk::from_mut_with_rng`] version that uses a built-in RNG.
+  #[cfg(feature = "std")]
   #[inline]
   pub fn from_mut(data: &mut [u8]) -> crate::Result<Self> {
+    use crate::rng::CryptoSeedableRng as _;
+    Self::from_mut_with_rng(data, &mut crate::rng::ChaCha20::from_std_random()?)
+  }
+
+  /// New instance where `data` will be zeroed regardless if an error occurred.
+  #[inline]
+  pub fn from_mut_with_rng<RNG>(data: &mut [u8], rng: &mut RNG) -> crate::Result<Self>
+  where
+    RNG: CryptoRng,
+  {
     let mut context = ProtectedChunk::zeroed(CTX_LEN);
     let mut data_wrapper = SensitiveBytes::new(data);
-    let mut rng = ChaCha20::from_std_random()?;
     let mut salt = [0; SECRET_LEN];
     rng.fill_slice(&mut context);
     rng.fill_slice(&mut salt);
-    let nonce = gen_aead_nonce(&mut rng);
+    let nonce = gen_aead_nonce(rng);
     let secret = gen_secret_key(&context, &salt);
     let tag = Aes256GcmGlobal::encrypt_in_place_parts(&[], nonce, &mut data_wrapper, &secret)?;
     let aead = gen_aead(&data_wrapper, nonce, tag)?;
@@ -50,16 +59,26 @@ impl EncryptedChunk {
     Ok(Self { aead, context, salt })
   }
 
+  /// A [`EncryptedChunk::from_ref_with_rng`] version that uses a built-in RNG.
+  #[cfg(feature = "std")]
+  #[inline]
+  pub fn from_ref(data: &[u8]) -> crate::Result<Self> {
+    use crate::rng::CryptoSeedableRng as _;
+    Self::from_ref_with_rng(data, &mut crate::rng::ChaCha20::from_std_random()?)
+  }
+
   /// New instance where `data` is not zeroed. However, the source of `data` must be zeroed
   /// afterwards.
   #[inline]
-  pub fn from_ref(data: &[u8]) -> crate::Result<Self> {
+  pub fn from_ref_with_rng<RNG>(data: &[u8], rng: &mut RNG) -> crate::Result<Self>
+  where
+    RNG: CryptoRng,
+  {
     let mut context = ProtectedChunk::zeroed(CTX_LEN);
-    let mut rng = ChaCha20::from_std_random()?;
     let mut salt = [0; SECRET_LEN];
     rng.fill_slice(&mut context);
     rng.fill_slice(&mut salt);
-    let nonce = gen_aead_nonce(&mut rng);
+    let nonce = gen_aead_nonce(rng);
     let secret = gen_secret_key(&context, &salt);
     let mut aead = VectorUsize::new();
     let _ = Aes256GcmGlobal::encrypt_to_buffer(&[], &mut aead, nonce, data, &secret)?;
@@ -126,9 +145,7 @@ fn gen_aead(
   nonce: [u8; AEAD_NONCE_LEN],
   tag: [u8; AEAD_TAG_LEN]
 ) -> crate::Result<ProtectedChunk> {
-  let Some(all_len) = sum_slices_len([&nonce, &encrypted[..], &tag]) else {
-    return Err(ArithmeticError::AddOverflow.into());
-  };
+  let all_len = sum_slices_len([&nonce, &encrypted[..], &tag])?;
   let mut aead = ProtectedChunk::zeroed(all_len);
   let rest = if let Some((enc_nonce, rest)) = aead.split_first_chunk_mut::<AEAD_NONCE_LEN>() {
     enc_nonce.copy_from_slice(&nonce);
@@ -156,13 +173,25 @@ impl<const N: usize> SecretData for EncryptedChunkArray<N> {
   type ReprSrc<'this> = EncryptedChunkArrayReprSrc<N>;
 
   #[inline]
-  fn from_mut(data: &mut <Self::ReprSrc<'_> as Deref>::Target) -> crate::Result<Self> {
-    Ok(Self(EncryptedChunk::from_mut(data)?))
+  fn from_mut_with_rng<RNG>(
+    data: &mut <Self::ReprSrc<'_> as Deref>::Target,
+    rng: &mut RNG,
+  ) -> crate::Result<Self>
+  where
+    RNG: CryptoRng,
+  {
+    Ok(Self(EncryptedChunk::from_mut_with_rng(data, rng)?))
   }
 
   #[inline]
-  fn from_ref(data: &<Self::ReprSrc<'_> as Deref>::Target) -> crate::Result<Self> {
-    Ok(Self(EncryptedChunk::from_ref(data)?))
+  fn from_ref_with_rng<RNG>(
+    data: &<Self::ReprSrc<'_> as Deref>::Target,
+    rng: &mut RNG,
+  ) -> crate::Result<Self>
+  where
+    RNG: CryptoRng,
+  {
+    Ok(Self(EncryptedChunk::from_ref_with_rng(data, rng)?))
   }
 
   #[inline]
@@ -224,16 +253,28 @@ impl<const N: usize> SecretData for EncryptedChunkFixedStr<N> {
   type ReprSrc<'this> = EncryptedChunkFixedStrReprSrc<N>;
 
   #[inline]
-  fn from_mut(data: &mut <Self::ReprSrc<'_> as Deref>::Target) -> crate::Result<Self> {
+  fn from_mut_with_rng<RNG>(
+    data: &mut <Self::ReprSrc<'_> as Deref>::Target,
+    rng: &mut RNG,
+  ) -> crate::Result<Self>
+  where
+    RNG: CryptoRng,
+  {
     // SAFETY: `data` is zeroed by `EncryptedChunk` and since all zeros are ASCII, the conversion
     //         is safe.
     let bytes = unsafe { data.as_str_mut().as_bytes_mut() };
-    Ok(Self(EncryptedChunk::from_mut(bytes)?))
+    Ok(Self(EncryptedChunk::from_mut_with_rng(bytes, rng)?))
   }
 
   #[inline]
-  fn from_ref(data: &<Self::ReprSrc<'_> as Deref>::Target) -> crate::Result<Self> {
-    Ok(Self(EncryptedChunk::from_ref(data.as_str().as_bytes())?))
+  fn from_ref_with_rng<RNG>(
+    data: &<Self::ReprSrc<'_> as Deref>::Target,
+    rng: &mut RNG,
+  ) -> crate::Result<Self>
+  where
+    RNG: CryptoRng,
+  {
+    Ok(Self(EncryptedChunk::from_ref_with_rng(data.as_str().as_bytes(), rng)?))
   }
 
   #[inline]
@@ -290,13 +331,25 @@ impl SecretData for EncryptedChunkSlice {
   type ReprSrc<'this> = EncryptedChunkSliceReprSrc;
 
   #[inline]
-  fn from_mut(data: &mut <Self::ReprSrc<'_> as Deref>::Target) -> crate::Result<Self> {
-    Ok(Self(EncryptedChunk::from_mut(data)?))
+  fn from_mut_with_rng<RNG>(
+    data: &mut <Self::ReprSrc<'_> as Deref>::Target,
+    rng: &mut RNG,
+  ) -> crate::Result<Self>
+  where
+    RNG: CryptoRng,
+  {
+    Ok(Self(EncryptedChunk::from_mut_with_rng(data, rng)?))
   }
 
   #[inline]
-  fn from_ref(data: &<Self::ReprSrc<'_> as Deref>::Target) -> crate::Result<Self> {
-    Ok(Self(EncryptedChunk::from_ref(data)?))
+  fn from_ref_with_rng<RNG>(
+    data: &<Self::ReprSrc<'_> as Deref>::Target,
+    rng: &mut RNG,
+  ) -> crate::Result<Self>
+  where
+    RNG: CryptoRng,
+  {
+    Ok(Self(EncryptedChunk::from_ref_with_rng(data, rng)?))
   }
 
   #[inline]
@@ -342,16 +395,28 @@ impl SecretData for EncryptedChunkStr {
   type ReprSrc<'this> = EncryptedChunkStrReprSrc;
 
   #[inline]
-  fn from_mut(data: &mut <Self::ReprSrc<'_> as Deref>::Target) -> crate::Result<Self> {
+  fn from_mut_with_rng<RNG>(
+    data: &mut <Self::ReprSrc<'_> as Deref>::Target,
+    rng: &mut RNG,
+  ) -> crate::Result<Self>
+  where
+    RNG: CryptoRng,
+  {
     // SAFETY: `data` is zeroed by `EncryptedChunk` and since zeros are ASCII, the conversion
     //         is safe.
     let bytes = unsafe { data.as_bytes_mut() };
-    Ok(Self(EncryptedChunk::from_mut(bytes)?))
+    Ok(Self(EncryptedChunk::from_mut_with_rng(bytes, rng)?))
   }
 
   #[inline]
-  fn from_ref(data: &<Self::ReprSrc<'_> as Deref>::Target) -> crate::Result<Self> {
-    Ok(Self(EncryptedChunk::from_ref(data.as_bytes())?))
+  fn from_ref_with_rng<RNG>(
+    data: &<Self::ReprSrc<'_> as Deref>::Target,
+    rng: &mut RNG,
+  ) -> crate::Result<Self>
+  where
+    RNG: CryptoRng,
+  {
+    Ok(Self(EncryptedChunk::from_ref_with_rng(data.as_bytes(), rng)?))
   }
 
   #[inline]

@@ -1,7 +1,7 @@
 use crate::{
   calendar::{CalendarToken, Datetime, Utc},
   collections::{Clear, DynVectorU8},
-  http::{Header, Headers, KnownHeaderName, SameSite, cookie::CookieNameTy},
+  http::{Header, HeaderNameStatic, Headers, SameSite, cookie::CookieNameTy},
   misc::Lease,
 };
 use core::{
@@ -79,7 +79,7 @@ impl<T, V> SetCookieGeneric<T, V> {
     self.max_age = Some(Duration::ZERO);
     self.value.clear();
     let rslt = headers.push_from_fmt(Header::from_name_and_value(
-      KnownHeaderName::SetCookie.into(),
+      HeaderNameStatic::SET_COOKIE.str(),
       format_args!("{}", self.map_mut(move |el| el, |_| "")),
     ));
     self.expires = prev_expires;

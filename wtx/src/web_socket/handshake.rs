@@ -5,8 +5,8 @@ macro_rules! check_headers {
   ($headers:expr, $($header:expr),*) => {{
     let rslt = check_headers(
       [
-        (KnownHeaderName::Connection, Some(b"upgrade")),
-        (KnownHeaderName::Upgrade, Some(b"websocket")),
+        (HeaderNameStatic::CONNECTION, Some(b"upgrade")),
+        (HeaderNameStatic::UPGRADE, Some(b"websocket")),
         $($header,)*
       ],
       $headers
@@ -21,7 +21,7 @@ use crate::{
   codec::{Base64Alphabet, base64_encode, base64_encoded_len},
   collections::{SingleTypeStorage, SuffixGuardVectorMut},
   crypto::{Hash as _, Sha1Global},
-  http::{GenericHeader as _, GenericRequest as _, HttpError, KnownHeaderName, Method},
+  http::{GenericHeader as _, GenericRequest as _, HeaderNameStatic, HttpError, Method},
   misc::{Lease, bytes_split1},
   net::{Stream, StreamWriter as _, Uri},
   rng::{CryptoRng, Rng, SeedableRng as _, Xorshift64},
@@ -107,9 +107,9 @@ where
   ) -> crate::Result<&'kb [u8]> {
     let [_, _, b2, b3, b4] = check_headers!(
       req.headers,
-      (KnownHeaderName::SecWebsocketExtensions, None),
-      (KnownHeaderName::SecWebsocketKey, None),
-      (KnownHeaderName::SecWebsocketVersion, Some(VERSION.as_bytes()))
+      (HeaderNameStatic::SEC_WEBSOCKET_EXTENSIONS, None),
+      (HeaderNameStatic::SEC_WEBSOCKET_KEY, None),
+      (HeaderNameStatic::SEC_WEBSOCKET_VERSION, Some(VERSION.as_bytes()))
     );
     *no_masking &= check_header_value(b2).is_ok_and(has_no_masking);
     let key = check_header_value(b3)?;
@@ -178,8 +178,8 @@ where
       (self.res_cb)(&res)?;
       let [_, _, b2, b3] = check_headers!(
         res.headers,
-        (KnownHeaderName::SecWebsocketAccept, Some(derived_key(&mut [0; 30], key))),
-        (KnownHeaderName::SecWebsocketExtensions, None)
+        (HeaderNameStatic::SEC_WEBSOCKET_ACCEPT, Some(derived_key(&mut [0; 30], key))),
+        (HeaderNameStatic::SEC_WEBSOCKET_EXTENSIONS, None)
       );
       drop(check_header_value(b2));
       self.no_masking &= check_header_value(b3).is_ok_and(has_no_masking);
@@ -277,7 +277,7 @@ where
   Ok(())
 }
 
-fn check_header_value((name, value): (KnownHeaderName, Option<&[u8]>)) -> crate::Result<&[u8]> {
+fn check_header_value((name, value): (HeaderNameStatic, Option<&[u8]>)) -> crate::Result<&[u8]> {
   let Some(elem) = value else {
     return Err(crate::Error::from(HttpError::MissingHeader(name)));
   };
@@ -285,15 +285,15 @@ fn check_header_value((name, value): (KnownHeaderName, Option<&[u8]>)) -> crate:
 }
 
 fn check_headers<'headers, const N: usize>(
-  array: [(KnownHeaderName, Option<&[u8]>); N],
+  array: [(HeaderNameStatic, Option<&[u8]>); N],
   headers: &'headers [Header<'_>],
-) -> [(KnownHeaderName, Option<&'headers [u8]>); N] {
-  let mut rslt = [(KnownHeaderName::Accept, None); N];
+) -> [(HeaderNameStatic, Option<&'headers [u8]>); N] {
+  let mut rslt = [(HeaderNameStatic::ACCEPT, None); N];
   for header in headers {
     let trimmed_name = header.name().trim_ascii();
     let trimmed_value = header.value().trim_ascii();
     for ((name, value_opt), rslt_elem) in array.into_iter().zip(&mut rslt) {
-      let has_name = rslt_elem.1.is_none() && trimmed_name.eq_ignore_ascii_case(name.into());
+      let has_name = rslt_elem.1.is_none() && trimmed_name.eq_ignore_ascii_case(name.bytes());
       if has_name {
         if let Some(value) = value_opt {
           for sub_value in bytes_split1(trimmed_value, b',') {

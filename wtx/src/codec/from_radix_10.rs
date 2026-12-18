@@ -5,7 +5,7 @@
 #[cfg(all(feature = "_bench", test))]
 mod bench;
 
-use crate::misc::int_conv::u32usize;
+use crate::num::Integer;
 use core::hint::cold_path;
 
 /// Errors of [`FromRadix10`] implementations.
@@ -24,7 +24,7 @@ pub enum FromRadix10Error {
 }
 
 /// Tries to convert a set of bytes into an integer value.
-pub trait FromRadix10: Sized {
+pub trait FromRadix10: Integer {
   /// Tries to convert a set of bytes into an integer value.
   fn from_radix_10(bytes: &[u8]) -> crate::Result<Self>;
 }
@@ -43,8 +43,9 @@ const fn ascii_to_number(byte: u8) -> Option<u8> {
 #[inline(always)]
 fn parse_bytes<T>(bytes: &[u8]) -> crate::Result<T>
 where
-  T: LocalArithmetic,
+  T: Integer + TryFrom<u8>,
 {
+  let ten = <T as TryFrom<u8>>::try_from(10).unwrap_or(T::ZERO);
   macro_rules! fast_path {
     ($digits:expr, $method:ident, $result:ident) => {
       for byte in $digits {
@@ -52,7 +53,8 @@ where
           cold_path();
           return Err(FromRadix10Error::ByteNaN.into());
         };
-        $result = $result.wrapping_mul(10).$method(digit);
+        let digit = <T as TryFrom<u8>>::try_from(digit).unwrap_or(T::ZERO);
+        $result = $result.wrapping_mul(ten).$method(digit);
       }
     };
   }
@@ -62,7 +64,8 @@ where
         cold_path();
         return Err(FromRadix10Error::ByteNaN.into());
       };
-      let (mul_result, has_mul_err) = $result.overflowing_mul(10);
+      let last_digit = <T as TryFrom<u8>>::try_from(last_digit).unwrap_or(T::ZERO);
+      let (mul_result, has_mul_err) = $result.overflowing_mul(ten);
       let (final_result, has_final_err) = mul_result.$method(last_digit);
       if has_mul_err || has_final_err {
         cold_path();
@@ -88,7 +91,7 @@ where
     }
   };
   let len = digits.len();
-  let ([prefix @ .., last_byte], true) = (digits, len <= T::MAX_SAFE_LEN.wrapping_add(1)) else {
+  let ([prefix @ .., last_byte], true) = (digits, len <= T::MAX_DIGITS) else {
     cold_path();
     return Err(if len == 0 {
       FromRadix10Error::EmptyBytes.into()
@@ -98,14 +101,14 @@ where
   };
   let mut result = T::ZERO;
   if is_positive {
-    if len <= T::MAX_SAFE_LEN {
+    if len < T::MAX_DIGITS {
       fast_path!(digits, wrapping_add, result);
     } else {
       fast_path!(prefix, wrapping_add, result);
       slow_path!(last_byte, overflowing_add, result);
     }
   } else {
-    if len <= T::MAX_SAFE_LEN {
+    if len < T::MAX_DIGITS {
       fast_path!(digits, wrapping_sub, result);
     } else {
       fast_path!(prefix, wrapping_sub, result);
@@ -115,46 +118,9 @@ where
   Ok(result)
 }
 
-trait LocalArithmetic: Copy + Sized {
-  const IS_SIGNED: bool;
-  const MAX_SAFE_LEN: usize;
-  const ZERO: Self;
-  fn overflowing_add(self, other: u8) -> (Self, bool);
-  fn overflowing_mul(self, other: u8) -> (Self, bool);
-  fn overflowing_sub(self, other: u8) -> (Self, bool);
-  fn wrapping_add(self, other: u8) -> Self;
-  fn wrapping_mul(self, other: u8) -> Self;
-  fn wrapping_sub(self, other: u8) -> Self;
-}
-
 macro_rules! implement {
-  ($macro_counter:ident, $($ty:ty),+) => {
+  ($($ty:ty),+) => {
     $(
-      #[allow(
-        clippy::as_conversions,
-        clippy::cast_possible_wrap,
-        trivial_numeric_casts,
-        unused_comparisons,
-        reason = "depends on the input"
-      )]
-      impl LocalArithmetic for $ty {
-        const IS_SIGNED: bool = 0 > <$ty>::MIN;
-        const MAX_SAFE_LEN: usize = u32usize(<$ty>::MAX.ilog10());
-        const ZERO: Self = 0;
-        #[inline(always)]
-        fn overflowing_add(self, other: u8) -> (Self, bool) { self.overflowing_add(other as $ty) }
-        #[inline(always)]
-        fn overflowing_mul(self, other: u8) -> (Self, bool) { self.overflowing_mul(other as $ty) }
-        #[inline(always)]
-        fn overflowing_sub(self, other: u8) -> (Self, bool) { self.overflowing_sub(other as $ty) }
-        #[inline(always)]
-        fn wrapping_add(self, other: u8) -> Self { self.wrapping_add(other as $ty) }
-        #[inline(always)]
-        fn wrapping_mul(self, other: u8) -> Self { self.wrapping_mul(other as $ty) }
-        #[inline(always)]
-        fn wrapping_sub(self, other: u8) -> Self { self.wrapping_sub(other as $ty) }
-      }
-
       impl FromRadix10 for $ty {
         #[inline(always)]
         fn from_radix_10(bytes: &[u8]) -> crate::Result<Self> {
@@ -165,8 +131,8 @@ macro_rules! implement {
   };
 }
 
-implement!(count_max_negative_digits, i8, i16, i32, i64, i128, isize);
-implement!(count_max_positive_digits, u8, u16, u32, u64, u128, usize);
+implement!(i8, i16, i32, i64, i128, isize);
+implement!(u8, u16, u32, u64, u128, usize);
 
 #[cfg(test)]
 mod test {

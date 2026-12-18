@@ -1,7 +1,11 @@
 //! Numeric string
 
-use crate::{collections::ArrayStrU8, misc::AsciiGraphic};
-use core::ops::{ControlFlow, DivAssign, Rem};
+use crate::{
+  collections::ArrayStrU8,
+  misc::AsciiGraphic,
+  num::{Integer, TryingNum as _},
+};
+use core::ops::ControlFlow;
 
 /// Array string that can store numbers composed by `8` bits.
 pub type NStr8 = ArrayStrU8<5>;
@@ -14,14 +18,24 @@ pub type NStr64 = ArrayStrU8<21>;
 
 /// Formatting options for number-to-string conversion.
 #[derive(Copy, Clone, Debug, Default, PartialEq)]
-pub struct NumStrFmt {
+pub struct NStrBuilder {
   /// Fill byte and its minimum width for padding.
   pub pad: Option<(AsciiGraphic, u8)>,
   /// Separator character and its digit position from the right.
   pub sep: Option<(AsciiGraphic, u8)>,
 }
 
-impl NumStrFmt {
+impl NStrBuilder {
+  /// Creates the associated numeric string based on the inner parameters.
+  #[inline]
+  pub fn build<T, const CAP: usize>(self, value: T) -> ArrayStrU8<CAP>
+  where
+    T: NStr,
+  {
+    let (fill, width) = self.pad.unwrap_or((AsciiGraphic::ZERO, 0));
+    nstr(fill, self.sep, value, width)
+  }
+
   /// New empty instance.
   #[inline]
   pub const fn new() -> Self {
@@ -46,27 +60,13 @@ impl NumStrFmt {
 }
 
 /// Number as a string.
-pub trait NumStr: Copy {
-  /// Capacity.
-  const CAP: usize;
-  /// Whether the number type is signed.
-  const IS_SIGNED: bool;
+pub trait NStr: Integer {
   /// Ten represented as the unsigned absolute-value type.
   const U_TEN: Self::UnsignedAbs;
   /// Zero represented as the unsigned absolute-value type.
   const U_ZERO: Self::UnsignedAbs;
-
-  /// Unsigned absolute-value.
-  type UnsignedAbs: Copy + DivAssign + PartialEq + Rem<Output = Self::UnsignedAbs> + TryInto<u8>;
-
-  /// Whether the value is negative.
-  fn is_neg(self) -> bool;
-
-  /// Absolute value as an unsigned value.
-  fn unsigned_abs(self) -> Self::UnsignedAbs;
 }
 
-#[expect(clippy::arithmetic_side_effects, reason = "% and / will never overflow with 10")]
 #[inline(always)]
 fn iteration<T, const CAP: usize>(
   buffer: &mut [u8; CAP],
@@ -76,35 +76,35 @@ fn iteration<T, const CAP: usize>(
   unsigned_abs: &mut T::UnsignedAbs,
 ) -> ControlFlow<()>
 where
-  T: NumStr,
+  T: NStr,
 {
   *idx = cap_u8.wrapping_sub(local_idx);
   let Some(num) = buffer.get_mut(usize::from(*idx)) else {
     return ControlFlow::Break(());
   };
-  let rem = *unsigned_abs % T::U_TEN;
+  let rem = unsigned_abs.try_rem(T::U_TEN).unwrap_or_default();
   *num = rem.try_into().unwrap_or_default().wrapping_add(b'0');
-  *unsigned_abs /= T::U_TEN;
+  *unsigned_abs = unsigned_abs.try_div(T::U_TEN).unwrap_or_default();
   if *unsigned_abs == T::U_ZERO {
     return ControlFlow::Break(());
   }
   ControlFlow::Continue(())
 }
 
-fn num_string<const CAP: usize, T>(
+fn nstr<const CAP: usize, T>(
   fill: AsciiGraphic,
   sep: Option<(AsciiGraphic, u8)>,
   value: T,
   width: u8,
 ) -> ArrayStrU8<CAP>
 where
-  T: NumStr,
+  T: NStr,
 {
   const {
-    assert!(CAP >= T::CAP);
+    assert!(CAP >= T::STR_CAP);
   }
   let cap_u8: u8 = CAP.try_into().unwrap_or(255);
-  let is_neg = value.is_neg();
+  let is_neg = value.is_sign_negative();
   let mut unsigned_abs = value.unsigned_abs();
   let mut buffer = [fill.as_u8(); CAP];
   let mut idx = cap_u8;
@@ -144,97 +144,69 @@ where
 }
 
 macro_rules! create_functions {
-  ($(($fn_name:ident, $fn_name_fmt:ident, $ret_ty:ident)),* $(,)?) => {
+  ($(($fn_name:ident, $ret_ty:ident)),* $(,)?) => {
     $(
       #[doc = concat!("Transforms a number into a [`", stringify!($ret_ty), "`].")]
       #[inline(always)]
       pub fn $fn_name<T>(value: T) -> $ret_ty
       where
-        T: NumStr
+        T: NStr
       {
-        num_string(AsciiGraphic::ZERO, None, value, 0)
-      }
-
-      #[doc = concat!("Transforms a number into a [`", stringify!($ret_ty), "`] using formatting options.")]
-      #[inline(always)]
-      pub fn $fn_name_fmt<T>(value: T, fmt: NumStrFmt) -> $ret_ty
-      where
-        T: NumStr
-      {
-        let (fill, width) = fmt.pad.unwrap_or((AsciiGraphic::ZERO, 0));
-        num_string(fill, fmt.sep, value, width)
+        nstr(AsciiGraphic::ZERO, None, value, 0)
       }
     )*
   };
 }
 
 macro_rules! impl_num_str {
-  ($(($sty:ty, $uty:ty)),* $(,)?) => {
+  ($(($ity:ty, $uty:ty)),* $(,)?) => {
     $(
-      impl NumStr for $sty {
-        const CAP: usize = <$uty>::CAP + 1;
-        const IS_SIGNED: bool = true;
+      impl NStr for $ity {
         const U_TEN: Self::UnsignedAbs = <$uty>::U_TEN;
         const U_ZERO: Self::UnsignedAbs = <$uty>::U_ZERO;
-        type UnsignedAbs = $uty;
-
-        #[inline] fn is_neg(self) -> bool { self < 0 }
-        #[inline] fn unsigned_abs(self) -> Self::UnsignedAbs { <$sty>::unsigned_abs(self) }
       }
 
-      impl NumStr for $uty {
-        const CAP: usize = crate::misc::int_conv::u32usize(<$uty>::MAX.ilog10()) + 1;
-        const IS_SIGNED: bool = false;
+      impl NStr for $uty {
         const U_TEN: Self::UnsignedAbs = 10;
         const U_ZERO: Self::UnsignedAbs = 0;
-        type UnsignedAbs = $uty;
-
-        #[inline] fn is_neg(self) -> bool { false }
-        #[inline] fn unsigned_abs(self) -> Self::UnsignedAbs { self }
       }
     )*
   };
 }
 
-create_functions!(
-  (nstr8, nstr8_fmt, NStr8),
-  (nstr16, nstr16_fmt, NStr16),
-  (nstr32, nstr32_fmt, NStr32),
-  (nstr64, nstr64_fmt, NStr64),
-);
-
-impl_num_str!((i8, u8), (i16, u16), (i32, u32), (i64, u64));
+create_functions!((nstr8, NStr8), (nstr16, NStr16), (nstr32, NStr32), (nstr64, NStr64));
+impl_num_str!((i8, u8), (i16, u16), (i32, u32), (i64, u64), (i128, u128), (isize, usize));
 
 #[cfg(test)]
 mod tests {
   use crate::{
-    codec::nstr::{NumStrFmt, nstr8, nstr16, nstr16_fmt, nstr32, nstr32_fmt, nstr64},
+    codec::nstr::{NStrBuilder, nstr8, nstr16, nstr32, nstr64},
     misc::AsciiGraphic,
   };
 
   #[test]
   fn edge_cases() {
-    assert_eq!(nstr32_fmt(5i32, NumStrFmt::new().sep(AsciiGraphic::DOT, 2)), "0.05");
-    assert_eq!(nstr32_fmt(-5i32, NumStrFmt::new().sep(AsciiGraphic::DOT, 2)), "-0.05");
-    assert_eq!(nstr32_fmt(0i32, NumStrFmt::new().sep(AsciiGraphic::DOT, 2)), "0.00");
+    assert_eq!(NStrBuilder::new().sep(AsciiGraphic::DOT, 2).build::<_, 12>(5i32), "0.05");
+    assert_eq!(NStrBuilder::new().sep(AsciiGraphic::DOT, 2).build::<_, 12>(-5i32), "-0.05");
+    assert_eq!(NStrBuilder::new().sep(AsciiGraphic::DOT, 2).build::<_, 12>(0i32), "0.00");
     assert_eq!(
-      nstr32_fmt(-5i32, NumStrFmt::new().pad(AsciiGraphic::ZERO, 6).sep(AsciiGraphic::DOT, 2)),
+      NStrBuilder::new().pad(AsciiGraphic::ZERO, 6).sep(AsciiGraphic::DOT, 2).build::<_, 12>(-5i32),
       "-000.05"
     );
   }
 
   #[test]
   fn pad() {
-    assert_eq!(nstr16_fmt(5i16, NumStrFmt::new().pad(AsciiGraphic::ZERO, 4)), "0005");
-    assert_eq!(nstr16_fmt(-5i16, NumStrFmt::new().pad(AsciiGraphic::ZERO, 4)), "-0005");
-    assert_eq!(nstr16_fmt(0i16, NumStrFmt::new().pad(AsciiGraphic::ZERO, 3)), "000");
-    assert_eq!(nstr16_fmt(1234i16, NumStrFmt::new().pad(AsciiGraphic::ZERO, 2)), "1234");
-    assert_eq!(nstr16_fmt(-1234i16, NumStrFmt::new().pad(AsciiGraphic::ZERO, 5)), "-01234");
+    assert_eq!(NStrBuilder::new().pad(AsciiGraphic::ZERO, 4).build::<_, 7>(5i16), "0005");
+    assert_eq!(NStrBuilder::new().pad(AsciiGraphic::ZERO, 4).build::<_, 7>(-5i16), "-0005");
+    assert_eq!(NStrBuilder::new().pad(AsciiGraphic::ZERO, 3).build::<_, 7>(0i16), "000");
+    assert_eq!(NStrBuilder::new().pad(AsciiGraphic::ZERO, 2).build::<_, 7>(1234i16), "1234");
+    assert_eq!(NStrBuilder::new().pad(AsciiGraphic::ZERO, 5).build::<_, 7>(-1234i16), "-01234");
   }
 
   #[test]
   fn sep() {
-    assert_eq!(nstr32_fmt(1234567i32, NumStrFmt::new().sep(AsciiGraphic::DOT, 2)), "12345.67");
+    assert_eq!(NStrBuilder::new().sep(AsciiGraphic::DOT, 2).build::<_, 12>(1234567i32), "12345.67");
   }
 
   #[test]

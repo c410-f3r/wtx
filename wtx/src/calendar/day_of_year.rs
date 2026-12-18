@@ -14,11 +14,17 @@ impl DayOfYear {
 
   /// Creates a new instance from a valid `num` number.
   #[inline]
-  pub const fn from_num(num: u16) -> Result<Self, CalendarError> {
+  pub const fn from_num(num: u16) -> crate::Result<Self> {
     if num < 1 || num > 366 {
-      return Err(CalendarError::InvalidDayOfTheYear { received: num });
+      return Err(crate::Error::Calendar(CalendarError::InvalidDayOfTheYear { received: num }));
     }
     Ok(Self(num))
+  }
+
+  // FIXME(STABLE): Remove when constants are supported
+  #[inline]
+  pub(crate) const fn from_num_unchecked(num: u16) -> Self {
+    Self(num)
   }
 
   /// Integer representation
@@ -33,6 +39,6 @@ impl TryFrom<u16> for DayOfYear {
 
   #[inline]
   fn try_from(from: u16) -> Result<Self, Self::Error> {
-    Ok(Self::from_num(from)?)
+    Self::from_num(from)
   }
 }

@@ -11,7 +11,9 @@ use alloc::string::String;
 #[cfg(feature = "std")]
 use {
   crate::database::schema_manager::SchemaManagerError,
-  crate::database::schema_manager::misc::{group_and_migrations_from_path, parse_root_toml},
+  crate::database::schema_manager::misc::{
+    group_and_migrations_from_path, migration_path_cmp, parse_root_toml,
+  },
   std::path::Path,
 };
 
@@ -62,7 +64,7 @@ where
     uids: Option<&[Uid]>,
   ) -> Result<(), <E::Database as CodecController>::Error> {
     let (mut migration_groups, _) = parse_root_toml(path)?;
-    migration_groups.sort_by(|lhs, rhs| rhs.cmp(lhs));
+    migration_groups.sort_by(|lhs, rhs| migration_path_cmp(rhs, lhs));
     if let Some(elem) = uids {
       if migration_groups.len() != elem.len() {
         return Err(crate::Error::from(SchemaManagerError::DifferentRollbackUids).into());
@@ -87,7 +89,8 @@ where
     path: &Path,
     uid: Uid,
   ) -> Result<(), <E::Database as CodecController>::Error> {
-    let Ok((mg, mut migrations)) = group_and_migrations_from_path(path, |lhs, rhs| rhs.cmp(lhs))
+    let Ok((mg, mut migrations)) =
+      group_and_migrations_from_path(path, |lhs, rhs| migration_path_cmp(rhs, lhs))
     else {
       return Ok(());
     };

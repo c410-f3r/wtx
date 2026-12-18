@@ -22,20 +22,17 @@ pub enum Weekday {
 impl Weekday {
   /// Creates a new instance from a valid `name` like `Monday` or `Sunday`.
   #[inline]
-  pub const fn from_name(name: &[u8]) -> Result<Self, CalendarError> {
-    let (this, rest) = match Self::from_name_relaxed(name) {
-      Ok(elem) => elem,
-      Err(err) => return Err(err),
-    };
+  pub fn from_name(name: &[u8]) -> crate::Result<Self> {
+    let (this, rest) = Self::from_name_relaxed(name)?;
     if !rest.is_empty() {
-      return Err(CalendarError::InvalidWeekday);
+      return Err(CalendarError::InvalidWeekday.into());
     }
     Ok(this)
   }
 
   /// Creates a new instance from a valid short `name` like `Mon` or `Sun`.
   #[inline]
-  pub const fn from_short_name(name: &[u8]) -> Result<Self, CalendarError> {
+  pub const fn from_short_name(name: &[u8]) -> crate::Result<Self> {
     Ok(match name {
       b"Mon" => Self::Monday,
       b"Tue" => Self::Tuesday,
@@ -44,7 +41,7 @@ impl Weekday {
       b"Fri" => Self::Friday,
       b"Sat" => Self::Saturday,
       b"Sun" => Self::Sunday,
-      _ => return Err(CalendarError::InvalidWeekday),
+      _ => return Err(crate::Error::Calendar(CalendarError::InvalidWeekday)),
     })
   }
 
@@ -77,7 +74,7 @@ impl Weekday {
   }
 
   #[inline]
-  pub(crate) const fn from_name_relaxed(name: &[u8]) -> Result<(Self, &[u8]), CalendarError> {
+  pub(crate) const fn from_name_relaxed(name: &[u8]) -> crate::Result<(Self, &[u8])> {
     Ok(match name {
       [b'M', b'o', b'n', b'd', b'a', b'y', rest @ ..] => (Self::Monday, rest),
       [b'T', b'u', b'e', b's', b'd', b'a', b'y', rest @ ..] => (Self::Tuesday, rest),
@@ -86,7 +83,7 @@ impl Weekday {
       [b'F', b'r', b'i', b'd', b'a', b'y', rest @ ..] => (Self::Friday, rest),
       [b'S', b'a', b't', b'u', b'r', b'd', b'a', b'y', rest @ ..] => (Self::Saturday, rest),
       [b'S', b'u', b'n', b'd', b'a', b'y', rest @ ..] => (Self::Sunday, rest),
-      _ => return Err(CalendarError::InvalidWeekday),
+      _ => return Err(crate::Error::Calendar(CalendarError::InvalidWeekday)),
     })
   }
 }

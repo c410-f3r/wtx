@@ -63,8 +63,10 @@ pub fn encode_base64_many_into_buffer<'buffer, B>(
 where
   B: CapacityUpperBound + LeaseMut<[u8]> + Truncate + TryExtend<(u8, usize)>,
 {
-  let max_encoded_len =
-    sum_slices_len(bytes).and_then(|el| base64_encoded_len(el, true)).unwrap_or_default();
+  let max_encoded_len = sum_slices_len(bytes)
+    .ok()
+    .and_then(|element| base64_encoded_len(element, true))
+    .unwrap_or_default();
   encode_into_buffer(buffer, max_encoded_len.min(B::CAPACITY_UPPER_BOUND), |slice| {
     Ok(base64_encode_many(alphabet, bytes, slice)?.len())
   })

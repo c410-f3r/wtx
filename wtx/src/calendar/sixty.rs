@@ -128,7 +128,7 @@ pub enum Sixty {
 impl Sixty {
   /// Creates a new instance from a valid `num` number.
   #[inline]
-  pub const fn from_num(num: u8) -> Result<Self, CalendarError> {
+  pub const fn from_num(num: u8) -> crate::Result<Self> {
     Ok(match num {
       0 => Self::N0,
       1 => Self::N1,
@@ -190,7 +190,7 @@ impl Sixty {
       57 => Self::N57,
       58 => Self::N58,
       59 => Self::N59,
-      _ => return Err(CalendarError::InvalidSixty { received: num }),
+      _ => return Err(crate::Error::Calendar(CalendarError::InvalidSixty { received: num })),
     })
   }
 
@@ -334,6 +334,6 @@ impl TryFrom<u8> for Sixty {
 
   #[inline]
   fn try_from(from: u8) -> Result<Self, Self::Error> {
-    Ok(Self::from_num(from)?)
+    Self::from_num(from)
   }
 }

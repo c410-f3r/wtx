@@ -1,6 +1,7 @@
 //! Simple time utilities
 
 #![expect(clippy::as_conversions, reason = "lack of const trait")]
+#![expect(clippy::should_implement_trait, reason = "operators are ambiguous thanks to integers")]
 
 mod calendar_error;
 mod instant;

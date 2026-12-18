@@ -1,45 +1,21 @@
 use crate::{
-  calendar::{Date, Datetime, Day, Month, Nanosecond, SECONDS_PER_DAY, Time, Utc, Year},
+  calendar::{Date, Datetime, DayOfYear, Nanosecond, SECONDS_PER_DAY, Time, Utc, Year},
   codec::{Decode, Encode},
   collections::ShortStrU8,
   database::{
     DatabaseError, Typed,
     client::postgres::{Postgres, PostgresDecodeWrapper, PostgresEncodeWrapper, PostgresError, Ty},
   },
-  misc::TryArithmetic as _,
+  num::TryingNum as _,
 };
 
 const PG_EPOCH: Datetime<Utc> = Datetime::new(
-  if let Ok(date) = Date::from_ymd(
-    if let Ok(year) = Year::from_num(2000) {
-      year
-    } else {
-      panic!();
-    },
-    Month::January,
-    Day::N1,
-  ) {
-    date
-  } else {
-    panic!();
-  },
+  Date::new_unchecked(Year::from_num_unchecked(2000), DayOfYear::ONE),
   Time::ZERO,
   Utc,
 );
 const PG_MIN: Datetime<Utc> = Datetime::new(
-  if let Ok(date) = Date::from_ymd(
-    if let Ok(year) = Year::from_num(-4713) {
-      year
-    } else {
-      panic!();
-    },
-    Month::January,
-    Day::N1,
-  ) {
-    date
-  } else {
-    panic!();
-  },
+  Date::new_unchecked(Year::from_num_unchecked(-4713), DayOfYear::ONE),
   Time::ZERO,
   Utc,
 );
@@ -62,9 +38,8 @@ where
         let ts_diff = epoch_seconds.wrapping_add(this_seconds);
         Datetime::from_timestamp_seconds_and_nanoseconds(
           ts_diff,
-          Nanosecond::from_num(this_nanoseconds.wrapping_mul(1_000)).map_err(crate::Error::from)?,
-        )
-        .map_err(crate::Error::from)?
+          Nanosecond::from_num(this_nanoseconds.wrapping_mul(1_000))?,
+        )?
       }
     })
   }
@@ -124,7 +99,7 @@ where
         let days_in_seconds = i64::from(SECONDS_PER_DAY).wrapping_mul(days.into());
         let timestamp =
           days_in_seconds.wrapping_add(PG_EPOCH.timestamp_seconds_and_nanoseconds().0);
-        Datetime::from_timestamp_seconds(timestamp).map_err(crate::Error::from)?.date()
+        Datetime::from_timestamp_seconds(timestamp)?.date()
       }
     })
   }
@@ -172,7 +147,12 @@ where
   }
 }
 
-test!(date, Date, Date::from_ymd(4.try_into().unwrap(), Month::January, Day::N6).unwrap());
+test!(
+  date,
+  Date,
+  Date::from_ymd(4.try_into().unwrap(), crate::calendar::Month::January, crate::calendar::Day::N6)
+    .unwrap()
+);
 test!(
   datetime,
   Datetime<Utc>,

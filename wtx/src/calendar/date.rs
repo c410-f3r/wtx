@@ -63,33 +63,17 @@ pub struct Date {
 
 impl Date {
   /// Instance that refers the common era (0001-01-01).
-  pub const CE: Self = if let Ok(elem) = Self::new(Year::CE, DayOfYear::ONE) {
-    elem
-  } else {
-    panic!();
-  };
+  pub const CE: Self = Self::new_unchecked(Year::CE, DayOfYear::ONE);
   /// Instance that refers the UNIX epoch (1970-01-01).
-  pub const EPOCH: Self = if let Ok(elem) = Self::new(Year::EPOCH, DayOfYear::ONE) {
-    elem
-  } else {
-    panic!();
-  };
+  pub const EPOCH: Self = Self::new_unchecked(Year::EPOCH, DayOfYear::ONE);
   /// Instance with the maximum allowed value of `32767-12-31`
-  pub const MAX: Self = if let Ok(elem) = Self::new(Year::MAX, DayOfYear::N365) {
-    elem
-  } else {
-    panic!();
-  };
+  pub const MAX: Self = Self::new_unchecked(Year::MAX, DayOfYear::N365);
   /// Instance with the minimum allowed value of `-32767-01-01`
-  pub const MIN: Self = if let Ok(elem) = Self::new(Year::MIN, DayOfYear::ONE) {
-    elem
-  } else {
-    panic!();
-  };
+  pub const MIN: Self = Self::new_unchecked(Year::MIN, DayOfYear::ONE);
 
   /// Creates a new instance from the number of days since the common era (0001-01-01).
   #[inline]
-  pub const fn from_ce_days(cd: CeDays) -> Result<Self, CalendarError> {
+  pub fn from_ce_days(cd: CeDays) -> crate::Result<Self> {
     let Some(days_plus_year) = cd.num().checked_add(u16i32(DAYS_PER_NON_LEAP_YEAR)) else {
       // SAFETY: `CeDays` has a upper bound way lower than the maximum capacity
       unsafe { unreachable_unchecked() }
@@ -103,13 +87,7 @@ impl Date {
     let years = quadcenturies
       .wrapping_mul(YEARS_PER_QUADCENTURY.cast_signed())
       .wrapping_add(quadcentury_years);
-    Self::new(
-      match Year::from_num(years) {
-        Ok(elem) => elem,
-        Err(err) => return Err(err),
-      },
-      day_of_year,
-    )
+    Self::new(Year::from_num(years)?, day_of_year)
   }
 
   /// Creates a new instance based on the string representation of the ISO-8601 specification.
@@ -127,42 +105,43 @@ impl Date {
 
   /// Constructs a new instance that automatically deals with leap years.
   #[inline]
-  pub const fn from_ymd(year: Year, month: Month, day: Day) -> Result<Self, CalendarError> {
+  pub fn from_ymd(year: Year, month: Month, day: Day) -> crate::Result<Self> {
     if day.num() > month.days(year) {
-      return Err(CalendarError::InvalidDayOfTheMonth);
+      return Err(CalendarError::InvalidDayOfTheMonth.into());
     }
     #[expect(clippy::indexing_slicing, reason = "zero or one are valid indices for a 2 len array")]
     let months_year = &DAYS_OF_MONTHS[boolusize(year.is_leap_year())];
     #[expect(clippy::indexing_slicing, reason = "month only goes up to 12")]
     let month_days = months_year[u8usize(month.num()).wrapping_sub(1)];
-    let day_of_year = match DayOfYear::from_num(month_days.wrapping_add(u8u16(day.num()))) {
-      Ok(elem) => elem,
-      Err(err) => return Err(err),
-    };
-    Self::new(year, day_of_year)
+    Self::new(year, DayOfYear::from_num(month_days.wrapping_add(u8u16(day.num())))?)
   }
 
   /// Constructs a new instance that automatically deals with leap years.
   #[inline]
-  pub const fn new(year: Year, day_of_year: DayOfYear) -> Result<Self, CalendarError> {
+  pub const fn new(year: Year, day_of_year: DayOfYear) -> crate::Result<Self> {
     let is_leap_year = year.is_leap_year();
     if !is_leap_year && day_of_year.num() == DayOfYear::N366.num() {
-      return Err(CalendarError::InvalidDayOfTheYearInNonLeapYear);
+      return Err(crate::Error::Calendar(CalendarError::InvalidDayOfTheYearInNonLeapYear));
     }
-    let params = day_of_year.num();
-    Ok(Self { year, params })
+    Ok(Self::new_unchecked(year, day_of_year))
+  }
+
+  // FIXME(STABLE): Remove when constants are supported
+  #[inline]
+  pub(crate) const fn new_unchecked(year: Year, day_of_year: DayOfYear) -> Self {
+    Self { year, params: day_of_year.num() }
   }
 
   /// Adds the number of whole days in the given `duration` to the current date.
   #[expect(clippy::arithmetic_side_effects, reason = "divisor is constant")]
   #[inline]
-  pub const fn add(self, duration: IDuration) -> Result<Self, CalendarError> {
+  pub fn add(self, duration: IDuration) -> crate::Result<Self> {
     if duration.is_zero() {
       return Ok(self);
     }
     let days = duration.seconds() / u32i64(SECONDS_PER_DAY);
     if days < i32i64(i32::MIN) || days > i32i64(i32::MAX) {
-      return Err(CalendarError::ArithmeticOverflow);
+      return Err(CalendarError::ArithmeticOverflow.into());
     }
     self.add_days(days as i32)
   }
@@ -188,7 +167,7 @@ impl Date {
   //
   // Credits to https://jhpratt.dev/blog/optimizing-with-novel-calendrical-algorithms.
   #[inline]
-  pub const fn day(self) -> Day {
+  pub fn day(self) -> Day {
     let (day_of_year, month_helper, _) = self.month_params();
     let days_in_preceding_months = u8u32(month_helper).wrapping_mul(3917).wrapping_sub(3866) >> 7;
     let rslt = day_of_year.wrapping_sub(days_in_preceding_months) as u8;
@@ -202,12 +181,7 @@ impl Date {
   /// Day of the year.
   #[inline]
   pub const fn day_of_year(self) -> DayOfYear {
-    match DayOfYear::from_num(self.params & 0b1_1111_1111) {
-      Ok(el) => el,
-      // SAFETY: all methods that create an instance only accept `DOY`, as such, the
-      //         corresponding bits will never be out of bounds.
-      Err(_) => unsafe { unreachable_unchecked() },
-    }
+    DayOfYear::from_num_unchecked(self.params & 0b1_1111_1111)
   }
 
   /// String representation
@@ -224,7 +198,7 @@ impl Date {
 
   /// Month of the year
   #[inline]
-  pub const fn month(self) -> Month {
+  pub fn month(self) -> Month {
     let (_, month_helper, month_surplus) = self.month_params();
     let rslt = month_helper.wrapping_add(month_surplus);
     match Month::from_num(rslt) {
@@ -240,10 +214,10 @@ impl Date {
     reason = "the number of days will never reach `i64::MAX`"
   )]
   #[inline]
-  pub const fn sub(self, duration: IDuration) -> Result<Self, CalendarError> {
+  pub fn sub(self, duration: IDuration) -> crate::Result<Self> {
     let days = -duration.days();
     if days < i32i64(i32::MIN) || days > i32i64(i32::MAX) {
-      return Err(CalendarError::ArithmeticOverflow);
+      return Err(CalendarError::ArithmeticOverflow.into());
     }
     self.add_days(days as i32)
   }
@@ -268,7 +242,7 @@ impl Date {
     self.year
   }
 
-  pub(crate) const fn add_days(self, days: i32) -> Result<Self, CalendarError> {
+  pub(crate) fn add_days(self, days: i32) -> crate::Result<Self> {
     let this_year = self.year().num();
     let this_quadcenturies = this_year.div_euclid(YEARS_PER_QUADCENTURY.cast_signed());
     let this_quadcentury_years = this_year.rem_euclid(YEARS_PER_QUADCENTURY.cast_signed());
@@ -279,7 +253,7 @@ impl Date {
     };
 
     let Some(sum_days) = this_quadcentury_days.checked_add(days) else {
-      return Err(CalendarError::ArithmeticOverflow);
+      return Err(CalendarError::ArithmeticOverflow.into());
     };
     let sum_quadcenturies = sum_days.div_euclid(DAYS_PER_QUADCENTURY.cast_signed()) as i16;
     let sum_quadcentury_days = sum_days.rem_euclid(DAYS_PER_QUADCENTURY.cast_signed());
@@ -294,16 +268,16 @@ impl Date {
         .wrapping_add(sum_quadcenturies)
         .checked_mul(YEARS_PER_QUADCENTURY.cast_signed());
       let Some(lhs) = lhs_opt else {
-        return Err(CalendarError::ArithmeticOverflow);
+        return Err(CalendarError::ArithmeticOverflow.into());
       };
       let Some(rslt) = lhs.checked_add(sum_quadcentury_years) else {
-        return Err(CalendarError::ArithmeticOverflow);
+        return Err(CalendarError::ArithmeticOverflow.into());
       };
       rslt
     };
     let year = match Year::from_num(year_num) {
       Ok(elem) => elem,
-      Err(_err) => return Err(CalendarError::ArithmeticOverflow),
+      Err(_err) => return Err(CalendarError::ArithmeticOverflow.into()),
     };
     Ok(match Self::new(year, day_of_year) {
       Ok(elem) => elem,
@@ -410,7 +384,7 @@ const fn days_from_quadcentury_years(years: i16, day_of_year: u16) -> Option<i32
   clippy::indexing_slicing,
   reason = "days / DAYS_PER_NON_LEAP_YEAR_U16 will never be greater than 400"
 )]
-const fn years_from_quadcentury_days(days: i32) -> Option<(i16, DayOfYear)> {
+fn years_from_quadcentury_days(days: i32) -> Option<(i16, DayOfYear)> {
   if days > DAYS_PER_QUADCENTURY.cast_signed() {
     return None;
   }

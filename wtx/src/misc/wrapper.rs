@@ -41,7 +41,7 @@ mod serde {
   use core::{cell::RefCell, fmt::Display};
   use serde::{Serialize, Serializer, ser::Error as _};
 
-  impl<ELEM, ERR, T> Serialize for Wrapper<Wrapper<T>>
+  impl<ELEM, ERR, T> Serialize for Wrapper<(T,)>
   where
     ERR: Display,
     T: Clone + Iterator<Item = Result<ELEM, ERR>>,

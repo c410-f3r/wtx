@@ -124,7 +124,7 @@ impl<C> CvPolicy<C> {
 
   /// Overwrites the validation time.
   #[inline]
-  pub const fn set_validation_time(&mut self, value: Datetime<Utc>) {
+  pub fn set_validation_time(&mut self, value: Datetime<Utc>) {
     self.validation_time = value.trunc_to_seconds();
   }
 

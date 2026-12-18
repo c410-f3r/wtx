@@ -70,7 +70,7 @@ pub enum Day {
 impl Day {
   /// Creates a new instance from a valid `num` number.
   #[inline]
-  pub const fn from_num(num: u8) -> Result<Self, CalendarError> {
+  pub const fn from_num(num: u8) -> crate::Result<Self> {
     Ok(match num {
       1 => Self::N1,
       2 => Self::N2,
@@ -103,7 +103,7 @@ impl Day {
       29 => Self::N29,
       30 => Self::N30,
       31 => Self::N31,
-      _ => return Err(CalendarError::InvalidMonthDay { received: num }),
+      _ => return Err(crate::Error::Calendar(CalendarError::InvalidMonthDay { received: num })),
     })
   }
 
@@ -189,6 +189,6 @@ impl TryFrom<u8> for Day {
 
   #[inline]
   fn try_from(from: u8) -> Result<Self, Self::Error> {
-    Ok(Self::from_num(from)?)
+    Self::from_num(from)
   }
 }

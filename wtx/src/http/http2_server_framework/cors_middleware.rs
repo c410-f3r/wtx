@@ -3,7 +3,7 @@
 use crate::{
   collections::{ShortBoxStrU8, VectorU8, VectorUsize},
   http::{
-    Header, Headers, HttpError, KnownHeaderName, Method, MsgBufferString, Request, Response,
+    Header, HeaderNameStatic, Headers, HttpError, Method, MsgBufferString, Request, Response,
     StatusCode,
     http2_server_framework::{Http2ServerFrameworkError, Middleware},
   },
@@ -197,7 +197,7 @@ impl CorsMiddleware {
   fn apply_allow_credentials(allow_credentials: bool, headers: &mut Headers) -> crate::Result<()> {
     if allow_credentials {
       headers.push(Header::from_name_and_value(
-        KnownHeaderName::AccessControlAllowCredentials.into(),
+        HeaderNameStatic::ACCESS_CONTROL_ALLOW_CREDENTIALS.str(),
         "true",
       ))?;
     }
@@ -207,7 +207,7 @@ impl CorsMiddleware {
   fn apply_allow_headers(allow_headers: &str, headers: &mut Headers) -> crate::Result<()> {
     if !allow_headers.is_empty() {
       headers.push(Header::from_name_and_value(
-        KnownHeaderName::AccessControlAllowHeaders.into(),
+        HeaderNameStatic::ACCESS_CONTROL_ALLOW_HEADERS.str(),
         allow_headers,
       ))?;
     }
@@ -220,14 +220,14 @@ impl CorsMiddleware {
   ) -> crate::Result<()> {
     if *is_wildcard {
       headers.push(Header::from_name_and_value(
-        KnownHeaderName::AccessControlAllowMethods.into(),
+        HeaderNameStatic::ACCESS_CONTROL_ALLOW_METHODS.str(),
         "*",
       ))?;
       return Ok(());
     }
     if !specifics.is_empty() {
       headers.push_from_iter(Header::from_name_and_value(
-        KnownHeaderName::AccessControlAllowMethods.into(),
+        HeaderNameStatic::ACCESS_CONTROL_ALLOW_METHODS.str(),
         Intersperse::new(
           specifics.iter().map(|el| {
             let [name, _] = el.strings().custom;
@@ -247,7 +247,7 @@ impl CorsMiddleware {
     headers: &mut Headers,
   ) -> crate::Result<()> {
     headers.push(Header::from_name_and_value(
-      KnownHeaderName::AccessControlAllowOrigin.into(),
+      HeaderNameStatic::ACCESS_CONTROL_ALLOW_ORIGIN.str(),
       origin,
     ))?;
     if apply_vary {
@@ -262,14 +262,14 @@ impl CorsMiddleware {
   ) -> crate::Result<()> {
     if *is_wildcard {
       headers.push(Header::from_name_and_value(
-        KnownHeaderName::AccessControlExposeHeaders.into(),
+        HeaderNameStatic::ACCESS_CONTROL_EXPOSE_HEADERS.str(),
         "*",
       ))?;
       return Ok(());
     }
     if !specifics.is_empty() {
       headers.push_from_iter(Header::from_name_and_value(
-        KnownHeaderName::AccessControlExposeHeaders.into(),
+        HeaderNameStatic::ACCESS_CONTROL_EXPOSE_HEADERS.str(),
         Intersperse::new(specifics.iter().map(ShortBoxStrU8::as_str), || ","),
       ))?;
       return Ok(());
@@ -280,7 +280,7 @@ impl CorsMiddleware {
   fn apply_max_age(max_age: Option<u32>, headers: &mut Headers) -> crate::Result<()> {
     if let Some(elem) = max_age {
       headers.push_from_fmt(Header::from_name_and_value(
-        KnownHeaderName::AccessControlMaxAge.into(),
+        HeaderNameStatic::ACCESS_CONTROL_MAX_AGE.str(),
         format_args!("{elem}"),
       ))?;
     }
@@ -347,14 +347,14 @@ impl CorsMiddleware {
   }
 
   fn apply_vary(headers: &mut Headers) -> crate::Result<()> {
-    headers.push(Header::from_name_and_value(KnownHeaderName::Vary.into(), "Origin"))?;
+    headers.push(Header::from_name_and_value(HeaderNameStatic::VARY.str(), "Origin"))?;
     Ok(())
   }
 
   fn extract_origin<'any>(
     opt: Option<Header<&'any str, &'any str>>,
   ) -> crate::Result<Header<&'any str, &'any str>> {
-    Ok(opt.ok_or(HttpError::MissingHeader(KnownHeaderName::Origin))?)
+    Ok(opt.ok_or(HttpError::MissingHeader(HeaderNameStatic::ORIGIN))?)
   }
 
   fn manage_local_params(&self) -> crate::Result<()> {
@@ -462,9 +462,9 @@ where
   ) -> Result<ControlFlow<StatusCode, ()>, E> {
     let origin_header_opt = if req.method == Method::Options {
       let [acrhead_opt, acrmed_opt, origin_opt] = req.msg_data.headers.get_by_names([
-        KnownHeaderName::AccessControlRequestHeaders.into(),
-        KnownHeaderName::AccessControlRequestMethod.into(),
-        KnownHeaderName::Origin.into(),
+        HeaderNameStatic::ACCESS_CONTROL_REQUEST_HEADERS.bytes(),
+        HeaderNameStatic::ACCESS_CONTROL_REQUEST_METHOD.bytes(),
+        HeaderNameStatic::ORIGIN.bytes(),
       ]);
       if let Some(acrm) = acrmed_opt {
         req.msg_data.body.clear();
@@ -491,7 +491,7 @@ where
       }
       origin_opt
     } else {
-      req.msg_data.headers.get_by_name(KnownHeaderName::Origin.into())
+      req.msg_data.headers.get_by_name(HeaderNameStatic::ORIGIN.bytes())
     };
     if let Some(origin_header) = origin_header_opt {
       if self.allow_origins.0 {

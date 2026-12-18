@@ -4,7 +4,7 @@ mod res_builder;
 use crate::{
   codec::nstr::nstr32,
   collections::VectorUsize,
-  http::{Header, KnownHeaderName, Mime, MsgDataMut},
+  http::{Header, HeaderNameStatic, Mime, MsgDataMut},
   misc::{Either, LeaseMut},
 };
 use core::fmt::Arguments;
@@ -85,7 +85,7 @@ where
   where
     I: Into<MsgBuilderInput<'left, 'right>>,
   {
-    self.push_header(KnownHeaderName::Accept.into(), value)?;
+    self.push_header(HeaderNameStatic::ACCEPT.str(), value)?;
     Ok(self)
   }
 
@@ -96,7 +96,7 @@ where
     I: Into<MsgBuilderInput<'left, 'right>>,
   {
     let headers = self.msg_data.headers_mut();
-    let name = KnownHeaderName::Authorization.into();
+    let name = HeaderNameStatic::AUTHORIZATION.str();
     match value.into().0 {
       Either::Left(el) => {
         headers.push_from_iter(Header::from_name_and_value(
@@ -115,7 +115,7 @@ where
   #[inline]
   pub fn content_length(&mut self, value: u32) -> crate::Result<&mut Self> {
     self.msg_data.headers_mut().push(Header::from_name_and_value(
-      KnownHeaderName::ContentLength.into(),
+      HeaderNameStatic::CONTENT_LENGTH.str(),
       nstr32(value).as_str(),
     ))?;
     Ok(self)
@@ -127,7 +127,7 @@ where
     self
       .msg_data
       .headers_mut()
-      .push(Header::from_name_and_value(KnownHeaderName::ContentType.into(), value.as_str()))?;
+      .push(Header::from_name_and_value(HeaderNameStatic::CONTENT_TYPE.str(), value.as_str()))?;
     Ok(self)
   }
 
@@ -158,11 +158,11 @@ where
     I: Into<MsgBuilderInput<'left, 'right>>,
   {
     let (_, headers, uri) = self.msg_data.parts_mut();
-    let name = KnownHeaderName::Host;
+    let name = HeaderNameStatic::HOST;
     if let Some(elem) = value {
-      self.push_header(name.into(), elem)?;
+      self.push_header(name.str(), elem)?;
     } else {
-      headers.push(Header::from_name_and_value(name.into(), uri.host()))?;
+      headers.push(Header::from_name_and_value(name.str(), uri.host()))?;
     }
     Ok(self)
   }
@@ -173,7 +173,7 @@ where
   where
     I: Into<MsgBuilderInput<'left, 'right>>,
   {
-    self.push_header(KnownHeaderName::UserAgent.into(), value)?;
+    self.push_header(HeaderNameStatic::USER_AGENT.str(), value)?;
     Ok(self)
   }
 

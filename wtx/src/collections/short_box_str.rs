@@ -15,6 +15,8 @@ use core::{
 pub type ShortBoxStrU8 = ShortBoxStr<u8>;
 /// [`ShortBoxStr`] with a capacity limited by `u16`.
 pub type ShortBoxStrU16 = ShortBoxStr<u16>;
+/// [`ShortBoxStr`] with a capacity limited by `u32`.
+pub type ShortBoxStrU32 = ShortBoxStr<u32>;
 
 /// An unaligned structure that has 9~10 bytes in `x86_64`. Useful in places where a bunch of
 /// standard slices would take too much space.

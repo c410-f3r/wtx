@@ -37,7 +37,7 @@ impl Datetime<Utc> {
 
   /// Creates a new instance from a UNIX timestamp expressed in seconds.
   #[inline]
-  pub const fn from_timestamp_seconds(seconds: i64) -> Result<Self, CalendarError> {
+  pub fn from_timestamp_seconds(seconds: i64) -> crate::Result<Self> {
     Self::from_timestamp_seconds_and_nanoseconds(seconds, Nanosecond::ZERO)
   }
 
@@ -48,37 +48,22 @@ impl Datetime<Utc> {
     reason = "resulting values of divisions and modules don't extrapolate associated types"
   )]
   #[inline]
-  pub const fn from_timestamp_seconds_and_nanoseconds(
+  pub fn from_timestamp_seconds_and_nanoseconds(
     seconds: i64,
     nanosecond: Nanosecond,
-  ) -> Result<Self, CalendarError> {
+  ) -> crate::Result<Self> {
     if seconds < Self::MIN.timestamp_seconds_and_nanoseconds_utc().0
       || seconds > Self::MAX.timestamp_seconds_and_nanoseconds_utc().0
     {
-      return Err(CalendarError::InvalidTimestamp);
+      return Err(CalendarError::InvalidTimestamp.into());
     }
     let days = seconds.div_euclid(u32i64(SECONDS_PER_DAY)).wrapping_add(u32i64(EPOCH_CE_DAYS));
     let (_, hour, minute, second) = Time::hms_from_seconds(seconds);
-    let ce_days = match CeDays::from_num(days as i32) {
-      Ok(val) => val,
-      Err(err) => return Err(err),
-    };
-    let date = match Date::from_ce_days(ce_days) {
-      Ok(val) => val,
-      Err(err) => return Err(err),
-    };
-    let local_hour = match Hour::from_num(hour) {
-      Ok(val) => val,
-      Err(err) => return Err(err),
-    };
-    let local_minute = match Sixty::from_num(minute) {
-      Ok(val) => val,
-      Err(err) => return Err(err),
-    };
-    let local_second = match Sixty::from_num(second) {
-      Ok(val) => val,
-      Err(err) => return Err(err),
-    };
+    let ce_days = CeDays::from_num(days as i32)?;
+    let date = Date::from_ce_days(ce_days)?;
+    let local_hour = Hour::from_num(hour)?;
+    let local_minute = Sixty::from_num(minute)?;
+    let local_second = Sixty::from_num(second)?;
     Ok(Self::new(
       date,
       Time::from_hms_nanoseconds(local_hour, local_minute, local_second, nanosecond),
@@ -100,7 +85,7 @@ impl Datetime<Utc> {
 
   // FIXME(STABLE): Use `timestamp_seconds_and_nanoseconds` with constant traits
   #[inline]
-  const fn timestamp_seconds_and_nanoseconds_utc(self) -> (i64, Nanosecond) {
+  fn timestamp_seconds_and_nanoseconds_utc(self) -> (i64, Nanosecond) {
     let time = self.time();
     let mut rslt = i32i64(self.date().ce_days());
     rslt = rslt.wrapping_sub(u32i64(EPOCH_CE_DAYS));
@@ -143,28 +128,19 @@ where
 
   /// Computes `self + duration`, returning an error if an overflow occurred.
   #[inline]
-  pub const fn add(self, duration: IDuration) -> Result<Self, CalendarError> {
+  pub fn add(self, duration: IDuration) -> crate::Result<Self> {
     if duration.is_zero() {
       return Ok(self);
     }
-    let (time, remaining) = match self.time().overflowing_add(duration) {
-      Ok(elem) => elem,
-      Err(err) => return Err(err),
-    };
-    let rhs = match IDuration::from_seconds(remaining) {
-      Ok(elem) => elem,
-      Err(err) => return Err(err),
-    };
-    let date = match self.date().add(rhs) {
-      Ok(elem) => elem,
-      Err(err) => return Err(err),
-    };
+    let (time, remaining) = self.time().overflowing_add(duration)?;
+    let rhs = IDuration::from_seconds(remaining)?;
+    let date = self.date().add(rhs)?;
     Ok(Self::new(date, time, self.tz))
   }
 
   /// See [`Date`].
   #[inline]
-  pub const fn date(self) -> Date {
+  pub fn date(self) -> Date {
     let year_num = u16::from_be_bytes([self.data[0], self.data[1]]) ^ 0b1000_0000_0000_0000;
     let rest_num = Self::rest_num(self.data);
     let Ok(year) = Year::from_num(year_num.cast_signed()) else {
@@ -205,25 +181,16 @@ where
 
   /// Computes `self - duration`, returning an error if an underflow occurred.
   #[inline]
-  pub const fn sub(self, duration: IDuration) -> Result<Self, CalendarError> {
-    let (time, remaining) = match self.time().overflowing_sub(duration) {
-      Ok(elem) => elem,
-      Err(err) => return Err(err),
-    };
-    let rhs = match IDuration::from_seconds(remaining) {
-      Ok(elem) => elem,
-      Err(err) => return Err(err),
-    };
-    let date = match self.date().sub(rhs) {
-      Ok(elem) => elem,
-      Err(err) => return Err(err),
-    };
+  pub fn sub(self, duration: IDuration) -> crate::Result<Self> {
+    let (time, remaining) = self.time().overflowing_sub(duration)?;
+    let rhs = IDuration::from_seconds(remaining)?;
+    let date = self.date().sub(rhs)?;
     Ok(Self::new(date, time, self.tz))
   }
 
   /// See [`Time`].
   #[inline]
-  pub const fn time(self) -> Time {
+  pub fn time(self) -> Time {
     let rest_num = Self::rest_num(self.data);
     let Ok(hour) = Hour::from_num(Self::hour_bits(rest_num)) else {
       // SAFETY: `data` only stores instances created by `Hour::from_num`
@@ -258,7 +225,7 @@ where
 
   /// Returns a new instance with the internal values converted to the provided timezone.
   #[inline]
-  pub fn to_tz<NTZ>(self, tz: NTZ) -> Result<Datetime<NTZ>, CalendarError>
+  pub fn to_tz<NTZ>(self, tz: NTZ) -> crate::Result<Datetime<NTZ>>
   where
     NTZ: TimeZone,
   {
@@ -271,7 +238,7 @@ where
 
   /// Returns a new instance with the internal values converted to UTC.
   #[inline]
-  pub fn to_utc(self) -> Result<Datetime<Utc>, CalendarError> {
+  pub fn to_utc(self) -> crate::Result<Datetime<Utc>> {
     if TZ::IS_LOCAL || TZ::IS_UTC {
       Ok(Datetime::new(self.date(), self.time(), Utc))
     } else {
@@ -283,28 +250,28 @@ where
   /// Returns a new instance truncated to date precision.
   #[inline]
   #[must_use = must_use_itself_generic_doc!()]
-  pub const fn trunc_to_date(self) -> Self {
+  pub fn trunc_to_date(self) -> Self {
     Self::new(self.date(), Time::ZERO, self.tz)
   }
 
   /// Returns a new instance truncated to millisecond precision.
   #[inline]
   #[must_use = must_use_itself_generic_doc!()]
-  pub const fn trunc_to_milliseconds(self) -> Self {
+  pub fn trunc_to_milliseconds(self) -> Self {
     Self::new(self.date(), self.time().trunc_to_milliseconds(), self.tz)
   }
 
   /// Returns a new instance truncated to second precision.
   #[inline]
   #[must_use = must_use_itself_generic_doc!()]
-  pub const fn trunc_to_seconds(self) -> Self {
+  pub fn trunc_to_seconds(self) -> Self {
     Self::new(self.date(), self.time().trunc_to_seconds(), self.tz)
   }
 
   /// Returns a new instance truncated to microsecond precision.
   #[inline]
   #[must_use = must_use_itself_generic_doc!()]
-  pub const fn trunc_to_microseconds(self) -> Self {
+  pub fn trunc_to_microseconds(self) -> Self {
     Self::new(self.date(), self.time().trunc_to_microseconds(), self.tz)
   }
 

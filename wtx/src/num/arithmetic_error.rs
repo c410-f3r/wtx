@@ -1,0 +1,18 @@
+/// Try Arithmetic Error
+#[derive(Clone, Copy, Debug)]
+pub enum ArithmeticError {
+  /// The result of an addition is greater than the underlying capacity
+  AddOverflow,
+  /// Division by zero or an overflow involving signed numbers
+  DivOverflow,
+  /// The result of a multiplication is greater than the underlying capacity
+  MulOverflow,
+  /// The result of an exponentiation is greater than the underlying capacity
+  PowI32Overflow,
+  /// The result of an exponentiation is greater than the underlying capacity
+  PowU32Overflow,
+  /// Remainder by zero or an overflow involving signed numbers
+  RemOverflow,
+  /// The result of a subtraction is lesser or greater than the underlying capacity
+  SubOverflow,
+}

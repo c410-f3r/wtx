@@ -32,10 +32,10 @@ impl Instant {
   #[inline]
   pub fn now_datetime() -> crate::Result<Datetime<Utc>> {
     let timestamp = Instant::now_timestamp()?;
-    Ok(Datetime::from_timestamp_seconds_and_nanoseconds(
+    Datetime::from_timestamp_seconds_and_nanoseconds(
       timestamp.as_secs().cast_signed(),
       timestamp.subsec_nanos().try_into()?,
-    )?)
+    )
   }
 
   /// Constructor that returns the number of non-leap seconds since the UNIX epoch.

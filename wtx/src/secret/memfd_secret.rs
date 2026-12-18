@@ -2,6 +2,7 @@ use crate::{
   codec::{Base64Alphabet, base64_decode, decode_base64_into_buffer},
   collections::{FixedStr, ShortStrU8, VectorUsize},
   misc::{SensitiveBytes, unlikely_unreachable},
+  rng::CryptoRng,
   secret::SecretData,
 };
 use alloc::string::String;
@@ -172,8 +173,30 @@ impl<const N: usize> SecretData for MemFdSecretArray<N> {
   }
 
   #[inline]
+  fn from_mut_with_rng<RNG>(
+    data: &mut <Self::ReprSrc<'_> as Deref>::Target,
+    _: &mut RNG,
+  ) -> crate::Result<Self>
+  where
+    RNG: CryptoRng,
+  {
+    Self::from_mut(data)
+  }
+
+  #[inline]
   fn from_ref(data: &<Self::ReprSrc<'_> as Deref>::Target) -> crate::Result<Self> {
     Ok(Self(MemFdSecret::from_ref(data, true).ok_or(crate::Error::UnsupportedLinuxKernel)?))
+  }
+
+  #[inline]
+  fn from_ref_with_rng<RNG>(
+    data: &<Self::ReprSrc<'_> as Deref>::Target,
+    _: &mut RNG,
+  ) -> crate::Result<Self>
+  where
+    RNG: CryptoRng,
+  {
+    Self::from_ref(data)
   }
 
   #[inline]
@@ -249,11 +272,33 @@ impl<const N: usize> SecretData for MemFdSecretFixedStr<N> {
   }
 
   #[inline]
+  fn from_mut_with_rng<RNG>(
+    data: &mut <Self::ReprSrc<'_> as Deref>::Target,
+    _: &mut RNG,
+  ) -> crate::Result<Self>
+  where
+    RNG: CryptoRng,
+  {
+    Self::from_mut(data)
+  }
+
+  #[inline]
   fn from_ref(data: &<Self::ReprSrc<'_> as Deref>::Target) -> crate::Result<Self> {
     Ok(Self(
       MemFdSecret::from_ref(data.as_str().as_bytes(), true)
         .ok_or(crate::Error::UnsupportedLinuxKernel)?,
     ))
+  }
+
+  #[inline]
+  fn from_ref_with_rng<RNG>(
+    data: &<Self::ReprSrc<'_> as Deref>::Target,
+    _: &mut RNG,
+  ) -> crate::Result<Self>
+  where
+    RNG: CryptoRng,
+  {
+    Self::from_ref(data)
   }
 
   #[inline]
@@ -310,8 +355,30 @@ impl SecretData for MemFdSecretSlice {
   }
 
   #[inline]
+  fn from_mut_with_rng<RNG>(
+    data: &mut <Self::ReprSrc<'_> as Deref>::Target,
+    _: &mut RNG,
+  ) -> crate::Result<Self>
+  where
+    RNG: CryptoRng,
+  {
+    Self::from_mut(data)
+  }
+
+  #[inline]
   fn from_ref(data: &<Self::ReprSrc<'_> as Deref>::Target) -> crate::Result<Self> {
     Ok(Self(MemFdSecret::from_ref(data, true).ok_or(crate::Error::UnsupportedLinuxKernel)?))
+  }
+
+  #[inline]
+  fn from_ref_with_rng<RNG>(
+    data: &<Self::ReprSrc<'_> as Deref>::Target,
+    _: &mut RNG,
+  ) -> crate::Result<Self>
+  where
+    RNG: CryptoRng,
+  {
+    Self::from_ref(data)
   }
 
   #[inline]
@@ -364,10 +431,32 @@ impl SecretData for MemFdSecretStr {
   }
 
   #[inline]
+  fn from_mut_with_rng<RNG>(
+    data: &mut <Self::ReprSrc<'_> as Deref>::Target,
+    _: &mut RNG,
+  ) -> crate::Result<Self>
+  where
+    RNG: CryptoRng,
+  {
+    Self::from_mut(data)
+  }
+
+  #[inline]
   fn from_ref(data: &<Self::ReprSrc<'_> as Deref>::Target) -> crate::Result<Self> {
     Ok(Self(
       MemFdSecret::from_ref(data.as_bytes(), true).ok_or(crate::Error::UnsupportedLinuxKernel)?,
     ))
+  }
+
+  #[inline]
+  fn from_ref_with_rng<RNG>(
+    data: &<Self::ReprSrc<'_> as Deref>::Target,
+    _: &mut RNG,
+  ) -> crate::Result<Self>
+  where
+    RNG: CryptoRng,
+  {
+    Self::from_ref(data)
   }
 
   #[inline]

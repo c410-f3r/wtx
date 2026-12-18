@@ -15,8 +15,8 @@ where
 {
   pub(crate) fn params(self, len: L) -> Option<(L, L)> {
     Some(match self {
-      Self::Additional(elem) => (elem, len.checked_add(elem)?),
-      Self::Len(elem) => (elem.checked_sub(len)?, elem),
+      Self::Additional(elem) => (elem, len.try_add(elem).ok()?),
+      Self::Len(elem) => (elem.try_sub(len).ok()?, elem),
     })
   }
 }

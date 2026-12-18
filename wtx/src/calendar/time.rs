@@ -46,7 +46,7 @@ impl Time {
 
   /// New instance with precision in milliseconds.
   #[inline]
-  pub const fn from_hms_milliseconds(
+  pub fn from_hms_milliseconds(
     hour: Hour,
     minute: Sixty,
     second: Sixty,
@@ -68,7 +68,7 @@ impl Time {
 
   /// New instance with precision in microseconds.
   #[inline]
-  pub const fn from_hms_microseconds(
+  pub fn from_hms_microseconds(
     hour: Hour,
     minute: Sixty,
     second: Sixty,
@@ -93,13 +93,10 @@ impl Time {
 
   /// Computes `self + duration`, returning an error if an overflow occurred.
   #[inline]
-  pub const fn add(self, duration: IDuration) -> Result<Self, CalendarError> {
-    let (this, remaining) = match self.overflowing_add(duration) {
-      Ok(elem) => elem,
-      Err(err) => return Err(err),
-    };
+  pub fn add(self, duration: IDuration) -> crate::Result<Self> {
+    let (this, remaining) = self.overflowing_add(duration)?;
     if remaining != 0 {
-      return Err(CalendarError::ArithmeticOverflow);
+      return Err(CalendarError::ArithmeticOverflow.into());
     }
     Ok(this)
   }
@@ -143,7 +140,7 @@ impl Time {
   /// in the integral number of days ignored from the addition.
   #[inline]
   #[must_use = must_use_itself_generic_doc!()]
-  pub const fn overflowing_add(self, duration: IDuration) -> Result<(Self, i64), CalendarError> {
+  pub fn overflowing_add(self, duration: IDuration) -> crate::Result<(Self, i64)> {
     if duration.is_zero() {
       return Ok((self, 0));
     }
@@ -152,13 +149,13 @@ impl Time {
     let Some(mut seconds) = u32i64(self.seconds_since_midnight()).checked_add(duration.seconds())
     else {
       cold_path();
-      return Err(CalendarError::ArithmeticOverflow);
+      return Err(CalendarError::ArithmeticOverflow.into());
     };
     manage_out_of_bounds!(@one, 0, NANOSECONDS_PER_SECOND.cast_signed(), nanoseconds, seconds);
     let (day_seconds, this_hours, this_minutes, this_seconds) = Time::hms_from_seconds(seconds);
     let Some(days_in_seconds) = seconds.checked_sub(i32i64(day_seconds)) else {
       cold_path();
-      return Err(CalendarError::ArithmeticOverflow);
+      return Err(CalendarError::ArithmeticOverflow.into());
     };
     Ok((
       Self::from_hms_nanoseconds(
@@ -190,11 +187,8 @@ impl Time {
   /// Subtracts the given `duration` from the current time, returning the number of *seconds*
   /// in the integral number of days ignored from the subtraction.
   #[inline]
-  pub const fn overflowing_sub(self, duration: IDuration) -> Result<(Self, i64), CalendarError> {
-    let (time, rhs) = match self.overflowing_add(duration.neg()) {
-      Ok(elem) => elem,
-      Err(err) => return Err(err),
-    };
+  pub fn overflowing_sub(self, duration: IDuration) -> crate::Result<(Self, i64)> {
+    let (time, rhs) = self.overflowing_add(duration.neg())?;
     #[expect(clippy::arithmetic_side_effects, reason = "`rhs` will never reach `i64::MAX`")]
     Ok((time, -rhs))
   }
@@ -215,13 +209,10 @@ impl Time {
 
   /// Computes `self - duration`, returning an error if an underflow occurred.
   #[inline]
-  pub const fn sub(self, duration: IDuration) -> Result<Self, CalendarError> {
-    let (this, remaining) = match self.overflowing_sub(duration) {
-      Ok(elem) => elem,
-      Err(err) => return Err(err),
-    };
+  pub fn sub(self, duration: IDuration) -> crate::Result<Self> {
+    let (this, remaining) = self.overflowing_sub(duration)?;
     if remaining != 0 {
-      return Err(CalendarError::ArithmeticOverflow);
+      return Err(CalendarError::ArithmeticOverflow.into());
     }
     Ok(this)
   }
@@ -229,7 +220,7 @@ impl Time {
   /// Returns a new instance truncated to millisecond precision.
   #[inline]
   #[must_use = must_use_itself_generic_doc!()]
-  pub const fn trunc_to_milliseconds(self) -> Self {
+  pub fn trunc_to_milliseconds(self) -> Self {
     let mut new = self;
     new.nanosecond = new.nanosecond.to_milliseconds().to_nanoseconds();
     new
@@ -247,7 +238,7 @@ impl Time {
   /// Returns a new instance truncated to microsecond precision.
   #[inline]
   #[must_use = must_use_itself_generic_doc!()]
-  pub const fn trunc_to_microseconds(self) -> Self {
+  pub fn trunc_to_microseconds(self) -> Self {
     let mut new = self;
     new.nanosecond = new.nanosecond.to_microseconds().to_nanoseconds();
     new

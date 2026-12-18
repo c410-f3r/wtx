@@ -13,9 +13,9 @@ impl Microsecond {
 
   /// Creates a new instance from a valid `num` number.
   #[inline]
-  pub const fn from_num(num: u32) -> Result<Self, CalendarError> {
+  pub const fn from_num(num: u32) -> crate::Result<Self> {
     if num > 999_999 {
-      return Err(CalendarError::InvalidMicrosecond { received: num });
+      return Err(crate::Error::Calendar(CalendarError::InvalidMicrosecond { received: num }));
     }
     Ok(Self(num))
   }
@@ -26,7 +26,7 @@ impl Microsecond {
     self.0
   }
 
-  pub(crate) const fn to_nanoseconds(self) -> Nanosecond {
+  pub(crate) fn to_nanoseconds(self) -> Nanosecond {
     match Nanosecond::from_num(self.0.wrapping_mul(NANOSECONDS_PER_MICROSECOND)) {
       Ok(elem) => elem,
       // SAFETY: 999_999 * 1000 will never overflow the maximum allowed value of a nanosecond
@@ -40,6 +40,6 @@ impl TryFrom<u32> for Microsecond {
 
   #[inline]
   fn try_from(from: u32) -> Result<Self, Self::Error> {
-    Ok(Self::from_num(from)?)
+    Self::from_num(from)
   }
 }

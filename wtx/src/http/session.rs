@@ -2,6 +2,7 @@ mod remember_me;
 #[cfg(feature = "database")]
 mod session_custom_state;
 mod session_error;
+mod session_error_type;
 mod session_manager;
 mod session_manager_builder;
 #[cfg(feature = "http2-server-framework")]
@@ -13,6 +14,7 @@ pub use remember_me::RememberMe;
 #[cfg(feature = "database")]
 pub use session_custom_state::SessionCustomState;
 pub use session_error::SessionError;
+pub use session_error_type::SessionErrorType;
 pub use session_manager::*;
 pub use session_manager_builder::SessionManagerBuilder;
 #[cfg(feature = "http2-server-framework")]

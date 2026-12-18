@@ -53,6 +53,7 @@ where
     let iter = values.into_iter();
     let name_len: u32 = name.len().try_into()?;
     let Some(total_len_usize) = sum_slices_len(iter.clone().map(str::as_bytes))
+      .ok()
       .and_then(|el| el.checked_add(Usize::from(name_len).into_usize())?.checked_add(32))
     else {
       self.clear();

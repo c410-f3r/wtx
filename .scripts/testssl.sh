@@ -26,7 +26,7 @@ for backend in "${BACKENDS[@]}"; do
 		--userns=keep-id \
 		-v /tmp/testssl:/tmp:Z \
 		-v .certs:/tmp/certs:Z \
-		ghcr.io/testssl/testssl.sh --add-ca /tmp/certs/root-ca.crt --debug 6 --full --htmlfile /tmp/testssl.html --openssl=/usr/bin/openssl --quiet --severity HIGH --wide localhost:9000 || EXIT_CODE=$?
+		ghcr.io/testssl/testssl.sh --add-ca /tmp/certs/root-ca-cert.pem --debug 6 --full --htmlfile /tmp/testssl.html --openssl=/usr/bin/openssl --quiet --severity HIGH --wide localhost:9000 || EXIT_CODE=$?
 
 	if [ "$EXIT_CODE" -gt 10 ]; then
 		exit "$EXIT_CODE"

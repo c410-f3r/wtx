@@ -56,7 +56,7 @@ pub enum Hour {
 impl Hour {
   /// Creates a new instance from a valid `num` number.
   #[inline]
-  pub const fn from_num(num: u8) -> Result<Self, CalendarError> {
+  pub const fn from_num(num: u8) -> crate::Result<Self> {
     Ok(match num {
       0 => Self::N0,
       1 => Self::N1,
@@ -82,7 +82,7 @@ impl Hour {
       21 => Self::N21,
       22 => Self::N22,
       23 => Self::N23,
-      _ => return Err(CalendarError::InvalidHour { received: num }),
+      _ => return Err(crate::Error::Calendar(CalendarError::InvalidHour { received: num })),
     })
   }
 
@@ -154,6 +154,6 @@ impl TryFrom<u8> for Hour {
 
   #[inline]
   fn try_from(from: u8) -> Result<Self, Self::Error> {
-    Ok(Self::from_num(from)?)
+    Self::from_num(from)
   }
 }

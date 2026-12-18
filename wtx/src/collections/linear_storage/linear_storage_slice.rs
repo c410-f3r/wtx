@@ -4,7 +4,8 @@ use crate::{
     linear_storage::linear_storage_mut::LinearStorageMut,
     misc::{drop_elements, is_char_boundary},
   },
-  misc::{Lease, TryArithmetic as _, char_slice},
+  misc::{Lease, char_slice},
+  num::{Num as _, TryingNum as _, WrappingNum as _},
 };
 use core::{hint::cold_path, ptr, slice};
 

@@ -1,3 +1,5 @@
+#![expect(non_camel_case_types, reason = "resembles a primitive")]
+
 macro_rules! doc {
   (signed, $bits:literal, $points:literal) => {
     concat!(
@@ -19,14 +21,14 @@ macro_rules! doc {
   };
 }
 
-use crate::fixed_point::FixedPoint;
-use core::num::{NonZeroI64, NonZeroU64};
+use crate::fixed_decimal::FixedDecimal;
+
+#[doc = doc!(signed, 32, 2)]
+pub type id32_2 = FixedDecimal<i32, 2>;
+#[doc = doc!(unsigned, 32, 2)]
+pub type ud32_2 = FixedDecimal<u32, 2>;
 
 #[doc = doc!(signed, 64, 8)]
-pub type Id64p8 = FixedPoint<i64, 8>;
-#[doc = concat!(doc!(signed, 64, 8), " Non-zero.")]
-pub type Id64p8nz = FixedPoint<NonZeroI64, 8>;
+pub type id64_8 = FixedDecimal<i64, 8>;
 #[doc = doc!(unsigned, 64, 8)]
-pub type Ud64p8 = FixedPoint<u64, 8>;
-#[doc = concat!(doc!(unsigned, 64, 8), " Non-zero.")]
-pub type Ud64p8nz = FixedPoint<NonZeroU64, 8>;
+pub type ud64_8 = FixedDecimal<u64, 8>;

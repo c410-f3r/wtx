@@ -2,6 +2,7 @@ pub(crate) mod linear_storage_len;
 pub(crate) mod linear_storage_mut;
 pub(crate) mod linear_storage_slice;
 
+use crate::num::WrappingNum as _;
 use core::{
   mem::{MaybeUninit, needs_drop},
   slice,
@@ -53,7 +54,6 @@ pub(crate) trait LinearStorage<T> {
   /// reallocation in the underlying buffer.
   #[inline]
   fn remaining_capacity(&self) -> Self::Len {
-    use linear_storage_len::LinearStorageLen as _;
     self.cap().wrapping_sub(self.len())
   }
 
@@ -61,7 +61,6 @@ pub(crate) trait LinearStorage<T> {
   /// capacity supported by the length type.
   #[inline]
   fn remaining_capacity_max(&self) -> Self::Len {
-    use linear_storage_len::LinearStorageLen as _;
     Self::Len::UPPER_BOUND.wrapping_sub(self.len())
   }
 }

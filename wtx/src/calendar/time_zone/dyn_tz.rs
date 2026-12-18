@@ -31,9 +31,12 @@ impl DynTz {
 
   /// Constant version of [`TimeZone::from_minutes`].
   #[inline]
-  pub const fn new(minutes: i16) -> Result<Self, CalendarError> {
+  pub const fn new(minutes: i16) -> crate::Result<Self> {
     let -1439..=1439 = minutes else {
-      return Err(CalendarError::InvalidTimezoneMinutes { expected: None, received: minutes });
+      return Err(crate::Error::Calendar(CalendarError::InvalidTimezoneMinutes {
+        expected: None,
+        received: minutes,
+      }));
     };
     Ok(Self(minutes))
   }
@@ -45,7 +48,7 @@ impl TimeZone for DynTz {
 
   #[inline]
   fn from_minutes(minutes: i16) -> crate::Result<Self> {
-    Ok(Self::new(minutes)?)
+    Self::new(minutes)
   }
 
   #[expect(clippy::arithmetic_side_effects, reason = "`mph` is a constant")]

@@ -1,7 +1,8 @@
 use crate::{
   collections::{ArrayVectorU8, ArrayVectorU16},
   crypto::{Agreement, CryptoError, Kem},
-  misc::{Lease, SensitiveBytes, TryArithmetic as _},
+  misc::{Lease, SensitiveBytes},
+  num::TryingNum as _,
   rng::CryptoRng,
 };
 use core::fmt::{Debug, Formatter};

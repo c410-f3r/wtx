@@ -14,7 +14,9 @@ use crate::{
 use alloc::string::String;
 #[cfg(feature = "std")]
 use {
-  crate::database::schema_manager::misc::{group_and_migrations_from_path, parse_root_toml},
+  crate::database::schema_manager::misc::{
+    group_and_migrations_from_path, migration_path_cmp, parse_root_toml,
+  },
   std::path::Path,
 };
 
@@ -49,8 +51,7 @@ where
     &mut self,
     path: &Path,
   ) -> Result<(), <E::Database as CodecController>::Error> {
-    let (mut migration_groups, _) = parse_root_toml(path)?;
-    migration_groups.sort_unstable();
+    let (migration_groups, _) = parse_root_toml(path)?;
     for mg in migration_groups {
       self.do_validate_from_dir((&mut String::new(), &mut VectorUsize::new()), &mg).await?;
     }
@@ -106,7 +107,7 @@ where
     (buffer_cmd, buffer_db_migrations): (&mut String, &mut VectorUsize<DbMigration>),
     path: &Path,
   ) -> Result<(), <E::Database as CodecController>::Error> {
-    let opt = group_and_migrations_from_path(path, Ord::cmp);
+    let opt = group_and_migrations_from_path(path, migration_path_cmp);
     let Ok((mg, mut migrations)) = opt else { return Ok(()) };
     self.executor.migrations(buffer_cmd, &mg, buffer_db_migrations).await?;
     let mut tmp_migrations = VectorUsize::new();

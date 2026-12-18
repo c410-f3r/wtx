@@ -1,6 +1,6 @@
 use crate::{
   collections::VectorUsize,
-  http::{_HeaderNameBuffer, HeaderName, KnownHeaderName, Method, Protocol, StatusCode},
+  http::{_HeaderNameBuffer, HeaderName, HeaderNameStatic, Method, Protocol, StatusCode},
   http2::{
     Http2Error, Http2ErrorCode,
     hpack_header::{HpackHeaderBasic, HpackHeaderName},
@@ -148,7 +148,7 @@ impl HpackDecoder {
         self.header_buffers.0.extend_from_copyable_slice(dyn_name.str().as_bytes())?;
         // SAFETY: just a temporary copy of an already existing string
         let string = unsafe { str::from_utf8_unchecked(&self.header_buffers.0) };
-        (new_hhb, HeaderName::new(string), value)
+        (new_hhb, HeaderName::new_unchecked(string), value)
       } else {
         return Err(crate::Error::Http2ErrorGoAway(
           Http2ErrorCode::CompressionError,
@@ -199,7 +199,7 @@ impl HpackDecoder {
       if hhn.is_field() { (hhn, before) } else { (hhn, &[][..]) }
     };
     *data = after;
-    Ok((hhn, HeaderName::from_checked_bytes(bytes)?))
+    Ok((hhn, HeaderName::from_bytes(bytes)?))
   }
 
   fn decode_string_value<'buffer, 'data, 'rslt>(
@@ -228,7 +228,8 @@ impl HpackDecoder {
   ) -> Option<(HpackHeaderBasic, HeaderName<&str>, &str)> {
     let dyn_idx = idx.wrapping_sub(DYN_IDX_OFFSET);
     let header = dyn_headers.get_by_idx(dyn_idx)?;
-    Some((*header.misc, HeaderName::new(header.name), header.value))
+    let header_name = HeaderName::new_unchecked(header.name);
+    Some((*header.misc, header_name, header.value))
   }
 
   fn get_static(idx: u32) -> Option<(HpackHeaderBasic, HeaderName<&'static str>, &'static str)> {
@@ -247,56 +248,56 @@ impl HpackDecoder {
       12 => (HpackHeaderBasic::StatusCode(StatusCode::BadRequest), ":status", "400"),
       13 => (HpackHeaderBasic::StatusCode(StatusCode::NotFound), ":status", "404"),
       14 => (HpackHeaderBasic::StatusCode(StatusCode::InternalServerError), ":status", "500"),
-      15 => (HpackHeaderBasic::Field, KnownHeaderName::AcceptCharset.into(), ""),
-      16 => (HpackHeaderBasic::Field, KnownHeaderName::AcceptEncoding.into(), "gzip, deflate"),
-      17 => (HpackHeaderBasic::Field, KnownHeaderName::AcceptLanguage.into(), ""),
-      18 => (HpackHeaderBasic::Field, KnownHeaderName::AcceptRanges.into(), ""),
-      19 => (HpackHeaderBasic::Field, KnownHeaderName::Accept.into(), ""),
-      20 => (HpackHeaderBasic::Field, KnownHeaderName::AccessControlAllowOrigin.into(), ""),
-      21 => (HpackHeaderBasic::Field, KnownHeaderName::Age.into(), ""),
-      22 => (HpackHeaderBasic::Field, KnownHeaderName::Allow.into(), ""),
-      23 => (HpackHeaderBasic::Field, KnownHeaderName::Authorization.into(), ""),
-      24 => (HpackHeaderBasic::Field, KnownHeaderName::CacheControl.into(), ""),
-      25 => (HpackHeaderBasic::Field, KnownHeaderName::ContentDisposition.into(), ""),
-      26 => (HpackHeaderBasic::Field, KnownHeaderName::ContentEncoding.into(), ""),
-      27 => (HpackHeaderBasic::Field, KnownHeaderName::ContentLanguage.into(), ""),
-      28 => (HpackHeaderBasic::Field, KnownHeaderName::ContentLength.into(), ""),
-      29 => (HpackHeaderBasic::Field, KnownHeaderName::ContentLocation.into(), ""),
-      30 => (HpackHeaderBasic::Field, KnownHeaderName::ContentRange.into(), ""),
-      31 => (HpackHeaderBasic::Field, KnownHeaderName::ContentType.into(), ""),
-      32 => (HpackHeaderBasic::Field, KnownHeaderName::Cookie.into(), ""),
-      33 => (HpackHeaderBasic::Field, KnownHeaderName::Date.into(), ""),
-      34 => (HpackHeaderBasic::Field, KnownHeaderName::Etag.into(), ""),
-      35 => (HpackHeaderBasic::Field, KnownHeaderName::Expect.into(), ""),
-      36 => (HpackHeaderBasic::Field, KnownHeaderName::Expires.into(), ""),
-      37 => (HpackHeaderBasic::Field, KnownHeaderName::From.into(), ""),
-      38 => (HpackHeaderBasic::Field, KnownHeaderName::Host.into(), ""),
-      39 => (HpackHeaderBasic::Field, KnownHeaderName::IfMatch.into(), ""),
-      40 => (HpackHeaderBasic::Field, KnownHeaderName::IfModifiedSince.into(), ""),
-      41 => (HpackHeaderBasic::Field, KnownHeaderName::IfNoneMatch.into(), ""),
-      42 => (HpackHeaderBasic::Field, KnownHeaderName::IfRange.into(), ""),
-      43 => (HpackHeaderBasic::Field, KnownHeaderName::IfUnmodifiedSince.into(), ""),
-      44 => (HpackHeaderBasic::Field, KnownHeaderName::LastModified.into(), ""),
-      45 => (HpackHeaderBasic::Field, KnownHeaderName::Link.into(), ""),
-      46 => (HpackHeaderBasic::Field, KnownHeaderName::Location.into(), ""),
-      47 => (HpackHeaderBasic::Field, KnownHeaderName::MaxForwards.into(), ""),
-      48 => (HpackHeaderBasic::Field, KnownHeaderName::ProxyAuthenticate.into(), ""),
-      49 => (HpackHeaderBasic::Field, KnownHeaderName::ProxyAuthorization.into(), ""),
-      50 => (HpackHeaderBasic::Field, KnownHeaderName::Range.into(), ""),
-      51 => (HpackHeaderBasic::Field, KnownHeaderName::Referer.into(), ""),
-      52 => (HpackHeaderBasic::Field, KnownHeaderName::Refresh.into(), ""),
-      53 => (HpackHeaderBasic::Field, KnownHeaderName::RetryAfter.into(), ""),
-      54 => (HpackHeaderBasic::Field, KnownHeaderName::Server.into(), ""),
-      55 => (HpackHeaderBasic::Field, KnownHeaderName::SetCookie.into(), ""),
-      56 => (HpackHeaderBasic::Field, KnownHeaderName::StrictTransportSecurity.into(), ""),
-      57 => (HpackHeaderBasic::Field, KnownHeaderName::TransferEncoding.into(), ""),
-      58 => (HpackHeaderBasic::Field, KnownHeaderName::UserAgent.into(), ""),
-      59 => (HpackHeaderBasic::Field, KnownHeaderName::Vary.into(), ""),
-      60 => (HpackHeaderBasic::Field, KnownHeaderName::Via.into(), ""),
-      61 => (HpackHeaderBasic::Field, KnownHeaderName::WwwAuthenticate.into(), ""),
+      15 => (HpackHeaderBasic::Field, HeaderNameStatic::ACCEPT_CHARSET.str(), ""),
+      16 => (HpackHeaderBasic::Field, HeaderNameStatic::ACCEPT_ENCODING.str(), "gzip, deflate"),
+      17 => (HpackHeaderBasic::Field, HeaderNameStatic::ACCEPT_LANGUAGE.str(), ""),
+      18 => (HpackHeaderBasic::Field, HeaderNameStatic::ACCEPT_RANGES.str(), ""),
+      19 => (HpackHeaderBasic::Field, HeaderNameStatic::ACCEPT.str(), ""),
+      20 => (HpackHeaderBasic::Field, HeaderNameStatic::ACCESS_CONTROL_ALLOW_ORIGIN.str(), ""),
+      21 => (HpackHeaderBasic::Field, HeaderNameStatic::AGE.str(), ""),
+      22 => (HpackHeaderBasic::Field, HeaderNameStatic::ALLOW.str(), ""),
+      23 => (HpackHeaderBasic::Field, HeaderNameStatic::AUTHORIZATION.str(), ""),
+      24 => (HpackHeaderBasic::Field, HeaderNameStatic::CACHE_CONTROL.str(), ""),
+      25 => (HpackHeaderBasic::Field, HeaderNameStatic::CONTENT_DISPOSITION.str(), ""),
+      26 => (HpackHeaderBasic::Field, HeaderNameStatic::CONTENT_ENCODING.str(), ""),
+      27 => (HpackHeaderBasic::Field, HeaderNameStatic::CONTENT_LANGUAGE.str(), ""),
+      28 => (HpackHeaderBasic::Field, HeaderNameStatic::CONTENT_LENGTH.str(), ""),
+      29 => (HpackHeaderBasic::Field, HeaderNameStatic::CONTENT_LOCATION.str(), ""),
+      30 => (HpackHeaderBasic::Field, HeaderNameStatic::CONTENT_RANGE.str(), ""),
+      31 => (HpackHeaderBasic::Field, HeaderNameStatic::CONTENT_TYPE.str(), ""),
+      32 => (HpackHeaderBasic::Field, HeaderNameStatic::COOKIE.str(), ""),
+      33 => (HpackHeaderBasic::Field, HeaderNameStatic::DATE.str(), ""),
+      34 => (HpackHeaderBasic::Field, HeaderNameStatic::ETAG.str(), ""),
+      35 => (HpackHeaderBasic::Field, HeaderNameStatic::EXPECT.str(), ""),
+      36 => (HpackHeaderBasic::Field, HeaderNameStatic::EXPIRES.str(), ""),
+      37 => (HpackHeaderBasic::Field, HeaderNameStatic::FROM.str(), ""),
+      38 => (HpackHeaderBasic::Field, HeaderNameStatic::HOST.str(), ""),
+      39 => (HpackHeaderBasic::Field, HeaderNameStatic::IF_MATCH.str(), ""),
+      40 => (HpackHeaderBasic::Field, HeaderNameStatic::IF_MODIFIED_SINCE.str(), ""),
+      41 => (HpackHeaderBasic::Field, HeaderNameStatic::IF_NONE_MATCH.str(), ""),
+      42 => (HpackHeaderBasic::Field, HeaderNameStatic::IF_RANGE.str(), ""),
+      43 => (HpackHeaderBasic::Field, HeaderNameStatic::IF_UNMODIFIED_SINCE.str(), ""),
+      44 => (HpackHeaderBasic::Field, HeaderNameStatic::LAST_MODIFIED.str(), ""),
+      45 => (HpackHeaderBasic::Field, HeaderNameStatic::LINK.str(), ""),
+      46 => (HpackHeaderBasic::Field, HeaderNameStatic::LOCATION.str(), ""),
+      47 => (HpackHeaderBasic::Field, HeaderNameStatic::MAX_FORWARDS.str(), ""),
+      48 => (HpackHeaderBasic::Field, HeaderNameStatic::PROXY_AUTHENTICATE.str(), ""),
+      49 => (HpackHeaderBasic::Field, HeaderNameStatic::PROXY_AUTHORIZATION.str(), ""),
+      50 => (HpackHeaderBasic::Field, HeaderNameStatic::RANGE.str(), ""),
+      51 => (HpackHeaderBasic::Field, HeaderNameStatic::REFERER.str(), ""),
+      52 => (HpackHeaderBasic::Field, HeaderNameStatic::REFRESH.str(), ""),
+      53 => (HpackHeaderBasic::Field, HeaderNameStatic::RETRY_AFTER.str(), ""),
+      54 => (HpackHeaderBasic::Field, HeaderNameStatic::SERVER.str(), ""),
+      55 => (HpackHeaderBasic::Field, HeaderNameStatic::SET_COOKIE.str(), ""),
+      56 => (HpackHeaderBasic::Field, HeaderNameStatic::STRICT_TRANSPORT_SECURITY.str(), ""),
+      57 => (HpackHeaderBasic::Field, HeaderNameStatic::TRANSFER_ENCODING.str(), ""),
+      58 => (HpackHeaderBasic::Field, HeaderNameStatic::USER_AGENT.str(), ""),
+      59 => (HpackHeaderBasic::Field, HeaderNameStatic::VARY.str(), ""),
+      60 => (HpackHeaderBasic::Field, HeaderNameStatic::VIA.str(), ""),
+      61 => (HpackHeaderBasic::Field, HeaderNameStatic::WWW_AUTHENTICATE.str(), ""),
       _ => return None,
     };
-    Some((hhb, HeaderName::new(name), value))
+    Some((hhb, HeaderName::new_unchecked(name), value))
   }
 
   fn manage_decode(

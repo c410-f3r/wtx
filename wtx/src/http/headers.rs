@@ -1,7 +1,8 @@
 use crate::{
   collections::VectorU16,
   http::HttpError,
-  misc::{Lease, LeaseMut, SensitiveBytes, TryArithmetic as _},
+  misc::{Lease, LeaseMut, SensitiveBytes},
+  num::TryingNum as _,
 };
 use core::{
   fmt::{Arguments, Debug, Formatter},
@@ -501,14 +502,14 @@ impl<'any, V> Header<&'any str, V> {
 }
 
 // ```
-// | Header Metadata                                              |
-// | Header length | Is Sensitive | Is Trailer | Value length     |
+// | Header length | Is sensitive | Is trailer | Value length     |
 // | xxxxxx        | x            | x          | xxxxxxxxxxxxxxxx |
 // ```
 #[derive(Debug)]
 struct HeaderMetadata([u8; METADATA_LEN]);
 
 impl HeaderMetadata {
+  #[inline]
   fn from_header(header: &Header<&str, &str>) -> crate::Result<Self> {
     let name_len: u8 = header.name.len().try_into()?;
     if name_len >= 64 {
@@ -522,18 +523,22 @@ impl HeaderMetadata {
     Ok(Self([b0, b1, b2]))
   }
 
+  #[inline]
   const fn is_sensitive(&self) -> bool {
     self.0[0] & 0b0000_0010 != 0
   }
 
+  #[inline]
   const fn is_trailer(&self) -> bool {
     self.0[0] & 0b0000_0001 != 0
   }
 
+  #[inline]
   const fn name_len(&self) -> u8 {
     self.0[0] >> 2
   }
 
+  #[inline]
   const fn value_len(&self) -> u16 {
     let [_, b1, b2] = self.0;
     u16::from_be_bytes([b1, b2])
@@ -619,14 +624,14 @@ fn decode_header_mut(bytes: &mut [u8]) -> Option<(Header<&mut str, &mut str>, &m
 
 #[cfg(test)]
 mod tests {
-  use crate::http::{Header, Headers, KnownHeaderName, Trailers};
+  use crate::http::{Header, HeaderNameStatic, Headers, Trailers};
 
   #[test]
   fn pop_resets_trailer_tail_state_correctly() {
     let mut headers = Headers::new();
 
     headers
-      .push(Header::from_name_and_value(KnownHeaderName::ContentType.into(), "text/plain"))
+      .push(Header::from_name_and_value(HeaderNameStatic::CONTENT_TYPE.str(), "text/plain"))
       .unwrap();
     assert_eq!(headers.bytes_len(), 27);
     assert_eq!(headers.headers_len(), 1);
@@ -643,7 +648,7 @@ mod tests {
     assert_eq!(headers.headers_len(), 1);
     assert_eq!(headers.trailers(), Trailers::None);
 
-    let first = headers.get_by_name(<&[u8]>::from(KnownHeaderName::ContentType)).unwrap();
+    let first = headers.get_by_name(HeaderNameStatic::CONTENT_TYPE.bytes()).unwrap();
     assert!(!first.is_trailer);
   }
 }

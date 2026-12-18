@@ -1,4 +1,4 @@
-use crate::http::{KnownHeaderName, Method, Mime};
+use crate::http::{HeaderNameStatic, Method, Mime};
 
 /// Http error
 #[derive(Clone, Copy, Debug)]
@@ -14,7 +14,7 @@ pub enum HttpError {
   /// Missing Header
   MissingHeader(
     /// Expected header name
-    KnownHeaderName,
+    HeaderNameStatic,
   ),
   /// Received request does not contain a method field
   MissingRequestMethod,
@@ -34,8 +34,8 @@ pub enum HttpError {
   },
   /// Unexpected protocol
   UnexpectedProtocol,
-  /// Unknown header name.
-  UnknownHeaderNameFromBytes {
+  /// Unknown static header name.
+  UnknownStaticHeaderName {
     /// Received length
     length: u32,
   },

@@ -2,8 +2,9 @@ use crate::{
   calendar::Datetime,
   collections::{ShortBoxStrU8, SuffixGuard, VectorU16, VectorUsize},
   http::{
-    KnownHeaderName, MsgBufferString, Request, Response, SessionCsrf, SessionManager, SessionState,
-    SessionStore, StatusCode, cookie::CookieStr, http2_server_framework::Middleware,
+    Header, HeaderNameStatic, MsgBufferString, Request, Response, SessionCsrf, SessionErrorType,
+    SessionManager, SessionState, SessionStore, StatusCode, cookie::CookieStr,
+    http2_server_framework::Middleware,
   },
   misc::{Lease as _, LeaseMut},
   pool::{ResourceManager, SimplePool},
@@ -63,12 +64,12 @@ where
         break;
       }
       match header.name {
-        elem if elem == <&str>::from(KnownHeaderName::Cookie) => {
+        elem if elem == HeaderNameStatic::COOKIE.str() => {
           ph.psc = ph.psc.merge(
-            self.parse_session_cookie(&mut req.msg_data.body, header.value, session_name).await,
+            self.parse_session_cookie(&mut req.msg_data.body, header.value, session_name).await?,
           );
         }
-        elem if elem == <&str>::from(KnownHeaderName::XCsrfToken) => {
+        elem if elem == HeaderNameStatic::X_CSRF_TOKEN.str() => {
           ph.csrf = header.value.try_into().ok();
         }
         _ => {}
@@ -82,43 +83,40 @@ where
     buffer: &mut VectorUsize<u8>,
     header_value: &str,
     session_name: &str,
-  ) -> ParsedSessionCookie<CS> {
+  ) -> Result<ParsedSessionCookie<CS>, E> {
     let mut guarded = SuffixGuard::from(buffer);
     let Ok(parsed) = CookieStr::parse(guarded.inner_mut(), header_value) else {
-      return ParsedSessionCookie::Absent;
+      return Ok(ParsedSessionCookie::Absent);
     };
     let Some((_, value)) = parsed.0.values.iter().find(|(name, _)| name.as_str() == session_name)
     else {
-      return ParsedSessionCookie::Absent;
+      return Ok(ParsedSessionCookie::Absent);
     };
-    match self.validate_session(value.as_bytes()).await {
-      Ok(Some(elem)) => ParsedSessionCookie::Valid(elem),
-      _ => ParsedSessionCookie::Invalid,
-    }
-  }
-
-  async fn validate_session(&self, bytes: &[u8]) -> Result<Option<SessionState<CS>>, E> {
-    let Ok(des) = self.session_manager.decrypt_session(bytes).await else {
+    let Ok(des) = self.session_manager.decrypt_session(value.as_bytes()).await else {
       _trace!("Session cookie could not be decrypted");
-      return Ok(None);
+      return Ok(ParsedSessionCookie::Invalid);
     };
+    let now = u64::try_from(Datetime::now()?.timestamp_seconds_and_nanoseconds().0)
+      .map_err(crate::Error::from)?;
     let mut pool_guard = self.session_store.get_with_unit().await?;
     let Some(db) = pool_guard.read(des.session_key).await? else {
       _trace!("Session found in headers does not exist in database");
-      return Ok(None);
+      return Ok(if should_expire(&des, now) {
+        ParsedSessionCookie::Expired
+      } else {
+        ParsedSessionCookie::Revoked
+      });
     };
     if db.custom_state != des.custom_state || db.session_csrf != des.session_csrf {
       _trace!("Session found in headers does not match database session");
-      return Ok(None);
+      return Ok(ParsedSessionCookie::Revoked);
     }
-    let now = u64::try_from(Datetime::now()?.timestamp_seconds_and_nanoseconds().0)
-      .map_err(crate::Error::from)?;
     if should_expire(&db, now) {
       _trace!("Session found in database is expired and will be removed");
       pool_guard.delete(&db.session_key).await?;
-      return Ok(None);
+      return Ok(ParsedSessionCookie::Expired);
     }
-    Ok(Some(db))
+    Ok(ParsedSessionCookie::Valid(db))
   }
 }
 
@@ -131,10 +129,12 @@ where
   RM::Resource: SessionStore<CS, E>,
   RNG: CryptoRng,
 {
-  type Aux = ();
+  type Aux = Option<SessionErrorType>;
 
   #[inline]
-  fn aux(&self) -> Self::Aux {}
+  fn aux(&self) -> Self::Aux {
+    None
+  }
 
   /// Iterates over all headers.
   ///
@@ -144,27 +144,30 @@ where
   async fn req(
     &self,
     data: &mut D,
-    _: &mut Self::Aux,
+    mw_aux: &mut Self::Aux,
     req: &mut Request<MsgBufferString>,
   ) -> Result<ControlFlow<StatusCode, ()>, E> {
     let session_name = self.session_manager.inner.session_cookie_name().as_str();
     let ParsedHeaders { csrf, psc } = self.parse_headers(req, session_name).await?;
-    // `data` must only reflect the current request, otherwise a request without a session cookie
-    // would inherit the state established by a previous request on the same connection.
     *data.lease_mut() = None;
     match psc {
       ParsedSessionCookie::Absent => {
         let path = req.msg_data.uri.path();
         if !self.has_allowed_path(path) {
-          _trace!("Session was not found in headers b path is forbidden");
+          _trace!("Session was not found in headers and path is forbidden");
           req.clear();
           return Ok(ControlFlow::Break(StatusCode::Forbidden));
         }
         _trace!("Session was not found in headers but an allowed path succeeded");
         Ok(ControlFlow::Continue(()))
       }
-      ParsedSessionCookie::Invalid => {
-        _trace!("Invalid session cookie found, removing it");
+      ParsedSessionCookie::Expired
+      | ParsedSessionCookie::Invalid
+      | ParsedSessionCookie::Revoked => {
+        _trace!("Received session cookie is no longer usable");
+        *mw_aux = psc
+          .session_error_type()
+          .filter(|_el| self.session_manager.inner.session_error_type_hint());
         delete_session_cookie(data, req, &self.session_manager, &self.session_store).await?;
         Ok(ControlFlow::Break(StatusCode::Forbidden))
       }
@@ -186,14 +189,26 @@ where
   async fn res(
     &self,
     data: &mut D,
-    _: &mut Self::Aux,
+    mw_aux: &mut Self::Aux,
     res: Response<&mut MsgBufferString>,
   ) -> Result<ControlFlow<StatusCode, ()>, E> {
-    if let Some(elem) = data.lease()
+    if let Some(status) = *mw_aux
+      && data.lease().is_none()
+    {
+      res.msg_data.headers.push(Header::from_name_and_value(
+        HeaderNameStatic::X_SESSION_ERROR_TYPE.str(),
+        status.as_str(),
+      ))?;
+    } else if let Some(elem) = data.lease()
       && self.session_manager.needs_rotation(elem)?
-      && let mut pool_guard = self.session_store.get_with_unit().await?
-      && let Some(rotated) =
-        self.session_manager.rotate_session_cookie(elem, res.msg_data, &mut ***pool_guard).await?
+      && let Some(rotated) = self
+        .session_manager
+        .rotate_session_cookie(
+          elem,
+          res.msg_data,
+          &mut ***self.session_store.get_with_unit().await?,
+        )
+        .await?
     {
       _trace!("Session cookie has been rotated");
       *data.lease_mut() = Some(rotated);
@@ -227,7 +242,9 @@ impl<CS> Default for ParsedHeaders<CS> {
 
 enum ParsedSessionCookie<CS> {
   Absent,
+  Expired,
   Invalid,
+  Revoked,
   Valid(SessionState<CS>),
 }
 
@@ -240,9 +257,24 @@ impl<CS> ParsedSessionCookie<CS> {
   #[inline]
   fn merge(self, other: Self) -> Self {
     match (self, other) {
+      // First
       (Self::Valid(state), _) | (_, Self::Valid(state)) => Self::Valid(state),
+      // Intermediates
+      (Self::Expired, _) | (_, Self::Expired) => Self::Expired,
       (Self::Invalid, _) | (_, Self::Invalid) => Self::Invalid,
+      (Self::Revoked, _) | (_, Self::Revoked) => Self::Revoked,
+      // Last
       (Self::Absent, Self::Absent) => Self::Absent,
+    }
+  }
+
+  #[inline]
+  const fn session_error_type(&self) -> Option<SessionErrorType> {
+    match self {
+      Self::Absent | Self::Valid(..) => None,
+      Self::Expired => Some(SessionErrorType::Expired),
+      Self::Invalid => Some(SessionErrorType::Invalid),
+      Self::Revoked => Some(SessionErrorType::Revoked),
     }
   }
 }

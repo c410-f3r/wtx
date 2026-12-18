@@ -149,6 +149,24 @@ where
   Ok((mg, mapped))
 }
 
+/// Compares migration group and migration file paths by their numeric IDs.
+///
+/// Invalid paths are ordered after valid paths and rejected when loaded.
+#[cfg(feature = "std")]
+#[inline]
+pub fn migration_path_cmp(lhs: &PathBuf, rhs: &PathBuf) -> Ordering {
+  fn uid_from_path(path: &Path) -> Option<Uid> {
+    migration_name_parts(path.file_name()?.to_str()?).map(|(uid, _)| uid)
+  }
+
+  match (uid_from_path(lhs), uid_from_path(rhs)) {
+    (Some(lhs_uid), Some(rhs_uid)) => lhs_uid.cmp(&rhs_uid),
+    (Some(_), None) => Ordering::Less,
+    (None, Some(_)) => Ordering::Greater,
+    (None, None) => lhs.cmp(rhs),
+  }
+}
+
 /// All paths to directories that contain migrations and optional seeds
 #[cfg(feature = "std")]
 #[inline]
@@ -196,11 +214,23 @@ where
     }
   }
 
+  migration_groups.sort_unstable_by(migration_path_cmp);
   Ok((migration_groups, seeds))
 }
 
 pub(crate) fn calc_checksum(name: &str, sql_up: &str, sql_down: &str, uid: Uid) -> u64 {
   sip_hash((name, sql_up, sql_down, uid))
+}
+
+#[cfg(feature = "std")]
+pub(crate) fn has_sorted_and_unique_migration_paths(slice: &[PathBuf]) -> crate::Result<()> {
+  let mut iter = slice.windows(2);
+  while let Some([first, second, ..]) = iter.next() {
+    if migration_path_cmp(first, second) != Ordering::Less {
+      return Err(SchemaManagerError::DatabasesMustBeSortedAndUnique.into());
+    }
+  }
+  Ok(())
 }
 
 pub(crate) fn is_migration_divergent<DBS, S>(
@@ -244,13 +274,8 @@ fn binary_search_migration_by_uid(migrations: &[DbMigration], uid: Uid) -> Optio
 #[cfg(feature = "std")]
 fn dir_name_parts(str: &str) -> crate::Result<(String, Uid)> {
   let fun = || {
-    if !str.is_ascii() {
-      return None;
-    }
-    let mut split = str.split("__");
-    let uid = split.next()?.parse().ok()?;
-    let name = split.next()?.into();
-    Some((name, uid))
+    let (uid, name) = migration_name_parts(str)?;
+    Some((name.into(), uid))
   };
   fun().ok_or(SchemaManagerError::InvalidMigration.into())
 }
@@ -258,15 +283,21 @@ fn dir_name_parts(str: &str) -> crate::Result<(String, Uid)> {
 #[cfg(feature = "std")]
 fn migration_file_name_parts(str: &str) -> crate::Result<(String, Uid)> {
   let fun = || {
-    if !str.is_ascii() {
-      return None;
-    }
-    let mut split = str.split("__");
-    let uid = split.next()?.parse().ok()?;
-    let name = split.next()?.strip_suffix(".sql")?.into();
-    Some((name, uid))
+    let (uid, name) = migration_name_parts(str)?;
+    Some((name.strip_suffix(".sql")?.into(), uid))
   };
   fun().ok_or(SchemaManagerError::InvalidMigration.into())
+}
+
+#[cfg(feature = "std")]
+fn migration_name_parts(str: &str) -> Option<(Uid, &str)> {
+  if !str.is_ascii() {
+    return None;
+  }
+  let mut split = str.split("__");
+  let uid = split.next()?.parse().ok()?;
+  let name = split.next()?;
+  Some((uid, name))
 }
 
 #[cfg(feature = "std")]

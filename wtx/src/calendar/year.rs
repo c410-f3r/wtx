@@ -1,6 +1,6 @@
 use crate::{
   calendar::CalendarError,
-  codec::nstr::{NStr16, NumStrFmt, nstr16_fmt},
+  codec::nstr::{NStr16, NStrBuilder},
   misc::AsciiGraphic,
 };
 
@@ -21,11 +21,18 @@ impl Year {
 
   /// Creates a new instance from a valid `num` number.
   #[inline]
-  pub const fn from_num(num: i16) -> Result<Self, CalendarError> {
+  pub const fn from_num(num: i16) -> crate::Result<Self> {
     if num < Self::MIN.num() || num > Self::MAX.num() {
-      return Err(CalendarError::InvalidYear { received: num });
+      return Err(crate::Error::Calendar(CalendarError::InvalidYear { received: num }));
     }
     Ok(Self(num))
+  }
+
+  // FIXME(STABLE): Remove when constants are supported
+  #[cfg(feature = "postgres")]
+  #[inline]
+  pub(crate) const fn from_num_unchecked(num: i16) -> Self {
+    Self(num)
   }
 
   /// If this instance has an additional day.
@@ -52,7 +59,7 @@ impl Year {
   /// String representation
   #[inline]
   pub fn num_str(self) -> NStr16 {
-    nstr16_fmt(self.0, NumStrFmt::new().pad(AsciiGraphic::ZERO, 4))
+    NStrBuilder::new().pad(AsciiGraphic::ZERO, 4).build(self.0)
   }
 }
 
@@ -61,6 +68,6 @@ impl TryFrom<i16> for Year {
 
   #[inline]
   fn try_from(from: i16) -> Result<Self, Self::Error> {
-    Ok(Self::from_num(from)?)
+    Self::from_num(from)
   }
 }

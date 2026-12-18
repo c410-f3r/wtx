@@ -6,7 +6,7 @@ use crate::{
   collections::{Clear, VectorUsize},
   grpc::serialize,
   http::{
-    Header, Headers, HttpClient, KnownHeaderName, MsgBuffer, MsgBufferString, MsgDataMut as _,
+    Header, HeaderNameStatic, Headers, HttpClient, MsgBuffer, MsgBufferString, MsgDataMut as _,
     ReqBuilder, Response, WTX_USER_AGENT,
   },
   misc::Lease,
@@ -68,11 +68,11 @@ where
   fn push_headers(headers: &mut Headers) -> crate::Result<()> {
     headers.push_from_iter_many([
       Header::from_name_and_value(
-        KnownHeaderName::ContentType.into(),
+        HeaderNameStatic::CONTENT_TYPE.str(),
         ["application/grpc"].into_iter(),
       ),
-      Header::from_name_and_value(KnownHeaderName::Te.into(), ["trailers"].into_iter()),
-      Header::from_name_and_value(KnownHeaderName::UserAgent.into(), [WTX_USER_AGENT].into_iter()),
+      Header::from_name_and_value(HeaderNameStatic::TE.str(), ["trailers"].into_iter()),
+      Header::from_name_and_value(HeaderNameStatic::USER_AGENT.str(), [WTX_USER_AGENT].into_iter()),
     ])?;
     Ok(())
   }

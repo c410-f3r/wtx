@@ -11,7 +11,8 @@ use crate::{
     ArrayStrError, ArrayVectorError, BlocksDequeError, DequeueError, DynVectorError, FixedStrError,
     ShortBoxStrU16, ShortStrU8, VectorError,
   },
-  misc::{ArithmeticError, AsciiError},
+  misc::AsciiError,
+  num::ArithmeticError,
 };
 #[allow(unused_imports, reason = "Depends on the selection of features")]
 use alloc::boxed::Box;

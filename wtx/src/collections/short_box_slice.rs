@@ -20,6 +20,8 @@ use core::{
 pub type ShortBoxSliceU8<T> = ShortBoxSlice<u8, T>;
 /// [`ShortBoxSlice`] with a capacity limited by `u16`.
 pub type ShortBoxSliceU16<T> = ShortBoxSlice<u16, T>;
+/// [`ShortBoxSlice`] with a capacity limited by `u32`.
+pub type ShortBoxSliceU32<T> = ShortBoxSlice<u32, T>;
 
 /// An unaligned structure that has 9~10 bytes in `x86_64`. Useful in places where a bunch of
 /// standard slices would take too much space.
@@ -37,7 +39,7 @@ impl<L, T> ShortBoxSlice<L, T>
 where
   L: LinearStorageLen,
 {
-  const CHECK_LEN: () = { assert!(L::BYTES <= 2) };
+  const CHECK_LEN: () = { assert!(L::BYTES_LEN <= 4) };
 
   /// Throws an error if the length is greater than the chosen capacity.
   #[inline]

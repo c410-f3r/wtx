@@ -159,7 +159,7 @@ mod ecdsa {
 
     #[inline]
     fn validate(msg: &[u8], pk: &[u8], so: &SigningOutput<&[u8]>) -> crate::Result<()> {
-      validate_signature(&ED25519, CryptoError::EcdsaSignatureError, msg, pk, so.signature())
+      validate_signature(&ED25519, CryptoError::Ed25519SignatureError, msg, pk, so.signature())
     }
   }
 }

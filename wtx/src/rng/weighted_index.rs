@@ -1,6 +1,7 @@
 use crate::{
   collections::{Clear, SingleTypeStorage, TryExtend},
-  misc::{Lease, TryArithmetic},
+  misc::Lease,
+  num::TryingNum,
   rng::{FromRng, Rng},
 };
 
@@ -18,7 +19,7 @@ where
 impl<B, E> WeightedIndex<B>
 where
   B: Clear + Lease<[E]> + SingleTypeStorage<Item = E> + TryExtend<[E; 1]>,
-  E: Clone + From<u8> + PartialOrd + TryArithmetic<Output = E>,
+  E: Clone + From<u8> + PartialOrd + TryingNum,
 {
   /// Creates a new instance with the given buffer and weights.
   ///
@@ -59,8 +60,8 @@ where
   {
     let buffer = self.buffer.lease();
     let len = buffer.len();
-    let sum = self.sum.clone();
-    let Some(random) = rng.pick_from_range(E::from(0u8)..sum) else {
+    let sum = self.sum;
+    let Some(random) = rng.pick_from_range(E::ZERO..sum) else {
       if buffer.is_empty() {
         return None;
       }
@@ -82,7 +83,7 @@ where
         return Err(crate::Error::InvalidWeight);
       }
       *sum = sum.try_add(elem)?;
-      buffer.try_extend([sum.clone()])?;
+      buffer.try_extend([*sum])?;
     }
     Ok(())
   }
