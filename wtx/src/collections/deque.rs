@@ -362,13 +362,13 @@ where
   /// Returns the last element.
   #[inline]
   pub fn last(&self) -> Option<&T> {
-    self.get(self.len().checked_sub(L::ONE)?)
+    self.get(self.len().try_sub(L::ONE).ok()?)
   }
 
   /// Returns the last mutable element.
   #[inline]
   pub fn last_mut(&mut self) -> Option<&mut T> {
-    self.get_mut(self.len().checked_sub(L::ONE)?)
+    self.get_mut(self.len().try_sub(L::ONE).ok()?)
   }
 
   /// Returns the number of elements.
@@ -388,7 +388,7 @@ where
   /// ```
   #[inline]
   pub fn pop_back(&mut self) -> Option<T> {
-    let new_len = self.data.len().checked_sub(L::ONE)?;
+    let new_len = self.data.len().try_sub(L::ONE).ok()?;
     let idx = wrap_add_idx(self.data.cap(), self.head, new_len);
     // SAFETY: is within bounds
     unsafe {
@@ -411,7 +411,7 @@ where
   /// ```
   #[inline]
   pub fn pop_front(&mut self) -> Option<T> {
-    let new_len = self.data.len().checked_sub(L::ONE)?;
+    let new_len = self.data.len().try_sub(L::ONE).ok()?;
     let prev_head = self.head;
     self.head = wrap_add_idx(self.data.cap(), prev_head, L::ONE);
     // SAFETY: is within bounds
@@ -574,7 +574,7 @@ where
     B: TryExtend<[T; 1]>,
   {
     let len = self.data.len();
-    let diff = if let Some(elem) = len.checked_sub(new_len)
+    let diff = if let Ok(elem) = len.try_sub(new_len)
       && elem > L::ZERO
     {
       elem

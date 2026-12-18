@@ -4,7 +4,7 @@
 
 use wtx::{
   collections::VectorUsize,
-  http::{HeaderName, KnownHeaderName, Method, Protocol, Version, cookie::CookieStr},
+  http::{HeaderNameStr, Method, Protocol, Version, cookie::CookieStr},
   misc::from_utf8_basic,
 };
 
@@ -14,8 +14,7 @@ libfuzzer_sys::fuzz_target!(|data: &[u8]| {
     let _rslt0 = Method::from_canonical_bytes(data);
     let _rslt1 = Protocol::from_canonical_bytes(data);
     let _rslt2 = Version::try_from(data);
-    let _rslt3 = KnownHeaderName::try_from(data);
-    let _rslt4 = HeaderName::from_checked_bytes(data);
+    let _rslt4 = HeaderNameStr::from_bytes(data);
   }
 
   // Cookie

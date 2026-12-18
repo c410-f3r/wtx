@@ -7,10 +7,10 @@ macro_rules! do_get {
 
     let head = data.head();
     let cap = data.cap();
-    let physical_begin = head.wrapping_add(relative_offset).checked_rem(cap);
+    let physical_begin = head.wrapping_add(relative_offset).try_rem(cap);
 
     $block {
-      data: if let Some(elem) = physical_begin {
+      data: if let Ok(elem) = physical_begin {
         // SAFETY: `metadata` is always constructed with valid indices
         let pointer = unsafe { data.$ptr().add(elem.usize()) };
         // SAFETY: same as above

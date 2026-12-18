@@ -159,8 +159,7 @@ where
   fn reserve(&mut self, additional: Self::Len) -> crate::Result<()> {
     let cap = self.cap();
     let len = self.len;
-    let required =
-      len.checked_add(additional).ok_or_else(|| reserve_overflow_err(additional, len))?;
+    let required = len.try_add(additional).map_err(|_err| reserve_overflow_err(additional, len))?;
     if required <= cap {
       return Ok(());
     }
@@ -179,8 +178,7 @@ where
   fn reserve_exact(&mut self, additional: Self::Len) -> crate::Result<()> {
     let cap = self.cap();
     let len = self.len;
-    let required =
-      len.checked_add(additional).ok_or_else(|| reserve_overflow_err(additional, len))?;
+    let required = len.try_add(additional).map_err(|_err| reserve_overflow_err(additional, len))?;
     if required <= cap {
       return Ok(());
     }

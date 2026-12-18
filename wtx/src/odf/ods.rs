@@ -11,7 +11,7 @@ mod tests;
 use crate::{
   calendar::{CalendarToken, Date, Datetime, Time, Utc},
   collections::{CsrRowBuilderU32, CsrU32, DynStrU8, DynVectorU8, VectorUsize},
-  fixed_point::IPpm32,
+  fixed_decimal::IPpm32,
 };
 use alloc::{borrow::Cow, vec::Vec};
 pub use cell_data::CellData;

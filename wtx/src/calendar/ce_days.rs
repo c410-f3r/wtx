@@ -12,9 +12,9 @@ impl CeDays {
 
   /// Creates a new instance from a valid `num` number.
   #[inline]
-  pub const fn from_num(num: i32) -> Result<Self, CalendarError> {
+  pub const fn from_num(num: i32) -> crate::Result<Self> {
     if num < Date::MIN.ce_days() || num > Date::MAX.ce_days() {
-      return Err(CalendarError::InvalidCeDays { received: num });
+      return Err(crate::Error::Calendar(CalendarError::InvalidCeDays { received: num }));
     }
     Ok(Self(num))
   }
@@ -31,6 +31,6 @@ impl TryFrom<i32> for CeDays {
 
   #[inline]
   fn try_from(from: i32) -> Result<Self, Self::Error> {
-    Ok(Self::from_num(from)?)
+    Self::from_num(from)
   }
 }

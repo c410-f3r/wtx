@@ -188,7 +188,7 @@ where
   if let [piece] = from {
     return base64_encode_inner::<A>(piece, to);
   }
-  let Some(len) = sum_slices_len(from).and_then(|el| base64_encoded_len(el, A::PAD.is_some()))
+  let Some(len) = sum_slices_len(from).ok().and_then(|el| base64_encoded_len(el, A::PAD.is_some()))
   else {
     return Err(Base64Error::EncodingLengthOverflow.into());
   };

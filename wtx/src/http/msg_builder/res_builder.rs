@@ -1,4 +1,6 @@
-use crate::http::{KnownHeaderName, MsgBuilder, MsgBuilderInput, MsgDataMut, Response, StatusCode};
+use crate::http::{
+  HeaderNameStatic, MsgBuilder, MsgBuilderInput, MsgDataMut, Response, StatusCode,
+};
 use core::ops::{Deref, DerefMut};
 
 /// Response builder
@@ -67,7 +69,7 @@ where
   where
     I: Into<MsgBuilderInput<'left, 'right>>,
   {
-    self.msg_builder.push_header(KnownHeaderName::Location.into(), uri)?;
+    self.msg_builder.push_header(HeaderNameStatic::LOCATION.str(), uri)?;
     Ok(self)
   }
 
@@ -77,7 +79,7 @@ where
   where
     I: Into<MsgBuilderInput<'left, 'right>>,
   {
-    self.msg_builder.push_header(KnownHeaderName::SetCookie.into(), cookie)?;
+    self.msg_builder.push_header(HeaderNameStatic::SET_COOKIE.str(), cookie)?;
     Ok(self)
   }
 
@@ -87,7 +89,7 @@ where
   where
     I: Into<MsgBuilderInput<'left, 'right>>,
   {
-    self.msg_builder.push_header(KnownHeaderName::CacheControl.into(), policy)?;
+    self.msg_builder.push_header(HeaderNameStatic::CACHE_CONTROL.str(), policy)?;
     Ok(self)
   }
 }

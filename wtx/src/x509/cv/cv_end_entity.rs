@@ -50,11 +50,8 @@ impl<'any> CvEndEntity<&'any [u8]> {
   /// Matches `sn` with [`SubjectAlternativeName`] if it exists, otherwise tries to match `sn`
   /// with the common name.
   #[inline]
-  pub fn validate_subject_name<'sn>(
-    &self,
-    sn_iter: impl IntoIterator<Item = ServerName<&'sn [u8]>>,
-  ) -> crate::Result<()> {
-    let Some(sn) = sn_iter.into_iter().next() else {
+  pub fn validate_subject_name(&self, sn_opt: Option<ServerName<&[u8]>>) -> crate::Result<()> {
+    let Some(sn) = sn_opt else {
       return Ok(());
     };
     let ip_buffer = &mut [0; 16];

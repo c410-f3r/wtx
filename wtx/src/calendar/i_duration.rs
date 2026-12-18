@@ -18,27 +18,26 @@ pub struct IDuration {
 
 impl IDuration {
   /// Instance with the minimum allowed value.
-  pub const MIN: Self =
-    if let Ok(el) = Self::new(i64::MIN + 1, -999_999_999) { el } else { panic!() };
+  pub const MIN: Self = Self::new_unchecked(i64::MIN + 1, -999_999_999);
   /// Instance with the maximum allowed value.
-  pub const MAX: Self = if let Ok(el) = Self::new(i64::MAX, 999_999_999) { el } else { panic!() };
+  pub const MAX: Self = Self::new_unchecked(i64::MAX, 999_999_999);
   /// Instance without intervals.
-  pub const ZERO: Self = if let Ok(el) = Self::new(0, 0) { el } else { panic!() };
+  pub const ZERO: Self = Self::new_unchecked(0, 0);
 
   /// Creates a new instance from the specified number of days.
   #[inline]
-  pub const fn from_days(days: i64) -> Result<Self, CalendarError> {
+  pub const fn from_days(days: i64) -> crate::Result<Self> {
     let Some(seconds) = days.checked_mul(u32i64(SECONDS_PER_DAY)) else {
-      return Err(CalendarError::ArithmeticOverflow);
+      return Err(crate::Error::Calendar(CalendarError::ArithmeticOverflow));
     };
     Self::from_seconds(seconds)
   }
 
   /// Creates a new instance from the specified number of hours.
   #[inline]
-  pub const fn from_hours(hours: i64) -> Result<Self, CalendarError> {
+  pub const fn from_hours(hours: i64) -> crate::Result<Self> {
     let Some(seconds) = hours.checked_mul(u16i64(SECONDS_PER_HOUR)) else {
-      return Err(CalendarError::ArithmeticOverflow);
+      return Err(crate::Error::Calendar(CalendarError::ArithmeticOverflow));
     };
     Self::from_seconds(seconds)
   }
@@ -62,18 +61,18 @@ impl IDuration {
 
   /// Creates a new instance from the specified number of minutes.
   #[inline]
-  pub const fn from_minutes(minutes: i64) -> Result<Self, CalendarError> {
+  pub const fn from_minutes(minutes: i64) -> crate::Result<Self> {
     let Some(seconds) = minutes.checked_mul(u8i64(SECONDS_PER_MINUTE)) else {
-      return Err(CalendarError::ArithmeticOverflow);
+      return Err(crate::Error::Calendar(CalendarError::ArithmeticOverflow));
     };
     Self::from_seconds(seconds)
   }
 
   /// Creates a new instance from the specified number of whole seconds.
   #[inline]
-  pub const fn from_seconds(seconds: i64) -> Result<IDuration, CalendarError> {
+  pub const fn from_seconds(seconds: i64) -> crate::Result<IDuration> {
     if seconds == i64::MIN {
-      return Err(CalendarError::ArithmeticOverflow);
+      return Err(crate::Error::Calendar(CalendarError::ArithmeticOverflow));
     }
     Ok(Self { seconds, nanoseconds: 0 })
   }
@@ -85,12 +84,12 @@ impl IDuration {
   /// second), then it will carry over into the seconds provided.
   #[expect(clippy::arithmetic_side_effects, reason = "divisor is constant")]
   #[inline]
-  pub const fn new(mut seconds: i64, mut nanoseconds: i32) -> Result<IDuration, CalendarError> {
+  pub const fn new(mut seconds: i64, mut nanoseconds: i32) -> crate::Result<IDuration> {
     match seconds.checked_add(i32i64(nanoseconds) / u32i64(NANOSECONDS_PER_SECOND)) {
       Some(elem) => {
         seconds = elem;
       }
-      None => return Err(CalendarError::ArithmeticOverflow),
+      None => return Err(crate::Error::Calendar(CalendarError::ArithmeticOverflow)),
     }
     nanoseconds %= NANOSECONDS_PER_SECOND.cast_signed();
     if seconds > 0 && nanoseconds < 0 {
@@ -101,9 +100,15 @@ impl IDuration {
       nanoseconds = nanoseconds.wrapping_sub(NANOSECONDS_PER_SECOND.cast_signed());
     }
     if seconds == i64::MIN {
-      return Err(CalendarError::ArithmeticOverflow);
+      return Err(crate::Error::Calendar(CalendarError::ArithmeticOverflow));
     }
     Ok(Self { seconds, nanoseconds })
+  }
+
+  // FIXME(STABLE): Remove when constants are supported
+  #[inline]
+  const fn new_unchecked(seconds: i64, nanoseconds: i32) -> Self {
+    Self { seconds, nanoseconds }
   }
 
   /// Returns the number of days contained in this instance.
@@ -159,7 +164,7 @@ impl TryFrom<Duration> for IDuration {
 
   #[inline]
   fn try_from(from: Duration) -> crate::Result<Self> {
-    Ok(Self::new(from.as_secs().try_into()?, from.subsec_nanos().cast_signed())?)
+    Self::new(from.as_secs().try_into()?, from.subsec_nanos().cast_signed())
   }
 }
 

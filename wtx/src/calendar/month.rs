@@ -32,7 +32,7 @@ pub enum Month {
 impl Month {
   /// Creates a new instance from a valid `num` number.
   #[inline]
-  pub const fn from_num(num: u8) -> Result<Self, CalendarError> {
+  pub const fn from_num(num: u8) -> crate::Result<Self> {
     Ok(match num {
       1 => Self::January,
       2 => Self::February,
@@ -46,13 +46,13 @@ impl Month {
       10 => Self::October,
       11 => Self::November,
       12 => Self::December,
-      _ => return Err(CalendarError::InvalidMonth { received: Some(num) }),
+      _ => return Err(crate::Error::Calendar(CalendarError::InvalidMonth { received: Some(num) })),
     })
   }
 
   /// Creates a new instance from a valid short `name` like `Jan` or `Jul`.
   #[inline]
-  pub const fn from_short_name(name: &[u8]) -> Result<Self, CalendarError> {
+  pub const fn from_short_name(name: &[u8]) -> crate::Result<Self> {
     Ok(match name {
       b"Jan" => Self::January,
       b"Feb" => Self::February,
@@ -66,7 +66,7 @@ impl Month {
       b"Oct" => Self::October,
       b"Nov" => Self::November,
       b"Dec" => Self::December,
-      _ => return Err(CalendarError::InvalidMonth { received: None }),
+      _ => return Err(crate::Error::Calendar(CalendarError::InvalidMonth { received: None })),
     })
   }
 
@@ -144,6 +144,6 @@ impl TryFrom<u8> for Month {
 
   #[inline]
   fn try_from(from: u8) -> Result<Self, Self::Error> {
-    Ok(Self::from_num(from)?)
+    Self::from_num(from)
   }
 }

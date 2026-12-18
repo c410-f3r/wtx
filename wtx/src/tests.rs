@@ -4,9 +4,9 @@ use core::sync::atomic::Ordering;
 use std::sync::OnceLock;
 use wtx::misc::EnvVars;
 
-pub(crate) static _PUBLIC_KEY: &[u8] = include_bytes!("../../.certs/cert.pem");
-pub(crate) static _SECRET_KEY: &[u8] = include_bytes!("../../.certs/key.pem");
-pub(crate) static _ROOT_CA: &[u8] = include_bytes!("../../.certs/root-ca.crt");
+pub(crate) static _PUBLIC_KEY: &[u8] = include_bytes!("../../.certs/ee-cert.pem");
+pub(crate) static _SECRET_KEY: &[u8] = include_bytes!("../../.certs/ee-secret.pem");
+pub(crate) static _ROOT_CA: &[u8] = include_bytes!("../../.certs/root-ca-cert.pem");
 
 #[allow(unused, reason = "depends on feature")]
 #[derive(Debug, wtx::FromVars)]

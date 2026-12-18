@@ -3,7 +3,7 @@ use std::{fs::OpenOptions, io::Write as _};
 use wtx::{
   collections::VectorUsize,
   http::{
-    Header, HttpClient as _, KnownHeaderName, MsgBuffer, ReqBuilder,
+    Header, HeaderNameStatic, HttpClient as _, MsgBuffer, ReqBuilder,
     http2_client_pool::Http2ClientPoolBuilder,
   },
   misc::{AsciiGraphic, from_utf8_basic, into_rslt, str_split_once1, tracing_tree_init},
@@ -28,7 +28,7 @@ pub(crate) async fn http_client(http_client: HttpClient) -> wtx::Result<()> {
   if let Some(elem) = user_agent {
     msg_buffer
       .headers
-      .push(Header::from_name_and_value(KnownHeaderName::UserAgent.into(), elem.as_str()))?;
+      .push(Header::from_name_and_value(HeaderNameStatic::USER_AGENT.str(), elem.as_str()))?;
   }
   if let Some(elem) = data {
     msg_buffer.body.extend_from_copyable_slice(elem.as_bytes())?;

@@ -12,7 +12,7 @@ use crate::{
   },
   collections::{ExpansionTy, LinearStorageLen, Vector},
   crypto::{AEAD_NONCE_LEN, AEAD_TAG_LEN, CryptoError, dummy_crypto_call},
-  misc::{ArithmeticError, SensitiveBytes, memset_slice_volatile, sum_slices_len},
+  misc::{SensitiveBytes, memset_slice_volatile, sum_slices_len},
 };
 use core::{marker::PhantomData, mem::DropGuard, range::Range, str};
 
@@ -136,9 +136,7 @@ pub trait Aead {
     let tag_len = L::from_usize(AEAD_TAG_LEN)?;
     let begin = buffer.len();
     let parts = [nonce.as_slice(), plaintext, empty_tag.as_slice()];
-    let Some(data_len) = sum_slices_len(parts) else {
-      return Err(ArithmeticError::AddOverflow.into());
-    };
+    let data_len = sum_slices_len(parts)?;
     let base64_len = L::from_usize(base64_encoded_len(data_len, true).unwrap_or(usize::MAX))?;
     buffer.expand(ExpansionTy::Additional(base64_len), 0)?;
     let _ = buffer.extend_from_copyable_slices(parts)?;

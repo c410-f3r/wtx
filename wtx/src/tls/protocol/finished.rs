@@ -4,7 +4,7 @@ use crate::{
   codec::{Decode, Encode},
   collections::ArrayVectorCopy,
   crypto::MAX_HASH_LEN,
-  misc::TryArithmetic as _,
+  num::TryingNum as _,
   tls::{
     HandshakeTy, TlsError,
     key_schedule::KeyScheduleState,

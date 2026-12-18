@@ -2,7 +2,8 @@
 
 use crate::{
   collections::ArrayVectorCopy,
-  misc::{Lease as _, TryArithmetic as _},
+  misc::Lease as _,
+  num::TryingNum as _,
   tls::{
     CipherSuite, IV_LEN, MAX_CIPHER_KEY_LEN, MAX_HASH_LEN, MAX_LABEL_LEN, tls_hash::TlsDigest,
     tls_hkdf::TlsHkdf,

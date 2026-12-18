@@ -1,4 +1,4 @@
-use crate::http::{Headers, HttpError, KnownHeaderName, Method, Mime};
+use crate::http::{HeaderNameStatic, Headers, HttpError, Method, Mime};
 
 pub(crate) fn check_header_and_method<E>(
   mime: Mime,
@@ -15,8 +15,8 @@ where
     })));
   }
   let header = req_headers
-    .get_by_name(KnownHeaderName::ContentType.into())
-    .ok_or(crate::Error::from(HttpError::MissingHeader(KnownHeaderName::ContentType)))?;
+    .get_by_name(HeaderNameStatic::CONTENT_TYPE.bytes())
+    .ok_or(crate::Error::from(HttpError::MissingHeader(HeaderNameStatic::CONTENT_TYPE)))?;
   let mime_str = mime.as_str();
   let after_mime_opt = header.value.split_at_checked(mime_str.len()).and_then(|(lhs, rhs)| {
     if lhs != mime_str {

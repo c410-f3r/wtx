@@ -9,6 +9,8 @@ mod cors_middleware;
 mod dyn_params;
 mod endpoint;
 mod endpoint_node;
+#[cfg(feature = "http-session")]
+mod endpoints;
 mod form_data;
 mod http2_server_framework_error;
 mod http_router;
@@ -45,6 +47,8 @@ pub use cors_middleware::{CorsMiddleware, OriginResponse};
 pub use dyn_params::DynParams;
 pub use endpoint::Endpoint;
 pub use endpoint_node::EndpointNode;
+#[cfg(feature = "http-session")]
+pub use endpoints::log_out;
 pub use form_data::*;
 pub use http_router::HttpRouter;
 pub use http_router_chain::HttpRouterChain;

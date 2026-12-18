@@ -188,7 +188,7 @@ where
       cold_path();
       return Err(CsrError::CapacityOverflow.into());
     }
-    if column_idx.checked_add(L::ONE).is_none() {
+    if column_idx.try_add(L::ONE).is_err() {
       cold_path();
       return Err(CsrError::CapacityOverflow.into());
     }

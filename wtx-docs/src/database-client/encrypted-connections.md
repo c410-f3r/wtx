@@ -12,9 +12,9 @@ Just an example, you can use other tools like `cert-manager` or other algorithms
 
 ```bash
 CERTS_DIR="SOME_DIRECTORY"
-openssl req -newkey rsa:2048 -nodes -subj "/C=FI/CN=vahid" -keyout $CERTS_DIR/key.pem -out $CERTS_DIR/key.csr
-openssl x509 -signkey $CERTS_DIR/key.pem -in $CERTS_DIR/key.csr -req -days 1825 -out $CERTS_DIR/cert.pem
-openssl req -x509 -sha256 -nodes -subj "/C=FI/CN=vahid" -days 1825 -newkey rsa:2048 -keyout $CERTS_DIR/root-ca.key -out $CERTS_DIR/root-ca.crt
+openssl req -newkey rsa:2048 -nodes -subj "/C=FI/CN=Vahid" -keyout $CERTS_DIR/ee-secret.pem -out $CERTS_DIR/ee-csr.pem
+openssl x509 -signkey $CERTS_DIR/ee-secret.pem -in $CERTS_DIR/ee-csr.pem -req -days 1825 -out $CERTS_DIR/ee-cert.pem
+openssl req -x509 -sha256 -nodes -subj "/C=FI/CN=Vahid" -days 1825 -newkey rsa:2048 -keyout $CERTS_DIR/root-ca-secret.pem -out $CERTS_DIR/root-ca-cert.pem
 cat <<'EOF' >> $CERTS_DIR/localhost.ext
 authorityKeyIdentifier=keyid,issuer
 basicConstraints=CA:FALSE
@@ -23,10 +23,10 @@ subjectAltName = @alt_names
 DNS.1 = localhost
 IP.1 = 127.0.0.1
 EOF
-openssl x509 -req -CA $CERTS_DIR/root-ca.crt -CAkey $CERTS_DIR/root-ca.key -in $CERTS_DIR/key.csr -out $CERTS_DIR/cert.pem -days 1825 -CAcreateserial -extfile $CERTS_DIR/localhost.ext
-rm $CERTS_DIR/key.csr
+openssl x509 -req -CA $CERTS_DIR/root-ca-cert.pem -CAkey $CERTS_DIR/root-ca-secret.pem -in $CERTS_DIR/ee-csr.pem -out $CERTS_DIR/ee-cert.pem -days 1825 -CAcreateserial -extfile $CERTS_DIR/localhost.ext
+rm $CERTS_DIR/ee-csr.pem
 rm $CERTS_DIR/localhost.ext
-rm $CERTS_DIR/root-ca.srl
+rm $CERTS_DIR/root-ca-cert.srl
 ```
 
 ## PostgreSQL
@@ -43,17 +43,17 @@ Let's use option 3 for the sake of simplicity with a script named `setup.sh`.
 ```bash
 #!/usr/bin/env bash
 
-echo "Contents of the generated root CA certificate file" > $PGDATA/root-ca.crt
-echo "Contents of the generated certificate file" > $PGDATA/cert.pem
-echo "Contents of the generated key file" > $PGDATA/cert.pem
+echo "Contents of the generated root CA certificate file" > $PGDATA/root-ca-cert.pem
+echo "Contents of the generated certificate file" > $PGDATA/ee-cert.pem
+echo "Contents of the generated key file" > $PGDATA/ee-secret.pem
 
-chmod 0600 $PGDATA/cert.pem $PGDATA/key.pem
+chmod 0600 $PGDATA/ee-secret.pem
 
 cat >> "$PGDATA/postgresql.conf" <<-EOF
 ssl = on
-ssl_ca_file = 'root-ca.crt'
-ssl_cert_file = 'cert.pem'
-ssl_key_file = 'key.pem'
+ssl_ca_file = 'root-ca-cert.pem'
+ssl_cert_file = 'ee-cert.pem'
+ssl_key_file = 'ee-secret.pem'
 EOF
 ```
 

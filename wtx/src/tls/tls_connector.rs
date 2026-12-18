@@ -662,10 +662,10 @@ where
       if let Some(sn_list) = &config.inner.server_name {
         let [sn] = sn_list.server_name_list.as_inner()?;
         let server_name = ServerName::from_domain(sn.name().as_bytes());
-        cv_end_entity.validate_subject_name([server_name])?;
+        cv_end_entity.validate_subject_name(Some(server_name))?;
       } else {
         let server_name = ServerName::from_ascii_bytes(uri.hostname().as_bytes())?;
-        cv_end_entity.validate_subject_name([server_name])?;
+        cv_end_entity.validate_subject_name(Some(server_name))?;
       }
     }
     let mut cv_intermediates = ArrayVectorU8::<_, MAX_CERTIFICATES>::new();

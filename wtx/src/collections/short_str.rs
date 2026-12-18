@@ -3,7 +3,9 @@ use crate::{
   misc::{Lease, from_utf8_basic},
 };
 use core::{
+  cmp::Ordering,
   fmt::{Debug, Formatter},
+  hash::{Hash, Hasher},
   ops::Deref,
   slice, str,
 };
@@ -115,6 +117,29 @@ where
   }
 }
 
+impl<L> Hash for ShortStr<'_, L>
+where
+  L: LinearStorageLen,
+{
+  #[inline]
+  fn hash<H>(&self, state: &mut H)
+  where
+    H: Hasher,
+  {
+    self.as_ref().hash(state);
+  }
+}
+
+impl<L> Ord for ShortStr<'_, L>
+where
+  L: LinearStorageLen,
+{
+  #[inline]
+  fn cmp(&self, other: &Self) -> Ordering {
+    self.as_ref().cmp(other.as_ref())
+  }
+}
+
 impl<L> PartialEq for ShortStr<'_, L>
 where
   L: LinearStorageLen,
@@ -122,6 +147,16 @@ where
   #[inline]
   fn eq(&self, other: &Self) -> bool {
     self.0 == other.0
+  }
+}
+
+impl<L> PartialOrd for ShortStr<'_, L>
+where
+  L: LinearStorageLen,
+{
+  #[inline]
+  fn partial_cmp(&self, other: &Self) -> Option<Ordering> {
+    Some(self.cmp(other))
   }
 }
 

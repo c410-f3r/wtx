@@ -3,7 +3,7 @@ use alloc::string::String;
 use crate::{
   collections::ArrayStrU8,
   http::{
-    Header, Headers, HttpRecvParams, KnownHeaderName, Method, MsgBufferString, Protocol,
+    Header, HeaderNameStatic, Headers, HttpRecvParams, Method, MsgBufferString, Protocol,
     StatusCode, U31,
   },
   http2::{
@@ -206,34 +206,32 @@ impl State<'_> {
     value: &str,
     rrb_headers: &mut Headers,
   ) -> crate::Result<()> {
-    match KnownHeaderName::try_from(name.as_bytes()) {
-      Ok(
-        KnownHeaderName::Connection
-        | KnownHeaderName::KeepAlive
-        | KnownHeaderName::ProxyConnection
-        | KnownHeaderName::TransferEncoding
-        | KnownHeaderName::Upgrade,
-      ) => {
-        self.is_malformed = true;
-      }
-      Ok(KnownHeaderName::Te) if value != "trailers" => {
-        self.is_malformed = true;
-      }
-      _ => {
-        self.has_fields = true;
-        let len = decoded_header_size(name.len(), value.len());
-        self.expanded_headers_len = self.expanded_headers_len.wrapping_add(len);
-        self.is_over_size = self.expanded_headers_len >= self.max_headers_len;
-        if !self.is_over_size {
-          if let Ok(KnownHeaderName::ContentLength) = KnownHeaderName::try_from(name.as_bytes()) {
-            let local_content_length = value.parse()?;
-            if self.content_length.is_some_and(|el| el != local_content_length) {
-              self.is_malformed = true;
-            }
-            self.content_length = Some(local_content_length);
+    const FORBIDDEN: &[HeaderNameStatic] = &[
+      HeaderNameStatic::CONNECTION,
+      HeaderNameStatic::KEEP_ALIVE,
+      HeaderNameStatic::PROXY_CONNECTION,
+      HeaderNameStatic::TRANSFER_ENCODING,
+      HeaderNameStatic::UPGRADE,
+    ];
+    let known = HeaderNameStatic::try_from(name.as_bytes()).ok();
+    let is_forbidden = known.as_ref().is_some_and(|elem| FORBIDDEN.contains(elem))
+      || (known == Some(HeaderNameStatic::TE) && value != "trailers");
+    if is_forbidden {
+      self.is_malformed = true;
+    } else {
+      self.has_fields = true;
+      let len = decoded_header_size(name.len(), value.len());
+      self.expanded_headers_len = self.expanded_headers_len.wrapping_add(len);
+      self.is_over_size = self.expanded_headers_len >= self.max_headers_len;
+      if !self.is_over_size {
+        if known == Some(HeaderNameStatic::CONTENT_LENGTH) {
+          let local_content_length = value.parse()?;
+          if self.content_length.is_some_and(|el| el != local_content_length) {
+            self.is_malformed = true;
           }
-          rrb_headers.push(Header::new(false, IS_TRAILER, name, value))?;
+          self.content_length = Some(local_content_length);
         }
+        rrb_headers.push(Header::new(false, IS_TRAILER, name, value))?;
       }
     }
     Ok(())

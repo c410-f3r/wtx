@@ -1,7 +1,7 @@
 use crate::{
   grpc::GrpcManager,
   http::{
-    Header, KnownHeaderName, Mime, MsgBufferString, Request, Response, StatusCode,
+    Header, HeaderNameStatic, Mime, MsgBufferString, Request, Response, StatusCode,
     http2_server_framework::Middleware,
   },
 };
@@ -39,7 +39,7 @@ where
   ) -> Result<ControlFlow<StatusCode, ()>, E> {
     res.msg_data.headers.push_from_iter_many([
       Header::from_name_and_value(
-        KnownHeaderName::ContentType.into(),
+        HeaderNameStatic::CONTENT_TYPE.str(),
         [Mime::ApplicationGrpc.as_str()].into_iter(),
       ),
       Header::new(false, true, "grpc-status", [data.status_code_mut().as_str()].into_iter()),

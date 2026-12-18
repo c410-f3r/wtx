@@ -3,7 +3,7 @@
 #[cfg(feature = "serde")]
 use crate::calendar::{Datetime, TimeZone};
 use crate::{
-  codec::nstr::{NStr32, NumStrFmt, nstr32_fmt},
+  codec::nstr::{NStr32, NStrBuilder},
   misc::AsciiGraphic,
 };
 
@@ -39,5 +39,5 @@ where
 }
 
 pub(crate) fn nanoseconds_string(nanoseconds: u32) -> NStr32 {
-  nstr32_fmt(nanoseconds, NumStrFmt::new().pad(AsciiGraphic::ZERO, 9))
+  NStrBuilder::new().pad(AsciiGraphic::ZERO, 9).build(nanoseconds)
 }

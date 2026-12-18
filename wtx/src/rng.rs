@@ -9,7 +9,10 @@ mod simple_seed;
 mod weighted_index;
 mod xorshift;
 
-use crate::misc::{Ascii, AsciiParams, TryArithmetic};
+use crate::{
+  misc::{Ascii, AsciiParams},
+  num::TryingNum,
+};
 pub use cha_cha20::ChaCha20;
 use core::{cell::Cell, iter, ops::Range};
 pub use crypto_rng::CryptoRng;
@@ -73,15 +76,15 @@ pub trait Rng: Sized {
   #[inline]
   fn pick_from_range<T>(&mut self, range: Range<T>) -> Option<T>
   where
-    T: Clone + From<u8> + FromRng<Self> + PartialOrd + TryArithmetic<Output = T>,
+    T: Clone + FromRng<Self> + PartialOrd + TryingNum,
   {
     if range.start >= range.end {
       return None;
     }
-    let len = range.end.try_sub(range.start.clone()).ok()?;
+    let len = range.end.try_sub(range.start).ok()?;
     let random = T::from_rng(self);
-    let mut offset = random.try_rem(len.clone()).ok()?;
-    if random < T::from(0) {
+    let mut offset = random.try_rem(len).ok()?;
+    if random < T::ZERO {
       offset = offset.try_add(len).ok()?;
     }
     range.start.try_add(offset).ok()

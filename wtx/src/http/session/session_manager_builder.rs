@@ -29,6 +29,7 @@ pub struct SessionManagerBuilder {
   lifetime: Option<Duration>,
   lifetime_ub: Option<Duration>,
   remember_me: Option<RememberMe>,
+  session_error_type_hint: bool,
 }
 
 impl SessionManagerBuilder {
@@ -55,6 +56,7 @@ impl SessionManagerBuilder {
       lifetime: None,
       lifetime_ub: None,
       remember_me: None,
+      session_error_type_hint: false,
     }
   }
 
@@ -109,6 +111,7 @@ impl SessionManagerBuilder {
       lifetime,
       lifetime_ub,
       remember_me: _,
+      session_error_type_hint,
     } = self;
     cookie_def.expires = None;
     cookie_def.max_age = None;
@@ -131,6 +134,7 @@ impl SessionManagerBuilder {
         inner: Arc::new(SessionManagerInner::new(
           grace_period,
           lifetime,
+          session_error_type_hint,
           #[cfg(feature = "http2-server-framework")]
           cookie_def.name,
           AsyncMutex::new(SessionManagerSync::new(cookie_def, lifetime_ub, rng, session_secret)),
@@ -227,6 +231,19 @@ impl SessionManagerBuilder {
   #[must_use = must_use_itself_generic_doc!()]
   pub const fn secure(mut self, elem: bool) -> Self {
     self.cookie_def.secure = elem;
+    self
+  }
+
+  /// Indicates whether responses should carry an `x-session-error-type` header when the presented
+  /// session cookie is no longer usable.
+  ///
+  /// The possible values are `expired`, `invalid` and `revoked`. They are only hints for clients,
+  /// which usually redirect users to the log-in page or display a notice before doing so. The
+  /// header is never used by the server to make decisions.
+  #[inline]
+  #[must_use = must_use_itself_generic_doc!()]
+  pub const fn session_error_type_hint(mut self, elem: bool) -> Self {
+    self.session_error_type_hint = elem;
     self
   }
 }

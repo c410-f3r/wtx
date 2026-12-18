@@ -2,20 +2,20 @@ use crate::clap::EmbedMigrations;
 use core::fmt::Write as _;
 use std::path::Path;
 use tokio::{fs::OpenOptions, io::AsyncWriteExt as _};
-use wtx::database::schema_manager::misc::{group_and_migrations_from_path, parse_root_toml};
+use wtx::database::schema_manager::misc::{
+  group_and_migrations_from_path, migration_path_cmp, parse_root_toml,
+};
 
 pub(crate) async fn embed_migrations(elem: EmbedMigrations) -> wtx::Result<()> {
-  let (mut migration_groups, _) = parse_root_toml(Path::new(&elem.input))?;
+  let (migration_groups, _) = parse_root_toml(Path::new(&elem.input))?;
   let mut buffer = String::new();
-
-  migration_groups.sort();
 
   buffer.push_str(
     "#[rustfmt::skip]pub(crate) static GROUPS: wtx::database::schema_manager::EmbeddedMigrationsTy = &[",
   );
 
   for mg_path in migration_groups {
-    let (mg, ms) = group_and_migrations_from_path(&mg_path, Ord::cmp)?;
+    let (mg, ms) = group_and_migrations_from_path(&mg_path, migration_path_cmp)?;
     let mg_name = mg.name().to_ascii_uppercase();
     let mg_uid = mg.uid();
 

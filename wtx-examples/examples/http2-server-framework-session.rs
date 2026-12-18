@@ -32,7 +32,7 @@ use wtx::{
   http::{
     MsgData, SessionManager, SessionMiddleware, SessionState, StatusCode,
     http2_server_framework::{
-      DynParams, Http2ServerFramework, HttpRouter, State, StateClean, VerbatimParams, get, post,
+      DynParams, Http2ServerFramework, HttpRouter, State, get, log_out, post,
     },
   },
   misc::argon2_pwd,
@@ -67,7 +67,7 @@ fn main() -> wtx::Result<()> {
   let mut allowed_paths = VectorU16::new();
   allowed_paths.push("/login".try_into()?)?;
   let router = HttpRouter::new(
-    wtx::paths!(("/login", post(login)), ("/logout", get(logout))),
+    wtx::paths!(("/login", post(login)), ("/logout", get(log_out))),
     SessionMiddleware::new(allowed_paths, session_manager.clone(), db_pool.clone()),
   )?;
   Http2ServerFramework::new(TokioExecutor::default(), rng, tls_config)?
@@ -79,10 +79,6 @@ fn main() -> wtx::Result<()> {
 
 async fn login(State { data, req }: State<'_, Data>) -> wtx::Result<DynParams> {
   let Data { db_pool, session_manager, session_state } = data;
-  if session_state.is_some() {
-    req.clear();
-    return Ok(DynParams::Verbatim(StatusCode::Forbidden));
-  }
   let user: UserLoginReq<'_> = serde_json::from_slice(req.msg_data.body())?;
   let mut pool_guard = db_pool.get_with_unit().await?;
   let record = pool_guard
@@ -109,12 +105,6 @@ async fn login(State { data, req }: State<'_, Data>) -> wtx::Result<DynParams> {
     .set_session_cookie(&id, &mut req.msg_data, false, session_state, db_pool)
     .await?;
   Ok(DynParams::Verbatim(StatusCode::Ok))
-}
-
-async fn logout(StateClean { data, req }: StateClean<'_, Data>) -> wtx::Result<VerbatimParams> {
-  let Data { db_pool, session_manager, session_state } = data;
-  session_manager.delete_session_cookie(&mut req.msg_data, session_state, db_pool).await?;
-  Ok(VerbatimParams(StatusCode::Ok))
 }
 
 #[derive(Clone, Debug, wtx::Lease)]

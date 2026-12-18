@@ -1,7 +1,5 @@
 #!/usr/bin/env bash
 
-# https://stackoverflow.com/questions/76049656/unexpected-notvalidforname-with-rusts-tonic-with-tls
-
 set -euxo pipefail
 
 CERTS_DIR="$(dirname $0)/../.certs"
@@ -12,18 +10,18 @@ db_file_init() {
     local remote_data_dir=$2
 
     echo "#!/usr/bin/env bash" > $local_file
-    echo "echo \"$(cat $CERTS_DIR/root-ca.crt)\" > $remote_data_dir/root-ca.crt" >> $local_file
-    echo "echo \"$(cat $CERTS_DIR/cert.pem)\" > $remote_data_dir/cert.pem" >> $local_file
-    echo "echo \"$(cat $CERTS_DIR/key.pem)\" > $remote_data_dir/key.pem" >> $local_file
+    echo "echo \"$(cat $CERTS_DIR/root-ca-cert.pem)\" > $remote_data_dir/root-ca-cert.pem" >> $local_file
+    echo "echo \"$(cat $CERTS_DIR/ee-cert.pem)\" > $remote_data_dir/ee-cert.pem" >> $local_file
+    echo "echo \"$(cat $CERTS_DIR/ee-secret.pem)\" > $remote_data_dir/ee-secret.pem" >> $local_file
 }
 
-openssl genpkey -algorithm EC -pkeyopt ec_paramgen_curve:secp384r1 -out "$CERTS_DIR/key.pem"
-openssl req -new -key "$CERTS_DIR/key.pem" -subj "/C=FI/CN=vahid" -out "$CERTS_DIR/key.csr"
+openssl genpkey -algorithm EC -pkeyopt ec_paramgen_curve:secp384r1 -out "$CERTS_DIR/ee-secret.pem"
+openssl req -new -key "$CERTS_DIR/ee-secret.pem" -subj "/C=FI/CN=Vahid" -out "$CERTS_DIR/ee-csr.pem"
 
-openssl genpkey -algorithm EC -pkeyopt ec_paramgen_curve:secp384r1 -out "$CERTS_DIR/root-ca.key"
-openssl req -x509 -sha384 -days 3650 -subj "/C=FI/CN=vahid Root CA" \
-    -key "$CERTS_DIR/root-ca.key" \
-    -out "$CERTS_DIR/root-ca.crt" \
+openssl genpkey -algorithm EC -pkeyopt ec_paramgen_curve:secp384r1 -out "$CERTS_DIR/root-ca-secret.pem"
+openssl req -x509 -sha384 -days 3650 -subj "/C=FI/CN=Vahid Root CA" \
+    -key "$CERTS_DIR/root-ca-secret.pem" \
+    -out "$CERTS_DIR/root-ca-cert.pem" \
     -addext "authorityKeyIdentifier=keyid:always,issuer" \
     -addext "basicConstraints=critical,CA:TRUE" \
     -addext "subjectKeyIdentifier=hash"
@@ -38,13 +36,12 @@ DNS.1 = localhost
 IP.1 = 127.0.0.1
 EOF
 
-openssl x509 -req -sha384 -CA "$CERTS_DIR/root-ca.crt" -CAkey "$CERTS_DIR/root-ca.key" \
-    -in "$CERTS_DIR/key.csr" -out "$CERTS_DIR/cert.pem" \
+openssl x509 -req -sha384 -CA "$CERTS_DIR/root-ca-cert.pem" -CAkey "$CERTS_DIR/root-ca-secret.pem" \
+    -in "$CERTS_DIR/ee-csr.pem" -out "$CERTS_DIR/ee-cert.pem" \
     -days 398 -CAcreateserial -extfile "$CERTS_DIR/localhost.ext"
 
-cat "$CERTS_DIR/cert.pem" "$CERTS_DIR/root-ca.crt" > "$CERTS_DIR/fullchain.pem"
-rm "$CERTS_DIR/key.csr" "$CERTS_DIR/localhost.ext" "$CERTS_DIR/root-ca.srl"
-
+cat "$CERTS_DIR/ee-cert.pem" "$CERTS_DIR/root-ca-cert.pem" > "$CERTS_DIR/ee-chain.pem"
+rm "$CERTS_DIR/ee-csr.pem" "$CERTS_DIR/localhost.ext" "$CERTS_DIR/root-ca-cert.srl"
 
 # PostgreSQL
 
@@ -53,13 +50,13 @@ POSTGRES_REMOTE_DATA_DIR="\$PGDATA"
 
 db_file_init $POSTGRES_LOCAL_FILE $POSTGRES_REMOTE_DATA_DIR
 
-echo "chmod 0600 \$PGDATA/key.pem" >> $POSTGRES_LOCAL_FILE
+echo "chmod 0600 \$PGDATA/ee-secret.pem" >> $POSTGRES_LOCAL_FILE
 
 echo "cat >> \"$POSTGRES_REMOTE_DATA_DIR/postgresql.conf\" <<-EOF
 ssl = on
-ssl_ca_file = 'root-ca.crt'
-ssl_cert_file = 'cert.pem'
-ssl_key_file = 'key.pem'
+ssl_ca_file = 'root-ca-cert.pem'
+ssl_cert_file = 'ee-cert.pem'
+ssl_key_file = 'ee-secret.pem'
 EOF" >> $POSTGRES_LOCAL_FILE
 
 echo "cat > \"$POSTGRES_REMOTE_DATA_DIR/pg_hba.conf\" <<-EOF

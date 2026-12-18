@@ -6,7 +6,7 @@ mod memfd_secret;
 mod protected_chunk;
 mod secret_data;
 
-use crate::{collections::SingleTypeStorage, misc::Lease};
+use crate::{collections::SingleTypeStorage, misc::Lease, rng::CryptoRng};
 use alloc::string::String;
 use core::ops::Deref;
 pub use encrypted_chunk::{
@@ -57,17 +57,41 @@ impl<SD> Secret<SD>
 where
   SD: SecretData,
 {
-  /// New instance where `data` will be zeroed regardless if an error occurred.
+  /// A [`Secret::from_mut_with_rng`] version that uses a built-in RNG.
   #[inline]
   pub fn from_mut(data: &mut <SD::ReprSrc<'_> as Deref>::Target) -> crate::Result<Self> {
     Ok(Self(SD::from_mut(data)?))
   }
 
-  /// New instance where `data` is not zeroed. However, the source of `data` must be zeroed
-  /// afterwards.
+  /// New instance where `data` will be zeroed regardless if an error occurred.
+  #[inline]
+  pub fn from_mut_with_rng<RNG>(
+    data: &mut <SD::ReprSrc<'_> as Deref>::Target,
+    rng: &mut RNG,
+  ) -> crate::Result<Self>
+  where
+    RNG: CryptoRng,
+  {
+    Ok(Self(SD::from_mut_with_rng(data, rng)?))
+  }
+
+  /// A [`Secret::from_ref_with_rng`] version that uses a built-in RNG.
   #[inline]
   pub fn from_ref(data: &<SD::ReprSrc<'_> as Deref>::Target) -> crate::Result<Self> {
     Ok(Self(SD::from_ref(data)?))
+  }
+
+  /// New instance where `data` is not zeroed. However, the source of `data` must be zeroed
+  /// afterwards.
+  #[inline]
+  pub fn from_ref_with_rng<RNG>(
+    data: &<SD::ReprSrc<'_> as Deref>::Target,
+    rng: &mut RNG,
+  ) -> crate::Result<Self>
+  where
+    RNG: CryptoRng,
+  {
+    Ok(Self(SD::from_ref_with_rng(data, rng)?))
   }
 
   /// Should be dropped as soon as possible and the associated result shouldn't be

@@ -28,7 +28,7 @@ impl<'any, L, T> ShortSlice<'any, L, T>
 where
   L: LinearStorageLen,
 {
-  const CHECK_LEN: () = { assert!(L::BYTES <= 2) };
+  const CHECK_LEN: () = { assert!(L::BYTES_LEN <= 2) };
 
   /// Throws an error if the length of `slice` is greater than the capacity.
   #[inline]

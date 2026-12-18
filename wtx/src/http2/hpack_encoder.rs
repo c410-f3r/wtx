@@ -10,7 +10,7 @@
 
 use crate::{
   collections::VectorUsize,
-  http::{Header, KnownHeaderName, Method, StatusCode},
+  http::{Header, HeaderNameStatic, Method, StatusCode},
   http2::{
     Http2Error, hpack_header::HpackHeaderBasic, hpack_headers::HpackHeaders,
     huffman::huffman_encode, misc::protocol_err,
@@ -321,21 +321,24 @@ impl HpackEncoder {
   // Regardless of the "sensitive" flag set by users, these headers may carry sensitive content
   // that shouldn't be indexed.
   fn header_is_naturally_sensitive(hhb: HpackHeaderBasic, name: &str) -> bool {
+    const NATURALLY_SENSITIVE: &[HeaderNameStatic] = &[
+      HeaderNameStatic::AGE,
+      HeaderNameStatic::AUTHORIZATION,
+      HeaderNameStatic::CONTENT_LENGTH,
+      HeaderNameStatic::COOKIE,
+      HeaderNameStatic::ETAG,
+      HeaderNameStatic::IF_MODIFIED_SINCE,
+      HeaderNameStatic::IF_NONE_MATCH,
+      HeaderNameStatic::LOCATION,
+      HeaderNameStatic::SET_COOKIE,
+    ];
     match hhb {
-      HpackHeaderBasic::Field => matches!(
-        KnownHeaderName::try_from(name.as_bytes()),
-        Ok(
-          KnownHeaderName::Age
-            | KnownHeaderName::Authorization
-            | KnownHeaderName::ContentLength
-            | KnownHeaderName::Cookie
-            | KnownHeaderName::Etag
-            | KnownHeaderName::IfModifiedSince
-            | KnownHeaderName::IfNoneMatch
-            | KnownHeaderName::Location
-            | KnownHeaderName::SetCookie
-        )
-      ),
+      HpackHeaderBasic::Field => {
+        let Ok(known) = HeaderNameStatic::try_from(name.as_bytes()) else {
+          return false;
+        };
+        NATURALLY_SENSITIVE.contains(&known)
+      }
       HpackHeaderBasic::Path => true,
       HpackHeaderBasic::Authority
       | HpackHeaderBasic::Method(_)
@@ -491,74 +494,62 @@ impl HpackEncoder {
   }
 
   fn shi_user((name, value): (&str, &str)) -> Option<StaticHeader> {
-    let (has_value, idx, local_name) = match KnownHeaderName::try_from(name.as_bytes()) {
-      Ok(KnownHeaderName::AcceptCharset) => (false, 15, KnownHeaderName::AcceptCharset.into()),
-      Ok(KnownHeaderName::AcceptEncoding) => {
+    let (has_value, idx, local_name) = match name {
+      "accept-charset" => (false, 15, HeaderNameStatic::ACCEPT_CHARSET.str()),
+      "accept-encoding" => {
         if value == "gzip, deflate" {
-          (true, 16, KnownHeaderName::AcceptEncoding.into())
+          (true, 16, HeaderNameStatic::ACCEPT_ENCODING.str())
         } else {
-          (false, 16, KnownHeaderName::AcceptEncoding.into())
+          (false, 16, HeaderNameStatic::ACCEPT_ENCODING.str())
         }
       }
-      Ok(KnownHeaderName::AcceptLanguage) => (false, 17, KnownHeaderName::AcceptLanguage.into()),
-      Ok(KnownHeaderName::AcceptRanges) => (false, 18, KnownHeaderName::AcceptRanges.into()),
-      Ok(KnownHeaderName::Accept) => (false, 19, KnownHeaderName::Accept.into()),
-      Ok(KnownHeaderName::AccessControlAllowOrigin) => {
-        (false, 20, KnownHeaderName::AccessControlAllowOrigin.into())
+      "accept-language" => (false, 17, HeaderNameStatic::ACCEPT_LANGUAGE.str()),
+      "accept-ranges" => (false, 18, HeaderNameStatic::ACCEPT_RANGES.str()),
+      "accept" => (false, 19, HeaderNameStatic::ACCEPT.str()),
+      "access-control-allow-origin" => {
+        (false, 20, HeaderNameStatic::ACCESS_CONTROL_ALLOW_ORIGIN.str())
       }
-      Ok(KnownHeaderName::Age) => (false, 21, KnownHeaderName::Age.into()),
-      Ok(KnownHeaderName::Allow) => (false, 22, KnownHeaderName::Allow.into()),
-      Ok(KnownHeaderName::Authorization) => (false, 23, KnownHeaderName::Authorization.into()),
-      Ok(KnownHeaderName::CacheControl) => (false, 24, KnownHeaderName::CacheControl.into()),
-      Ok(KnownHeaderName::ContentDisposition) => {
-        (false, 25, KnownHeaderName::ContentDisposition.into())
-      }
-      Ok(KnownHeaderName::ContentEncoding) => (false, 26, KnownHeaderName::ContentEncoding.into()),
-      Ok(KnownHeaderName::ContentLanguage) => (false, 27, KnownHeaderName::ContentLanguage.into()),
-      Ok(KnownHeaderName::ContentLength) => (false, 28, KnownHeaderName::ContentLength.into()),
-      Ok(KnownHeaderName::ContentLocation) => (false, 29, KnownHeaderName::ContentLocation.into()),
-      Ok(KnownHeaderName::ContentRange) => (false, 30, KnownHeaderName::ContentRange.into()),
-      Ok(KnownHeaderName::ContentType) => (false, 31, KnownHeaderName::ContentType.into()),
-      Ok(KnownHeaderName::Cookie) => (false, 32, KnownHeaderName::Cookie.into()),
-      Ok(KnownHeaderName::Date) => (false, 33, KnownHeaderName::Date.into()),
-      Ok(KnownHeaderName::Etag) => (false, 34, KnownHeaderName::Etag.into()),
-      Ok(KnownHeaderName::Expect) => (false, 35, KnownHeaderName::Expect.into()),
-      Ok(KnownHeaderName::Expires) => (false, 36, KnownHeaderName::Expires.into()),
-      Ok(KnownHeaderName::From) => (false, 37, KnownHeaderName::From.into()),
-      Ok(KnownHeaderName::Host) => (false, 38, KnownHeaderName::Host.into()),
-      Ok(KnownHeaderName::IfMatch) => (false, 39, KnownHeaderName::IfMatch.into()),
-      Ok(KnownHeaderName::IfModifiedSince) => (false, 40, KnownHeaderName::IfModifiedSince.into()),
-      Ok(KnownHeaderName::IfNoneMatch) => (false, 41, KnownHeaderName::IfNoneMatch.into()),
-      Ok(KnownHeaderName::IfRange) => (false, 42, KnownHeaderName::IfRange.into()),
-      Ok(KnownHeaderName::IfUnmodifiedSince) => {
-        (false, 43, KnownHeaderName::IfUnmodifiedSince.into())
-      }
-      Ok(KnownHeaderName::LastModified) => (false, 44, KnownHeaderName::LastModified.into()),
-      Ok(KnownHeaderName::Link) => (false, 45, KnownHeaderName::Link.into()),
-      Ok(KnownHeaderName::Location) => (false, 46, KnownHeaderName::Location.into()),
-      Ok(KnownHeaderName::MaxForwards) => (false, 47, KnownHeaderName::MaxForwards.into()),
-      Ok(KnownHeaderName::ProxyAuthenticate) => {
-        (false, 48, KnownHeaderName::ProxyAuthenticate.into())
-      }
-      Ok(KnownHeaderName::ProxyAuthorization) => {
-        (false, 49, KnownHeaderName::ProxyAuthorization.into())
-      }
-      Ok(KnownHeaderName::Range) => (false, 50, KnownHeaderName::Range.into()),
-      Ok(KnownHeaderName::Referer) => (false, 51, KnownHeaderName::Referer.into()),
-      Ok(KnownHeaderName::Refresh) => (false, 52, KnownHeaderName::Refresh.into()),
-      Ok(KnownHeaderName::RetryAfter) => (false, 53, KnownHeaderName::RetryAfter.into()),
-      Ok(KnownHeaderName::Server) => (false, 54, KnownHeaderName::Server.into()),
-      Ok(KnownHeaderName::SetCookie) => (false, 55, KnownHeaderName::SetCookie.into()),
-      Ok(KnownHeaderName::StrictTransportSecurity) => {
-        (false, 56, KnownHeaderName::StrictTransportSecurity.into())
-      }
-      Ok(KnownHeaderName::TransferEncoding) => {
-        (false, 57, KnownHeaderName::TransferEncoding.into())
-      }
-      Ok(KnownHeaderName::UserAgent) => (false, 58, KnownHeaderName::UserAgent.into()),
-      Ok(KnownHeaderName::Vary) => (false, 59, KnownHeaderName::Vary.into()),
-      Ok(KnownHeaderName::Via) => (false, 60, KnownHeaderName::Via.into()),
-      Ok(KnownHeaderName::WwwAuthenticate) => (false, 61, KnownHeaderName::WwwAuthenticate.into()),
+      "age" => (false, 21, HeaderNameStatic::AGE.str()),
+      "allow" => (false, 22, HeaderNameStatic::ALLOW.str()),
+      "authorization" => (false, 23, HeaderNameStatic::AUTHORIZATION.str()),
+      "cache-control" => (false, 24, HeaderNameStatic::CACHE_CONTROL.str()),
+      "content-disposition" => (false, 25, HeaderNameStatic::CONTENT_DISPOSITION.str()),
+      "content-encoding" => (false, 26, HeaderNameStatic::CONTENT_ENCODING.str()),
+      "content-language" => (false, 27, HeaderNameStatic::CONTENT_LANGUAGE.str()),
+      "content-length" => (false, 28, HeaderNameStatic::CONTENT_LENGTH.str()),
+      "content-location" => (false, 29, HeaderNameStatic::CONTENT_LOCATION.str()),
+      "content-range" => (false, 30, HeaderNameStatic::CONTENT_RANGE.str()),
+      "content-type" => (false, 31, HeaderNameStatic::CONTENT_TYPE.str()),
+      "cookie" => (false, 32, HeaderNameStatic::COOKIE.str()),
+      "date" => (false, 33, HeaderNameStatic::DATE.str()),
+      "etag" => (false, 34, HeaderNameStatic::ETAG.str()),
+      "expect" => (false, 35, HeaderNameStatic::EXPECT.str()),
+      "expires" => (false, 36, HeaderNameStatic::EXPIRES.str()),
+      "from" => (false, 37, HeaderNameStatic::FROM.str()),
+      "host" => (false, 38, HeaderNameStatic::HOST.str()),
+      "if-match" => (false, 39, HeaderNameStatic::IF_MATCH.str()),
+      "if-modified-since" => (false, 40, HeaderNameStatic::IF_MODIFIED_SINCE.str()),
+      "if-none-match" => (false, 41, HeaderNameStatic::IF_NONE_MATCH.str()),
+      "if-range" => (false, 42, HeaderNameStatic::IF_RANGE.str()),
+      "if-unmodified-since" => (false, 43, HeaderNameStatic::IF_UNMODIFIED_SINCE.str()),
+      "last-modified" => (false, 44, HeaderNameStatic::LAST_MODIFIED.str()),
+      "link" => (false, 45, HeaderNameStatic::LINK.str()),
+      "location" => (false, 46, HeaderNameStatic::LOCATION.str()),
+      "max-forwards" => (false, 47, HeaderNameStatic::MAX_FORWARDS.str()),
+      "proxy-authenticate" => (false, 48, HeaderNameStatic::PROXY_AUTHENTICATE.str()),
+      "proxy-authorization" => (false, 49, HeaderNameStatic::PROXY_AUTHORIZATION.str()),
+      "range" => (false, 50, HeaderNameStatic::RANGE.str()),
+      "referer" => (false, 51, HeaderNameStatic::REFERER.str()),
+      "refresh" => (false, 52, HeaderNameStatic::REFRESH.str()),
+      "retry-after" => (false, 53, HeaderNameStatic::RETRY_AFTER.str()),
+      "server" => (false, 54, HeaderNameStatic::SERVER.str()),
+      "set-cookie" => (false, 55, HeaderNameStatic::SET_COOKIE.str()),
+      "strict-transport-security" => (false, 56, HeaderNameStatic::STRICT_TRANSPORT_SECURITY.str()),
+      "transfer-encoding" => (false, 57, HeaderNameStatic::TRANSFER_ENCODING.str()),
+      "user-agent" => (false, 58, HeaderNameStatic::USER_AGENT.str()),
+      "vary" => (false, 59, HeaderNameStatic::VARY.str()),
+      "via" => (false, 60, HeaderNameStatic::VIA.str()),
+      "www-authenticate" => (false, 61, HeaderNameStatic::WWW_AUTHENTICATE.str()),
       _ => return None,
     };
     Some(StaticHeader { has_value, idx, name: local_name })

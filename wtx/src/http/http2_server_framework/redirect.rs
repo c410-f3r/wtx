@@ -1,5 +1,5 @@
 use crate::http::{
-  Header, Headers, KnownHeaderName, MsgBufferString, MsgDataMut as _, Request, StatusCode,
+  Header, HeaderNameStatic, Headers, MsgBufferString, MsgDataMut as _, Request, StatusCode,
   http2_server_framework::ResFinalizer,
 };
 
@@ -55,7 +55,7 @@ impl Redirect {
   }
 
   fn push_headers(headers: &mut Headers, uri: &str) -> crate::Result<()> {
-    headers.push(Header::from_name_and_value(KnownHeaderName::Location.into(), uri))?;
+    headers.push(Header::from_name_and_value(HeaderNameStatic::LOCATION.str(), uri))?;
     Ok(())
   }
 }

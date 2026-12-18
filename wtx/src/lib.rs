@@ -34,7 +34,7 @@ pub mod crypto;
 pub mod database;
 mod error;
 pub mod executor;
-pub mod fixed_point;
+pub mod fixed_decimal;
 pub mod futures;
 #[cfg(feature = "grpc")]
 pub mod grpc;
@@ -44,6 +44,7 @@ pub mod http;
 pub mod http2;
 pub mod misc;
 pub mod net;
+pub mod num;
 #[cfg(feature = "odf")]
 pub mod odf;
 pub mod pool;

@@ -944,7 +944,7 @@ where
   #[inline]
   fn grow_exact(&mut self, additional: L, len: L) -> crate::Result<()> {
     let required =
-      len.checked_add(additional).ok_or_else(|| Self::reserve_overflow_err(additional, len))?;
+      len.try_add(additional).map_err(|_err| Self::reserve_overflow_err(additional, len))?;
     self.grow(additional, required)
   }
 

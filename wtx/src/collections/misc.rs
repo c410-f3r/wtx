@@ -37,7 +37,7 @@ pub fn backward_deque_idx<L>(elem_idx: L, elem_idx_last: L) -> L
 where
   L: LinearStorageLen,
 {
-  elem_idx_last.wrapping_sub(elem_idx).checked_rem(L::UPPER_BOUND).unwrap_or_default()
+  elem_idx_last.wrapping_sub(elem_idx).try_rem(L::UPPER_BOUND).unwrap_or_default()
 }
 
 /// Concatenates all slices into a single contiguous chunk of memory.
@@ -253,7 +253,7 @@ pub(crate) fn reserve_new_capacity<L>(additional: L, cap: L, len: L, min_capacit
 where
   L: LinearStorageLen,
 {
-  let required = len.checked_add(additional)?;
+  let required = len.try_add(additional).ok()?;
   if cap >= required {
     return Some(cap);
   }

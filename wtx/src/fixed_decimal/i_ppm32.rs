@@ -1,5 +1,5 @@
 use crate::{
-  codec::nstr::{NStr32, NumStrFmt, nstr32_fmt},
+  codec::nstr::{NStr32, NStrBuilder},
   misc::{
     AsciiGraphic,
     int_conv::{i8i32, i16i32, i32f64, u8i32},
@@ -147,7 +147,7 @@ impl IPpm32 {
     let surplus_decimals: i32 = 6u8.wrapping_sub(final_decimals).into();
     let surplus_divisor = 10i32.checked_pow(surplus_decimals.unsigned_abs()).unwrap_or_default();
     let final_value = self.0.checked_div(surplus_divisor).unwrap_or_default();
-    nstr32_fmt(final_value, NumStrFmt::new().sep(AsciiGraphic::DOT, final_decimals))
+    NStrBuilder::new().sep(AsciiGraphic::DOT, final_decimals).build(final_value)
   }
 
   /// Computes `self - rhs`, saturating at the numeric bounds instead of overflowing.
@@ -177,7 +177,7 @@ mod database {
   use crate::{
     codec::{Decode, Encode},
     database::{Database, Typed},
-    fixed_point::IPpm32,
+    fixed_decimal::IPpm32,
   };
 
   impl<'de, DB> Decode<'de, DB> for IPpm32
@@ -221,7 +221,7 @@ mod database {
 
 #[cfg(all(feature = "rust_decimal", test))]
 mod tests {
-  use crate::fixed_point::IPpm32;
+  use crate::fixed_decimal::IPpm32;
   use rust_decimal::Decimal;
 
   #[test]

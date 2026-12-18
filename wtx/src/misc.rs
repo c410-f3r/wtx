@@ -24,7 +24,6 @@ mod partial_char;
 mod sensitive_bytes;
 mod simd_slice;
 mod to_owned;
-mod try_arithmetic;
 mod tuple_impls;
 mod usize;
 mod utf8_errors;
@@ -33,7 +32,10 @@ pub(crate) mod waiters;
 mod wrapper;
 mod write_zeros;
 
-use crate::collections::ShortStrU8;
+use crate::{
+  collections::{LinearStorageLen, ShortStrU8},
+  num::ArithmeticError,
+};
 pub use ascii::*;
 use core::{
   any::type_name,
@@ -55,7 +57,6 @@ pub use partial_char::{CompletionErr, PartialChar, process_utf8_stream};
 pub use sensitive_bytes::SensitiveBytes;
 pub use simd_slice::{simd_bytes, simd_bytes_mut};
 pub use to_owned::ToOwned;
-pub use try_arithmetic::*;
 pub use usize::Usize;
 pub use utf8_errors::{BasicUtf8Error, ExtUtf8Error, StdUtf8Error};
 pub use wrapper::Wrapper;
@@ -308,30 +309,29 @@ pub fn sip_hash(hash: impl Hash) -> u64 {
 }
 
 #[inline]
-pub(crate) fn sum_len<I>(lens: I) -> Option<usize>
+pub(crate) fn sum_len<L>(lens: impl IntoIterator<Item = L>) -> crate::Result<L>
 where
-  I: IntoIterator<Item = usize>,
+  L: LinearStorageLen,
 {
   let mut has_overflow = false;
-  let mut len = 0usize;
+  let mut len = L::ZERO;
   for elem in lens {
     let (sum, is_overflow) = len.overflowing_add(elem);
-    len = sum;
     has_overflow |= is_overflow;
+    len = sum;
   }
   if has_overflow {
     cold_path();
-    None
+    Err(ArithmeticError::AddOverflow.into())
   } else {
-    Some(len)
+    Ok(len)
   }
 }
 
 #[inline]
-pub(crate) fn sum_slices_len<E, I, T>(slices: I) -> Option<usize>
+pub(crate) fn sum_slices_len<I, T>(slices: impl IntoIterator<Item = I>) -> crate::Result<usize>
 where
-  E: AsRef<[T]>,
-  I: IntoIterator<Item = E>,
+  I: AsRef<[T]>,
 {
   sum_len(slices.into_iter().map(|elem| elem.as_ref().len()))
 }
