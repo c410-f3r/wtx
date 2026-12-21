@@ -1,5 +1,4 @@
 use crate::{
-  codec::FromRadix10 as _,
   collections::{ArrayStrU16, Clear, SingleTypeStorage, Truncate, TryExtend},
   misc::{AsciiGraphic, Lease, LeaseMut, bytes_pos1, str_split_once1, str_split1},
   net::NetError,
@@ -385,10 +384,10 @@ where
 
   fn process_port(str: Option<&str>) -> Option<u16> {
     match str.map(str::as_bytes) {
-      Some([.., b':', b0, b1]) => u16::from_radix_10(&[*b0, *b1]).ok(),
-      Some([.., b':', b0, b1, b2]) => u16::from_radix_10(&[*b0, *b1, *b2]).ok(),
-      Some([.., b':', b0, b1, b2, b3]) => u16::from_radix_10(&[*b0, *b1, *b2, *b3]).ok(),
-      Some([.., b':', b0, b1, b2, b3, b4]) => u16::from_radix_10(&[*b0, *b1, *b2, *b3, *b4]).ok(),
+      Some([.., b':', b0, b1]) => u16::from_ascii_bytes([*b0, *b1]).ok(),
+      Some([.., b':', b0, b1, b2]) => u16::from_ascii_bytes([*b0, *b1, *b2]).ok(),
+      Some([.., b':', b0, b1, b2, b3]) => u16::from_ascii_bytes([*b0, *b1, *b2, *b3]).ok(),
+      Some([.., b':', b0, b1, b2, b3, b4]) => u16::from_ascii_bytes([*b0, *b1, *b2, *b3, *b4]).ok(),
       Some([b'h', b't', b't', b'p', b's', ..] | [b'w', b's', b's', ..]) => Some(443),
       Some([b'h', b't', b't', b'p', ..] | [b'w', b's', ..]) => Some(80),
       Some([b'm', b'y', b's', b'q', b'l', ..]) => Some(3306),

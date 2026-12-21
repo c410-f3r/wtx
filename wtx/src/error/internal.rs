@@ -3,11 +3,12 @@ use crate::asn1::Asn1Error;
 use crate::{
   Error,
   calendar::CalendarError,
-  codec::{Base64Error, FromRadix10Error, HexError},
+  codec::{Base64Error, HexError},
   collections::{
     ArrayStrError, ArrayVectorError, BlocksDequeError, DequeueError, DynVectorError, FixedStrError,
     VectorError,
   },
+  fixed_decimal::FixedDecimalError,
   misc::AsciiError,
   num::ArithmeticError,
 };
@@ -132,17 +133,17 @@ impl From<crate::executor::ExecutorError> for Error {
   }
 }
 
+impl From<FixedDecimalError> for Error {
+  #[inline]
+  fn from(from: FixedDecimalError) -> Self {
+    Self::FixedDecimalError(from)
+  }
+}
+
 impl From<FixedStrError> for Error {
   #[inline]
   fn from(from: FixedStrError) -> Self {
     Self::FixedStr(from)
-  }
-}
-
-impl From<FromRadix10Error> for Error {
-  #[inline]
-  fn from(from: FromRadix10Error) -> Self {
-    Self::FromRadix10(from)
   }
 }
 

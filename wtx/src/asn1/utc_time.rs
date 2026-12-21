@@ -4,7 +4,7 @@ use crate::{
     parse_datetime,
   },
   calendar::{Datetime, Utc},
-  codec::{Decode, DecodeWrapper, Encode, EncodeWrapper, FromRadix10 as _, GenericCodec},
+  codec::{Decode, DecodeWrapper, Encode, EncodeWrapper, GenericCodec},
 };
 
 /// X509 time, which has two different representations.
@@ -22,7 +22,7 @@ impl<'de> Decode<'de, GenericCodec<Asn1DecodeWrapperAux, ()>> for UtcTime {
     else {
       return Err(Asn1Error::InvalidUtcTime.into());
     };
-    let mut year = i16::from_radix_10(&[*b0, *b1])?;
+    let mut year = i16::from_ascii_bytes([*b0, *b1])?;
     year = if year >= 50 { 1900i16.wrapping_add(year) } else { 2000i16.wrapping_add(year) };
     let value = parse_datetime(year, [b2, b3, b4, b5, b6, b7, b8, b9, b10, b11])?;
     dw.bytes = rest;

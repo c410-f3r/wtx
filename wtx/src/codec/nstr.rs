@@ -3,18 +3,20 @@
 use crate::{
   collections::ArrayStrU8,
   misc::AsciiGraphic,
-  num::{Integer, TryingNum as _},
+  num::{Integer, Num as _, TryingNum as _},
 };
 use core::ops::ControlFlow;
 
-/// Array string that can store numbers composed by `8` bits.
+/// Array string that can store integers composed by `8` bits.
 pub type NStr8 = ArrayStrU8<5>;
-/// Array string that can store numbers composed by `16` bits.
+/// Array string that can store integers composed by `16` bits.
 pub type NStr16 = ArrayStrU8<7>;
-/// Array string that can store numbers composed by `32` bits.
+/// Array string that can store integers composed by `32` bits.
 pub type NStr32 = ArrayStrU8<12>;
-/// Array string that can store numbers composed by `64` bits.
+/// Array string that can store integers composed by `64` bits.
 pub type NStr64 = ArrayStrU8<21>;
+/// Array string that can store integers composed by `128` bits.
+pub type NStr128 = ArrayStrU8<41>;
 
 /// Formatting options for number-to-string conversion.
 #[derive(Copy, Clone, Debug, Default, PartialEq)]
@@ -30,7 +32,7 @@ impl NStrBuilder {
   #[inline]
   pub fn build<T, const CAP: usize>(self, value: T) -> ArrayStrU8<CAP>
   where
-    T: NStr,
+    T: Integer,
   {
     let (fill, width) = self.pad.unwrap_or((AsciiGraphic::ZERO, 0));
     nstr(fill, self.sep, value, width)
@@ -59,14 +61,6 @@ impl NStrBuilder {
   }
 }
 
-/// Number as a string.
-pub trait NStr: Integer {
-  /// Ten represented as the unsigned absolute-value type.
-  const U_TEN: Self::UnsignedAbs;
-  /// Zero represented as the unsigned absolute-value type.
-  const U_ZERO: Self::UnsignedAbs;
-}
-
 #[inline(always)]
 fn iteration<T, const CAP: usize>(
   buffer: &mut [u8; CAP],
@@ -76,16 +70,17 @@ fn iteration<T, const CAP: usize>(
   unsigned_abs: &mut T::UnsignedAbs,
 ) -> ControlFlow<()>
 where
-  T: NStr,
+  T: Integer,
+  T::UnsignedAbs: TryInto<u8>,
 {
   *idx = cap_u8.wrapping_sub(local_idx);
   let Some(num) = buffer.get_mut(usize::from(*idx)) else {
     return ControlFlow::Break(());
   };
-  let rem = unsigned_abs.try_rem(T::U_TEN).unwrap_or_default();
+  let rem = unsigned_abs.try_rem(T::UnsignedAbs::TEN).unwrap_or_default();
   *num = rem.try_into().unwrap_or_default().wrapping_add(b'0');
-  *unsigned_abs = unsigned_abs.try_div(T::U_TEN).unwrap_or_default();
-  if *unsigned_abs == T::U_ZERO {
+  *unsigned_abs = unsigned_abs.try_div(T::UnsignedAbs::TEN).unwrap_or_default();
+  if *unsigned_abs == T::UnsignedAbs::ZERO {
     return ControlFlow::Break(());
   }
   ControlFlow::Continue(())
@@ -98,7 +93,7 @@ fn nstr<const CAP: usize, T>(
   width: u8,
 ) -> ArrayStrU8<CAP>
 where
-  T: NStr,
+  T: Integer,
 {
   const {
     assert!(CAP >= T::STR_CAP);
@@ -109,6 +104,7 @@ where
   let mut buffer = [fill.as_u8(); CAP];
   let mut idx = cap_u8;
   let mut iter = 1..=cap_u8;
+  let mut written_sep = None;
   if let Some((sep_ascii, sep_pos @ 1..=255)) = sep {
     for local_idx in iter.by_ref().take(usize::from(sep_pos)) {
       let _cf = iteration::<T, _>(&mut buffer, cap_u8, &mut idx, local_idx, &mut unsigned_abs);
@@ -117,6 +113,7 @@ where
       idx = cap_u8.wrapping_sub(local_idx);
       if let Some(num) = buffer.get_mut(usize::from(idx)) {
         *num = sep_ascii.into();
+        written_sep = Some(sep_ascii);
       }
     }
   }
@@ -139,6 +136,16 @@ where
     *sign = b'-';
   }
   buffer.copy_within(usize::from(idx).., 0);
+  if let Some(sep_ascii) = written_sep {
+    while let Some([.., b'0']) = buffer.get(..usize::from(len)) {
+      len = len.wrapping_sub(1);
+    }
+    if let Some([.., last]) = buffer.get(..usize::from(len))
+      && *last == sep_ascii.as_u8()
+    {
+      len = len.wrapping_sub(1);
+    }
+  }
   // SAFETY: Numbers, ASCII fill, and AsciiGraphic separators are all valid ASCII (valid UTF-8).
   unsafe { ArrayStrU8::from_parts_unchecked(buffer, Some(len)) }
 }
@@ -150,7 +157,7 @@ macro_rules! create_functions {
       #[inline(always)]
       pub fn $fn_name<T>(value: T) -> $ret_ty
       where
-        T: NStr
+        T: Integer
       {
         nstr(AsciiGraphic::ZERO, None, value, 0)
       }
@@ -158,24 +165,7 @@ macro_rules! create_functions {
   };
 }
 
-macro_rules! impl_num_str {
-  ($(($ity:ty, $uty:ty)),* $(,)?) => {
-    $(
-      impl NStr for $ity {
-        const U_TEN: Self::UnsignedAbs = <$uty>::U_TEN;
-        const U_ZERO: Self::UnsignedAbs = <$uty>::U_ZERO;
-      }
-
-      impl NStr for $uty {
-        const U_TEN: Self::UnsignedAbs = 10;
-        const U_ZERO: Self::UnsignedAbs = 0;
-      }
-    )*
-  };
-}
-
 create_functions!((nstr8, NStr8), (nstr16, NStr16), (nstr32, NStr32), (nstr64, NStr64));
-impl_num_str!((i8, u8), (i16, u16), (i32, u32), (i64, u64), (i128, u128), (isize, usize));
 
 #[cfg(test)]
 mod tests {
@@ -188,7 +178,7 @@ mod tests {
   fn edge_cases() {
     assert_eq!(NStrBuilder::new().sep(AsciiGraphic::DOT, 2).build::<_, 12>(5i32), "0.05");
     assert_eq!(NStrBuilder::new().sep(AsciiGraphic::DOT, 2).build::<_, 12>(-5i32), "-0.05");
-    assert_eq!(NStrBuilder::new().sep(AsciiGraphic::DOT, 2).build::<_, 12>(0i32), "0.00");
+    assert_eq!(NStrBuilder::new().sep(AsciiGraphic::DOT, 2).build::<_, 12>(0i32), "0");
     assert_eq!(
       NStrBuilder::new().pad(AsciiGraphic::ZERO, 6).sep(AsciiGraphic::DOT, 2).build::<_, 12>(-5i32),
       "-000.05"
@@ -207,6 +197,12 @@ mod tests {
   #[test]
   fn sep() {
     assert_eq!(NStrBuilder::new().sep(AsciiGraphic::DOT, 2).build::<_, 12>(1234567i32), "12345.67");
+    assert_eq!(NStrBuilder::new().sep(AsciiGraphic::DOT, 2).build::<_, 12>(1234500i32), "12345");
+    assert_eq!(NStrBuilder::new().sep(AsciiGraphic::DOT, 2).build::<_, 12>(100000i32), "1000");
+    assert_eq!(NStrBuilder::new().sep(AsciiGraphic::DOT, 2).build::<_, 12>(1234510i32), "12345.1");
+    assert_eq!(NStrBuilder::new().sep(AsciiGraphic::DOT, 2).build::<_, 12>(1234501i32), "12345.01");
+    assert_eq!(NStrBuilder::new().sep(AsciiGraphic::DOT, 2).build::<_, 12>(-200i32), "-2");
+    assert_eq!(NStrBuilder::new().sep(AsciiGraphic::DOT, 0).build::<_, 12>(10i32), "10");
   }
 
   #[test]

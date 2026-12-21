@@ -1,9 +1,9 @@
 mod arguments;
 mod calendar;
 mod collection;
+mod fixed_decimal;
 mod ip;
 mod pg_array;
-#[cfg(feature = "rust_decimal")]
 mod pg_numeric;
 pub(crate) mod pg_range;
 mod primitives;

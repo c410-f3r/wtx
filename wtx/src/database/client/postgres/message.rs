@@ -1,5 +1,4 @@
 use crate::{
-  codec::FromRadix10 as _,
   collections::ShortStrU8,
   database::{
     DatabaseError,
@@ -75,7 +74,7 @@ impl<'bytes> TryFrom<(u8, &'bytes [u8])> for MessageTy<'bytes> {
           .next()
           .and_then(|el| {
             if let [all_but_last @ .., _] = el {
-              u32::from_radix_10(all_but_last).ok()
+              u32::from_ascii_bytes(all_but_last).ok()
             } else {
               None
             }

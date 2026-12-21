@@ -11,6 +11,10 @@ name = "csv"
 path = "csv.rs"
 
 [[bin]]
+name = "fixed-decimal"
+path = "fixed-decimal.rs"
+
+[[bin]]
 name = "hex"
 path = "hex.rs"
 

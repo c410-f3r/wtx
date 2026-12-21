@@ -7,8 +7,6 @@ Due to this characteristic downstream users are encouraged to create their own `
 ```rust,edition2024
 extern crate wtx;
 
-use wtx::codec::FromRadix10;
-
 #[derive(Debug)]
 pub enum Error {
     MyDogAteMyHomework,
@@ -23,7 +21,7 @@ impl From<wtx::Error> for Error {
 }
 
 fn main() -> Result<(), Error> {
-    let _u16_from_bytes = u16::from_radix_10(&[49][..])?;
+    let _u16_from_bytes = u16::from_ascii_bytes([49]).map_err(wtx::Error::from)?;
     let _u16_from_i8 = u16::try_from(1i8).map_err(wtx::Error::from)?;
     Ok(())
 }

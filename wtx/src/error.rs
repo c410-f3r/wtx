@@ -6,11 +6,12 @@ mod internal;
 use crate::asn1::Asn1Error;
 use crate::{
   calendar::CalendarError,
-  codec::{Base64Error, FromRadix10Error, HexError},
+  codec::{Base64Error, HexError},
   collections::{
     ArrayStrError, ArrayVectorError, BlocksDequeError, DequeueError, DynVectorError, FixedStrError,
     ShortBoxStrU16, ShortStrU8, VectorError,
   },
+  fixed_decimal::FixedDecimalError,
   misc::AsciiError,
   num::ArithmeticError,
 };
@@ -268,9 +269,9 @@ pub enum Error {
   #[doc = associated_element_doc!()]
   Executor(crate::executor::ExecutorError),
   #[doc = associated_element_doc!()]
-  FixedStr(FixedStrError),
+  FixedDecimalError(FixedDecimalError),
   #[doc = associated_element_doc!()]
-  FromRadix10(FromRadix10Error),
+  FixedStr(FixedStrError),
   #[doc = associated_element_doc!()]
   Hex(HexError),
   #[cfg(feature = "http")]

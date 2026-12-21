@@ -1,5 +1,5 @@
 use crate::{
-  codec::{Decode, FromRadix10 as _},
+  codec::Decode,
   collections::VectorUsize,
   misc::{bytes_split_once1, from_ascii},
   net::{NetError, Stream, StreamReader as _},
@@ -132,7 +132,7 @@ impl<'inner> Decode<'inner, _SmtpCc> for Option<ReplyLine> {
       cold_path();
       return Err(SmtpError::LineDoesNotHaveCode.into());
     };
-    let code = u16::from_radix_10(&[*c0, *c1, *c2])?;
+    let code = u16::from_ascii_bytes([*c0, *c1, *c2])?;
     let next_idx = dw.curr_idx().wrapping_add(line.len().try_into()?).wrapping_add(1);
     let (after_sep, is_multiline) = if let [first, rest @ ..] = after_code {
       match first {

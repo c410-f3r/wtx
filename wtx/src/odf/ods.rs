@@ -11,7 +11,6 @@ mod tests;
 use crate::{
   calendar::{CalendarToken, Date, Datetime, Time, Utc},
   collections::{CsrRowBuilderU32, CsrU32, DynStrU8, DynVectorU8, VectorUsize},
-  fixed_decimal::IPpm32,
 };
 use alloc::{borrow::Cow, vec::Vec};
 pub use cell_data::CellData;
@@ -22,7 +21,6 @@ use quick_xml::{
   events::{BytesStart, Event},
   name::QName,
 };
-use rust_decimal::Decimal;
 pub use sheet::Sheet;
 use std::io::{BufReader, Read, Seek};
 use zip::read::{ZipArchive, ZipFile};
@@ -34,7 +32,7 @@ const MAX_COLUMNS: u32 = 16_384;
 /// MIME type of an ODS file
 const MIME: &str = "application/vnd.oasis.opendocument.spreadsheet";
 
-type OdsStr = DynStrU8<20>;
+type OdsStr = DynStrU8<18>;
 
 /// An `OpenDocument` Spreadsheet document parser
 #[derive(Debug)]
@@ -266,7 +264,7 @@ fn parse_cell_attributes(bytes_start: &BytesStart<'_>) -> crate::Result<CellData
         None => CellData::Empty,
       },
       "currency" => match value_opt {
-        Some(elem) => CellData::Currency(Decimal::try_from(decode(elem.as_ref()).as_ref())?),
+        Some(elem) => CellData::Currency(decode(elem.as_ref()).as_ref().parse()?),
         None => CellData::Empty,
       },
       "date" => match datetime_opt {
@@ -278,9 +276,7 @@ fn parse_cell_attributes(bytes_start: &BytesStart<'_>) -> crate::Result<CellData
         None => CellData::Empty,
       },
       "percentage" => match value_opt {
-        Some(elem) => {
-          CellData::Percentage(IPpm32::from_decimal_f64(decode(elem.as_ref()).as_ref().parse()?)?)
-        }
+        Some(elem) => CellData::Percentage(decode(elem.as_ref()).as_ref().parse()?),
         None => CellData::Empty,
       },
       "string" => match string_opt {

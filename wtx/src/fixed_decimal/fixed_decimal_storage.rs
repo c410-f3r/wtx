@@ -1,7 +1,7 @@
-use crate::{codec::nstr::NStr, num::Integer};
+use crate::num::Integer;
 
 /// Underlying number primitive used as storage.
-pub trait FixedDecimalStorage: Integer + NStr {
+pub trait FixedDecimalStorage: Integer {
   /// Instance with the minimum value in `i64`;
   const MIN_I64: i64;
   /// Instance with the maximum value in `u64`

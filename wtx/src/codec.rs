@@ -18,7 +18,6 @@ mod decompression;
 mod empty_body;
 mod encode;
 pub mod format;
-mod from_radix_10;
 mod generic_codec;
 mod hex;
 mod misc;
@@ -41,7 +40,6 @@ pub use decode::{Decode, DecodeSeq};
 pub use decompression::{Decompression, DecompressionFlush};
 pub use empty_body::EmptyBody;
 pub use encode::Encode;
-pub use from_radix_10::{FromRadix10, FromRadix10Error};
 pub use generic_codec::{DecodeWrapper, EncodeWrapper, GenericCodec};
 pub use hex::*;
 pub use misc::{

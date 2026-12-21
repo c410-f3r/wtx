@@ -1,5 +1,4 @@
 use crate::{
-  codec::FromRadix10 as _,
   collections::ShortStrU8,
   database::DatabaseError,
   misc::{bytes_split1, into_rslt},
@@ -40,7 +39,7 @@ impl<'bytes> TryFrom<&'bytes [u8]> for Authentication<'bytes> {
         while let Some([key, _, local_rest @ ..]) = iter.next() {
           match key {
             b'i' => {
-              iterations = Some(u32::from_radix_10(local_rest)?);
+              iterations = Some(u32::from_ascii_bytes(local_rest)?);
             }
             b'r' => {
               nonce = Some(local_rest);

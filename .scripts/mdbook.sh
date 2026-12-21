@@ -2,7 +2,8 @@
 
 set -euxo pipefail
 
-rustup default nightly-2026-11-16
+rustup default nightly-2026-12-19
 cargo clean --target-dir mdbook-target
-__CARGO_TEMPORARY_BUILD_DIR_NEW_LAYOUT_OPT_OUT=1 cargo build --all-features --target-dir mdbook-target
-mdbook test -L mdbook-target/debug/deps wtx-docs
+cargo build --all-features --target-dir mdbook-target
+deps="$(find mdbook-target/debug \( -name '*.rlib' -o -name '*.so' \) -printf '%h\n' | sort -u | paste -sd, -)"
+mdbook test -L "$deps" wtx-docs

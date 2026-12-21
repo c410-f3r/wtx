@@ -1,9 +1,6 @@
-use crate::{
-  calendar::{
-    CalendarError, CalendarToken, Date, Datetime, Hour, Month, Nanosecond, Sixty, Time, TimeZone,
-    Weekday,
-  },
-  codec::FromRadix10 as _,
+use crate::calendar::{
+  CalendarError, CalendarToken, Date, Datetime, Hour, Month, Nanosecond, Sixty, Time, TimeZone,
+  Weekday,
 };
 
 const NANOSECONDS_MULTIPLIERS: &[u32; 10] =
@@ -86,7 +83,7 @@ fn hour(first: u8, bytes: &[u8]) -> crate::Result<(bool, i16, &[u8])> {
       return Err(CalendarError::InvalidParsingTimezone.into());
     }
   };
-  let hour = Hour::from_num(u8::from_radix_10(&array)?)?;
+  let hour = Hour::from_num(u8::from_ascii_bytes(array)?)?;
   Ok((is_neg, i16::from(hour.num()).wrapping_mul(60), rest))
 }
 
@@ -118,7 +115,7 @@ fn minute(bytes: &[u8]) -> Option<(i16, &[u8])> {
   let [b0, b1, after_minute @ ..] = rest else {
     return None;
   };
-  let minute = Sixty::from_num(u8::from_radix_10(&[*b0, *b1]).ok()?).ok()?;
+  let minute = Sixty::from_num(u8::from_ascii_bytes([*b0, *b1]).ok()?).ok()?;
   Some((i16::from(minute.num()), after_minute))
 }
 
@@ -173,7 +170,7 @@ fn parse_dot_nanoseconds<'bytes>(
   let (num, rhs) = rest.split_at_checked(idx).unwrap_or_default();
   let take_len = idx.min(9);
   let (nanoseconds_bytes, _) = num.split_at_checked(take_len).unwrap_or_default();
-  let value = u32::from_radix_10(nanoseconds_bytes)?;
+  let value = u32::from_ascii_bytes(nanoseconds_bytes)?;
   let multiplier = NANOSECONDS_MULTIPLIERS.get(take_len).copied().unwrap_or_default();
   params.nanoseconds = Some(value.wrapping_mul(multiplier));
   Ok(Some(rhs))
@@ -192,7 +189,7 @@ fn parse_four_digit_year<'bytes>(
     _ => 4,
   };
   let (lhs, rhs) = split_at(bytes, idx)?;
-  params.year = Some(i16::from_radix_10(lhs)?);
+  params.year = Some(i16::from_ascii_bytes(lhs)?);
   Ok(rhs)
 }
 
@@ -210,7 +207,7 @@ fn parse_full_weekday_name<'bytes>(
 
 fn parse_two_digit_u8(bytes: &[u8]) -> crate::Result<(u8, &[u8])> {
   let (lhs, rhs) = split_at(bytes, 2)?;
-  Ok((u8::from_radix_10(lhs)?, rhs))
+  Ok((u8::from_ascii_bytes(lhs)?, rhs))
 }
 
 fn parse_two_digit_year<'bytes>(
@@ -221,7 +218,7 @@ fn parse_two_digit_year<'bytes>(
     return Err(CalendarError::DuplicatedParsingFormatYear.into());
   }
   let (lhs, rhs) = split_at(bytes, 2)?;
-  let year = i16::from_radix_10(lhs)?;
+  let year = i16::from_ascii_bytes(lhs)?;
   if !(0..=99).contains(&year) {
     return Err(CalendarError::InvalidParsingBytes.into());
   }
@@ -240,9 +237,9 @@ fn parse_two_space_day<'bytes>(
     return Err(CalendarError::InvalidParsingBytes.into());
   };
   if *b0 == b' ' {
-    params.day = Some(u8::from_radix_10(&[*b1])?);
+    params.day = Some(u8::from_ascii_bytes([*b1])?);
   } else {
-    params.day = Some(u8::from_radix_10(&[*b0, *b1])?);
+    params.day = Some(u8::from_ascii_bytes([*b0, *b1])?);
   }
   Ok(rhs)
 }
