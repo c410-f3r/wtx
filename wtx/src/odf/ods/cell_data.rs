@@ -1,9 +1,8 @@
 use crate::{
   calendar::{Datetime, Utc},
-  collections::DynStrU8,
-  fixed_decimal::IPpm32,
+  fixed_decimal::Id64_9,
+  odf::ods::OdsStr,
 };
-use rust_decimal::Decimal;
 
 /// Cell data
 #[derive(Debug, Clone, PartialEq, Default)]
@@ -11,7 +10,7 @@ pub enum CellData {
   /// Boolean
   Boolean(bool),
   /// Currency,
-  Currency(Decimal),
+  Currency(Id64_9),
   /// Date or Time
   Datetime(Datetime<Utc>),
   /// Empty cell
@@ -20,9 +19,9 @@ pub enum CellData {
   /// Float
   Float(f64),
   /// Percentage
-  Percentage(IPpm32),
+  Percentage(Id64_9),
   /// String
-  String(DynStrU8<20>),
+  String(OdsStr),
   /// Unknown
   Unknown,
 }

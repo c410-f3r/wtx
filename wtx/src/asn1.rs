@@ -28,7 +28,7 @@ mod u32;
 
 use crate::{
   calendar::{Date, Datetime, Day, Hour, Month, Sixty, Time, Utc, Year},
-  codec::{Decode, DecodeWrapper, EncodeWrapper, FromRadix10 as _, GenericCodec, Pem},
+  codec::{Decode, DecodeWrapper, EncodeWrapper, GenericCodec, Pem},
   collections::{ExpansionTy, TryExtend},
 };
 pub use any::Any;
@@ -198,13 +198,13 @@ fn parse_datetime(year: i16, bytes: [&u8; 10]) -> crate::Result<Datetime<Utc>> {
   let [month0, month1, day0, day1, hour0, hour1, min0, min1, sec0, sec1] = bytes;
   let date = Date::from_ymd(
     Year::from_num(year)?,
-    Month::from_num(u8::from_radix_10(&[*month0, *month1])?)?,
-    Day::from_num(u8::from_radix_10(&[*day0, *day1])?)?,
+    Month::from_num(u8::from_ascii_bytes([*month0, *month1])?)?,
+    Day::from_num(u8::from_ascii_bytes([*day0, *day1])?)?,
   )?;
   let time = Time::from_hms(
-    Hour::from_num(u8::from_radix_10(&[*hour0, *hour1])?)?,
-    Sixty::from_num(u8::from_radix_10(&[*min0, *min1])?)?,
-    Sixty::from_num(u8::from_radix_10(&[*sec0, *sec1])?)?,
+    Hour::from_num(u8::from_ascii_bytes([*hour0, *hour1])?)?,
+    Sixty::from_num(u8::from_ascii_bytes([*min0, *min1])?)?,
+    Sixty::from_num(u8::from_ascii_bytes([*sec0, *sec1])?)?,
   );
   Ok(Datetime::new(date, time, Utc))
 }

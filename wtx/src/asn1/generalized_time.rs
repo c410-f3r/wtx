@@ -4,7 +4,7 @@ use crate::{
     decode_asn1_tlv, parse_datetime,
   },
   calendar::{Datetime, Utc},
-  codec::{Decode, DecodeWrapper, Encode, EncodeWrapper, FromRadix10 as _, GenericCodec},
+  codec::{Decode, DecodeWrapper, Encode, EncodeWrapper, GenericCodec},
 };
 
 /// X509 time, which has two different representations.
@@ -26,7 +26,7 @@ impl<'de> Decode<'de, GenericCodec<Asn1DecodeWrapperAux, ()>> for GeneralizedTim
     else {
       return Err(Asn1Error::InvalidGeneralizedTime.into());
     };
-    let year = i16::from_radix_10(&[*b0, *b1, *b2, *b3])?;
+    let year = i16::from_ascii_bytes([*b0, *b1, *b2, *b3])?;
     let value = parse_datetime(year, [b4, b5, b6, b7, b8, b9, b10, b11, b12, b13])?;
     dw.bytes = rest;
     Ok(Self(value))

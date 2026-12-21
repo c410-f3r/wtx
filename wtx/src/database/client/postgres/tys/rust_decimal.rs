@@ -52,18 +52,13 @@ impl TryFrom<Decimal> for PgNumeric {
   #[inline]
   fn try_from(value: Decimal) -> Result<Self, Self::Error> {
     if value.is_zero() {
-      return Ok(PgNumeric::Number {
-        digits: ArrayVectorCopy::new(),
-        scale: 0,
-        sign: Sign::Positive,
-        weight: 0,
-      });
+      return Ok(PgNumeric::zero_num());
     }
 
-    let scale: u16 = value.scale().try_into()?;
+    let dscale: u16 = value.scale().try_into()?;
 
     let mut mantissa = value.mantissa().unsigned_abs();
-    let diff = scale % 4;
+    let diff = dscale % 4;
     if diff > 0 {
       let remainder = 4u32.wrapping_sub(u32::from(diff));
       mantissa = mantissa.wrapping_mul(u128::from(10u32.pow(remainder)));
@@ -76,7 +71,7 @@ impl TryFrom<Decimal> for PgNumeric {
     }
     digits.reverse();
 
-    let after_decimal = i16::try_from(scale.wrapping_add(3) / 4)?;
+    let after_decimal = i16::try_from(dscale.wrapping_add(3) / 4)?;
     let weight = i16::from(digits.len()).wrapping_sub(after_decimal).wrapping_sub(1);
 
     while let Some(&0) = digits.last() {
@@ -85,7 +80,7 @@ impl TryFrom<Decimal> for PgNumeric {
 
     Ok(PgNumeric::Number {
       digits,
-      scale,
+      dscale,
       sign: if value.is_sign_negative() { Sign::Negative } else { Sign::Positive },
       weight,
     })
@@ -97,11 +92,11 @@ impl TryFrom<PgNumeric> for Decimal {
 
   #[inline]
   fn try_from(value: PgNumeric) -> Result<Self, Self::Error> {
-    let (digits, sign, mut weight, scale) = match value {
+    let (digits, dscale, sign, mut weight) = match value {
       PgNumeric::NaN => {
         return Err(PostgresError::DecimalCanNotBeConvertedFromNaN.into());
       }
-      PgNumeric::Number { digits, sign, weight, scale } => (digits, sign, weight, scale),
+      PgNumeric::Number { digits, dscale, sign, weight } => (digits, dscale, sign, weight),
     };
     if digits.is_empty() {
       return Ok(0u64.into());
@@ -121,7 +116,7 @@ impl TryFrom<PgNumeric> for Decimal {
       Sign::Positive => num.set_sign_positive(true),
       Sign::Negative => num.set_sign_negative(true),
     }
-    num.rescale(scale.into());
+    num.rescale(dscale.into());
     Ok(num)
   }
 }

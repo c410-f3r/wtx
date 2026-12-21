@@ -1,8 +1,6 @@
 use crate::{
   asn1::{Asn1DecodeWrapperAux, Asn1EncodeWrapperAux, Asn1Error, Len, OID_TAG, decode_asn1_tlv},
-  codec::{
-    Decode, DecodeWrapper, Encode, EncodeWrapper, FromRadix10 as _, GenericCodec, nstr::nstr32,
-  },
+  codec::{Decode, DecodeWrapper, Encode, EncodeWrapper, GenericCodec, nstr::nstr32},
   collections::{ArrayStr, ArrayStrU8, ArrayVectorCopy},
   misc::bytes_split_once1,
 };
@@ -135,7 +133,7 @@ impl Iterator for OidComponentIter<'_> {
       self.0 = &[];
       lhs
     };
-    Some(u32::from_radix_10(bytes))
+    Some(u32::from_ascii_bytes(bytes).map_err(crate::Error::from))
   }
 }
 

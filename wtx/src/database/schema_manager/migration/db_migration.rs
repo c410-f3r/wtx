@@ -102,9 +102,8 @@ impl fmt::Display for DbMigration {
 
 #[cfg(feature = "postgres")]
 fn checksum_from_bytes(bytes: &[u8]) -> crate::Result<u64> {
-  use crate::codec::FromRadix10 as _;
   Ok(
-    u64::from_radix_10(bytes)
+    u64::from_ascii_bytes(bytes)
       .map_err(|_err| crate::database::schema_manager::SchemaManagerError::ChecksumMustBeANumber)?,
   )
 }

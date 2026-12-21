@@ -1,8 +1,8 @@
 #![allow(unused_features, reason = "remove this once the features are stabilized")]
 #![cfg_attr(docsrs, feature(doc_cfg))]
-// FIXME(UPSTREAM): Wait for the update of the kani toolchain
 #![cfg_attr(feature = "_bench", feature(test))]
-#![cfg_attr(kani, feature(allocator_api, drop_guard, never_type))]
+// FIXME(UPSTREAM): Wait for the update of the kani toolchain
+#![cfg_attr(kani, feature(allocator_api, drop_guard, int_from_ascii, never_type))]
 #![doc = include_str!("../README.md")]
 #![feature(random, return_type_notation)]
 #![no_std]

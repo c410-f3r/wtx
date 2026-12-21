@@ -1,5 +1,5 @@
 use crate::{
-  codec::{Compression, CompressionFlush, Decompression, DecompressionFlush, FromRadix10 as _},
+  codec::{Compression, CompressionFlush, Decompression, DecompressionFlush},
   collections::{ArrayVectorCopy, LinearStorageLen, Vector},
   http::GenericHeader,
   misc::bytes_split1,
@@ -379,5 +379,5 @@ fn manage_header_uniqueness(
 #[inline]
 fn num_after_eq(bytes: &[u8]) -> Option<u8> {
   let after_equals = bytes_split1(bytes, b'=').nth(1)?;
-  u8::from_radix_10(after_equals).ok()
+  u8::from_ascii_bytes(after_equals).ok()
 }

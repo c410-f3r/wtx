@@ -16,7 +16,21 @@ const SIGN_POS: u16 = 0b0;
 #[derive(Debug, PartialEq)]
 pub(crate) enum PgNumeric {
   NaN,
-  Number { digits: ArrayVectorCopy<i16, CAP>, scale: u16, sign: Sign, weight: i16 },
+  Number {
+    /// Mantissa-like
+    digits: ArrayVectorCopy<i16, CAP>,
+    /// Display scale
+    dscale: u16,
+    sign: Sign,
+    /// What actually describes the number of decimals
+    weight: i16,
+  },
+}
+
+impl PgNumeric {
+  pub(crate) fn zero_num() -> Self {
+    PgNumeric::Number { digits: ArrayVectorCopy::new(), dscale: 0, sign: Sign::Positive, weight: 0 }
+  }
 }
 
 impl<E> Decode<'_, Postgres<E>> for PgNumeric
@@ -38,7 +52,7 @@ where
     let digits_usize = usize::from(digits);
     let weight = i16::from_be_bytes([*b2, *b3]);
     let sign = u16::from_be_bytes([*b4, *b5]);
-    let scale = u16::from_be_bytes([*b6, *b7]);
+    let dscale = u16::from_be_bytes([*b6, *b7]);
     if sign == SIGN_NAN {
       return Ok(PgNumeric::NaN);
     }
@@ -61,7 +75,7 @@ where
     }
     Ok(PgNumeric::Number {
       digits: ArrayVectorCopy::from_parts(array, Some(digits)),
-      scale,
+      dscale,
       sign: Sign::try_from(sign)?,
       weight,
     })
@@ -83,13 +97,13 @@ where
           &0u16.to_be_bytes()[..],
         ])?;
       }
-      PgNumeric::Number { digits, scale, sign, weight } => {
+      PgNumeric::Number { digits, dscale, sign, weight } => {
         let len: i16 = digits.len().into();
         let _ = ew.buffer().extend_from_copyable_slices([
           &len.to_be_bytes()[..],
           &weight.to_be_bytes()[..],
           &u16::from(*sign).to_be_bytes()[..],
-          &scale.to_be_bytes()[..],
+          &dscale.to_be_bytes()[..],
         ])?;
         for digit in digits {
           ew.buffer().extend_from_copyable_slice(&digit.to_be_bytes())?;
@@ -154,7 +168,7 @@ mod tests {
         arr[0] = 1234;
         ArrayVectorCopy::from_parts(arr, Some(1))
       },
-      scale: 0,
+      dscale: 0,
       sign: Sign::Positive,
       weight: 0,
     };
@@ -165,10 +179,10 @@ mod tests {
     let mut dw = PostgresDecodeWrapper::new(suffix_pusher.curr(), "", Ty::Numeric);
     let decoded = <PgNumeric as Decode<Postgres<crate::Error>>>::decode(&mut dw).unwrap();
     match decoded {
-      PgNumeric::Number { digits, scale, sign, weight } => {
+      PgNumeric::Number { digits, dscale, sign, weight } => {
         assert_eq!(digits.len(), 1);
         assert_eq!(digits.as_ref()[0], 1234);
-        assert_eq!(scale, 0);
+        assert_eq!(dscale, 0);
         assert_eq!(sign, Sign::Positive);
         assert_eq!(weight, 0);
       }
