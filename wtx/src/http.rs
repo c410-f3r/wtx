@@ -20,7 +20,7 @@ mod misc;
 mod msg_buffer;
 mod msg_builder;
 mod msg_data;
-#[cfg(feature = "open_api")]
+#[cfg(feature = "open-api")]
 pub mod open_api;
 mod operation_mode;
 mod protocol;

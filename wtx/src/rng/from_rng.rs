@@ -42,23 +42,6 @@ where
   }
 }
 
-#[cfg(feature = "rust_decimal")]
-impl<RNG> FromRng<RNG> for rust_decimal::Decimal
-where
-  RNG: Rng,
-{
-  #[inline]
-  fn from_rng(rng: &mut RNG) -> Self {
-    rust_decimal::Decimal::from_parts(
-      u32::from_rng(rng),
-      u32::from_rng(rng),
-      u32::from_rng(rng),
-      bool::from_rng(rng),
-      u32::from_rng(rng),
-    )
-  }
-}
-
 macro_rules! implement {
   ($(($ty:ty, $from:pat, $method:ident, $to:expr)),* $(,)?) => {
     $(

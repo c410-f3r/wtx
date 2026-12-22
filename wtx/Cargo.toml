@@ -17,7 +17,6 @@ portable-atomic = { default-features = false, optional = true, version = "1.0" }
 portable-atomic-util = { default-features = false, optional = true, version = "0.2" }
 quick-protobuf = { default-features = false, optional = true, version = "0.8" }
 quick-xml = { default-features = false, optional = true, version = "0.42" }
-rust_decimal = { default-features = false, optional = true, version = "1.0" }
 serde = { default-features = false, optional = true, version = "1.0" }
 serde_json = { default-features = false, optional = true, version = "1.0" }
 simdutf8 = { default-features = false, optional = true, version = "0.1" }
@@ -61,7 +60,7 @@ spki = { default-features = false, optional = true, version = "0.8" }
 x25519-dalek = { default-features = false, optional = true, version = "3.0" }
 
 [dev-dependencies]
-wtx = { default-features = false, features = ["crypto-alr", "_hack", "macros", "std"], path = "." }
+wtx = { default-features = false, features = ["crypto-alr", "_hack", "macros", "serde_json", "std"], path = "." }
 
 [features]
 32-tuple-impls = []
@@ -141,7 +140,7 @@ libc = ["dep:libc"]
 macros = ["dep:wtx-macros"]
 memchr = ["dep:memchr"]
 odf = ["quick-xml", "std", "zip"]
-open_api = ["http"]
+open-api = ["http"]
 optimizations = ["memchr", "simdutf8"]
 optimizations-std = ["optimizations", "socket2", "std"]
 parking_lot = ["dep:parking_lot"]
@@ -152,7 +151,6 @@ postgres = ["crypto", "database", "foldhash", "hashbrown", "tls"]
 postgres-pool = ["postgres", "secret"]
 quick-protobuf = ["quick-protobuf/std", "std"]
 rand_core = ["dep:rand_core"]
-rust_decimal = ["rust_decimal/maths"]
 schema-manager = ["database"]
 schema-manager-dev = ["schema-manager"]
 secret = ["crypto", "libc"]

@@ -1,5 +1,5 @@
 /// Number length in bits
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
 pub enum NumLen {
   /// 8 bits
   B8,
@@ -42,5 +42,16 @@ impl NumLen {
   #[inline]
   pub const fn is_b128(&self) -> bool {
     matches!(self, Self::B128)
+  }
+
+  // FIXME(STABLE): Constant PartialEq
+  pub(crate) const fn variant(self) -> u8 {
+    match self {
+      NumLen::B8 => 0,
+      NumLen::B16 => 1,
+      NumLen::B32 => 2,
+      NumLen::B64 => 3,
+      NumLen::B128 => 4,
+    }
   }
 }

@@ -5,10 +5,13 @@ use crate::{
     Typed,
     client::postgres::{
       Postgres, PostgresDecodeWrapper, PostgresEncodeWrapper, PostgresError, Ty,
-      tys::pg_numeric::{PgNumeric, Sign},
+      tys::pg_numeric::{PgNumeric, PgNumericArray, Sign},
     },
   },
-  fixed_decimal::{FixedDecimal, FixedDecimalError, FixedDecimalStorage},
+  fixed_decimal::{
+    FixedDecimal, FixedDecimalError, FixedDecimalMantissa, FixedDecimalNum, FixedDecimalStorage,
+    FixedDecimalStr,
+  },
   num::TryingNum as _,
 };
 
@@ -50,7 +53,7 @@ where
   }
 }
 
-impl<T, const N: usize> TryFrom<FixedDecimal<T, N>> for PgNumeric
+impl<T, const N: usize> TryFrom<FixedDecimal<T, N>> for PgNumeric<PgNumericArray>
 where
   T: FixedDecimalStorage,
 {
@@ -96,21 +99,24 @@ where
   }
 }
 
-impl<T, const N: usize> TryFrom<PgNumeric> for FixedDecimal<T, N>
+impl<D, T, const N: usize> TryFrom<PgNumeric<D>> for FixedDecimal<T, N>
 where
+  D: IntoIterator<Item = i16>,
+  D::IntoIter: ExactSizeIterator,
   T: FixedDecimalStorage,
 {
   type Error = crate::Error;
 
   #[inline]
-  fn try_from(value: PgNumeric) -> Result<Self, Self::Error> {
+  fn try_from(value: PgNumeric<D>) -> Result<Self, Self::Error> {
     let (digits, sign, weight) = match value {
-      PgNumeric::NaN => {
+      PgNumeric::NaN | PgNumeric::NegativeInfinite | PgNumeric::PositiveInfinite => {
         return Err(PostgresError::DecimalCanNotBeConvertedFromNaN.into());
       }
       PgNumeric::Number { digits, dscale: _, sign, weight } => (digits, sign, weight),
     };
-    if digits.is_empty() {
+    let digits_iter = digits.into_iter();
+    if digits_iter.len() == 0 {
       return Ok(FixedDecimal::ZERO);
     }
     let is_negative = match sign {
@@ -127,7 +133,7 @@ where
       .and_then(|elem| elem.checked_add(i32::try_from(N).ok()?))
       .ok_or(PostgresError::OutOfBoundsNumericArithmetic)?;
     let mut num_u128 = 0u128;
-    for digit_i16 in digits {
+    for digit_i16 in digits_iter {
       let opt = manage_into_fixed_decimal_iteration(&mut exponent, &mut num_u128, digit_i16);
       opt.ok_or(PostgresError::OutOfBoundsNumericArithmetic)?;
     }
@@ -168,11 +174,56 @@ fn manage_into_fixed_decimal_iteration(
   Some(())
 }
 
+macro_rules! impl_wrapper {
+  ($($name:ident),* $(,)?) => {
+    $(
+      impl<E, T, const N: usize> Decode<'_, Postgres<E>> for $name<T, N>
+      where
+        E: From<crate::Error>,
+        T: FixedDecimalStorage,
+      {
+        #[inline]
+        fn decode(dw: &mut PostgresDecodeWrapper<'_, '_>) -> Result<Self, E> {
+          Ok(FixedDecimal::decode(dw)?.into())
+        }
+      }
+
+      impl<E, T, const N: usize> Encode<Postgres<E>> for $name<T, N>
+      where
+        E: From<crate::Error>,
+        T: FixedDecimalStorage,
+      {
+        #[inline]
+        fn encode(&self, ew: &mut PostgresEncodeWrapper<'_>) -> Result<(), E> {
+          self.inner().encode(ew)
+        }
+      }
+
+      impl<E, T, const N: usize> Typed<Postgres<E>> for $name<T, N>
+      where
+        E: From<crate::Error>,
+        T: FixedDecimalStorage,
+      {
+        #[inline]
+        fn runtime_ty(&self) -> Option<Ty> {
+          <FixedDecimal<T, N> as Typed<Postgres<E>>>::runtime_ty(&self.inner())
+        }
+
+        #[inline]
+        fn static_ty() -> Option<Ty> {
+          <FixedDecimal<T, N> as Typed<Postgres<E>>>::static_ty()
+        }
+      }
+    )*
+  };
+}
+
+impl_wrapper!(FixedDecimalMantissa, FixedDecimalNum, FixedDecimalStr);
+
 #[cfg(test)]
 mod tests {
   use crate::{
-    collections::ArrayVectorCopy,
-    database::client::postgres::tys::pg_numeric::{PgNumeric, Sign},
+    database::client::postgres::tys::pg_numeric::{PgNumeric, PgNumericArray, Sign},
     fixed_decimal::{Id8_0, Id64_8},
   };
 
@@ -258,7 +309,7 @@ mod tests {
 
   #[test]
   fn decodes_signed_minimum() {
-    let mut digits = ArrayVectorCopy::new();
+    let mut digits = PgNumericArray::new();
     digits.push(128).unwrap();
     let value = PgNumeric::Number { digits, dscale: 0, sign: Sign::Negative, weight: 0 };
     let decoded = Id8_0::try_from(value).unwrap();

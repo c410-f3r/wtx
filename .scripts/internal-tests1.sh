@@ -14,6 +14,7 @@ $rt test-with-features wtx arbitrary
 $rt test-with-features wtx argon2
 $rt test-with-features wtx asn1
 $rt test-with-features wtx client-api-framework
+$rt test-with-features wtx ccadb
 $rt test-with-features wtx crossbeam-channel
 $rt test-with-features wtx crypto
 $rt test-with-features wtx crypto-alr,_hack
