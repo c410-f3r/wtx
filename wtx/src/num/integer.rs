@@ -1,4 +1,6 @@
-use crate::num::{OverflowingNum, SaturatingNum, TryingNum, UnsignedInteger, WrappingNum};
+use crate::num::{
+  OverflowingNum, SaturatingNum, SignedInteger, TryingNum, UnsignedInteger, WrappingNum,
+};
 use core::ops::BitAnd;
 
 /// Generic integer
@@ -33,9 +35,25 @@ pub trait Integer:
   /// Maximum allowed value represented as an `u128`.
   const MAX_U128: u128;
 
-  /// Unsigned absolute-value.
-  type UnsignedAbs: UnsignedInteger;
+  /// Bit-compatible signed type.
+  type Signed: SignedInteger
+    + TryFrom<Self, Error: Into<crate::Error>>
+    + TryInto<Self, Error: Into<crate::Error>>;
+  /// Bit-compatible unsigned type.
+  type Unsigned: UnsignedInteger
+    + TryFrom<Self, Error: Into<crate::Error>>
+    + TryInto<Self, Error: Into<crate::Error>>;
+
+  /// Returns the bit pattern of `self` reinterpreted as an signed integer of the same size.
+  fn cast_signed(self) -> Self::Signed;
+
+  /// Returns the bit pattern of `self` reinterpreted as an unsigned integer of the same size.
+  fn cast_unsigned(self) -> Self::Unsigned;
+
+  /// Fallible negation operation.
+  #[must_use = must_use_itself_generic_doc!()]
+  fn try_neg(self) -> crate::Result<Self>;
 
   /// Absolute value as an unsigned type.
-  fn unsigned_abs(self) -> Self::UnsignedAbs;
+  fn unsigned_abs(self) -> Self::Unsigned;
 }

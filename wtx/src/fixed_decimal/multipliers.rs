@@ -7,16 +7,15 @@ impl<T, const N: usize> FixedDecimal<T, N>
 where
   T: FixedDecimalStorage,
 {
-  /// The multiplier used to evaluate the integer part. For example, if `N = 4` then multiplier
-  /// is `10^4 = 10000`.
-  pub const MULTIPLIER_U64: u64 = Self::CHECK_AND_RET_MULTIPLIER_U64;
+  /// The multiplier used to evaluate the integer part. For example, if `N = 4` then integer
+  /// multiplier is `10^4 = 10000`.
+  pub const INTEGER_MULTIPLIER_U64: u64 = Self::CHECK_AND_RET_MULTIPLIER_U64;
 
-  /// The multiplier used to evaluate the integer part. For example, if `N = 4` then multiplier
-  /// is `10^4 = 10000`.
   pub(crate) const CHECK: () = {
     let _ = Self::CHECK_AND_RET_MULTIPLIER_U64;
   };
-  pub(crate) const MULTIPLIER_PCT_I32: i32 = {
+
+  pub(crate) const INTEGER_MULTIPLIER_PCT_I32: i32 = {
     const {
       let _ = Self::CHECK_AND_RET_MULTIPLIER_U64;
     }
@@ -28,11 +27,13 @@ where
     let exp = N.checked_sub(2).unwrap() as u32;
     10i32.pow(exp)
   };
-  pub(crate) const MULTIPLIER_PCT_U32: u32 = Self::MULTIPLIER_PCT_I32.cast_unsigned();
-  pub(crate) const MULTIPLIER_PCT_I64: i64 = i32i64(Self::MULTIPLIER_PCT_I32);
-  pub(crate) const MULTIPLIER_PCT_U64: u64 = Self::MULTIPLIER_PCT_I64.cast_unsigned();
+  pub(crate) const INTEGER_MULTIPLIER_PCT_U32: u32 =
+    Self::INTEGER_MULTIPLIER_PCT_I32.cast_unsigned();
+  pub(crate) const INTEGER_MULTIPLIER_PCT_I64: i64 = i32i64(Self::INTEGER_MULTIPLIER_PCT_I32);
+  pub(crate) const INTEGER_MULTIPLIER_PCT_U64: u64 =
+    Self::INTEGER_MULTIPLIER_PCT_I64.cast_unsigned();
 
-  pub(crate) const MULTIPLIER_BPS_I32: i32 = {
+  pub(crate) const INTEGER_MULTIPLIER_BPS_I32: i32 = {
     const {
       let _ = Self::CHECK_AND_RET_MULTIPLIER_U64;
     }
@@ -44,12 +45,14 @@ where
     let exp = N.checked_sub(4).unwrap() as u32;
     10i32.pow(exp)
   };
-  pub(crate) const MULTIPLIER_BPS_U32: u32 = Self::MULTIPLIER_BPS_I32.cast_unsigned();
-  pub(crate) const MULTIPLIER_BPS_I64: i64 = i32i64(Self::MULTIPLIER_BPS_I32);
-  pub(crate) const MULTIPLIER_BPS_U64: u64 = Self::MULTIPLIER_BPS_I64.cast_unsigned();
+  pub(crate) const INTEGER_MULTIPLIER_BPS_U32: u32 =
+    Self::INTEGER_MULTIPLIER_BPS_I32.cast_unsigned();
+  pub(crate) const INTEGER_MULTIPLIER_BPS_I64: i64 = i32i64(Self::INTEGER_MULTIPLIER_BPS_I32);
+  pub(crate) const INTEGER_MULTIPLIER_BPS_U64: u64 =
+    Self::INTEGER_MULTIPLIER_BPS_I64.cast_unsigned();
 
   // FIXME(STABLE): transform into a constant and then create a **method** with the same name.
-  pub(crate) fn multiplier() -> T {
+  pub(crate) fn integer_multiplier() -> T {
     const {
       let _ = Self::CHECK_AND_RET_MULTIPLIER_U64;
     }

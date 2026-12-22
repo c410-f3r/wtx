@@ -5,8 +5,12 @@ pub enum ArithmeticError {
   AddOverflow,
   /// Division by zero or an overflow involving signed numbers
   DivOverflow,
+  /// The argument of the logarithm is lesser than `1`
+  Log10Overflow,
   /// The result of a multiplication is greater than the underlying capacity
   MulOverflow,
+  /// The result of a negation is outside the underlying capacity
+  NegOverflow,
   /// The result of an exponentiation is greater than the underlying capacity
   PowI32Overflow,
   /// The result of an exponentiation is greater than the underlying capacity

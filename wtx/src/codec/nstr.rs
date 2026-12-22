@@ -67,20 +67,20 @@ fn iteration<T, const CAP: usize>(
   cap_u8: u8,
   idx: &mut u8,
   local_idx: u8,
-  unsigned_abs: &mut T::UnsignedAbs,
+  unsigned_abs: &mut T::Unsigned,
 ) -> ControlFlow<()>
 where
   T: Integer,
-  T::UnsignedAbs: TryInto<u8>,
 {
   *idx = cap_u8.wrapping_sub(local_idx);
   let Some(num) = buffer.get_mut(usize::from(*idx)) else {
     return ControlFlow::Break(());
   };
-  let rem = unsigned_abs.try_rem(T::UnsignedAbs::TEN).unwrap_or_default();
-  *num = rem.try_into().unwrap_or_default().wrapping_add(b'0');
-  *unsigned_abs = unsigned_abs.try_div(T::UnsignedAbs::TEN).unwrap_or_default();
-  if *unsigned_abs == T::UnsignedAbs::ZERO {
+  let rem = unsigned_abs.try_rem(T::Unsigned::TEN).unwrap_or_default();
+  let rem_u8: u8 = rem.try_into().unwrap_or_default();
+  *num = rem_u8.wrapping_add(b'0');
+  *unsigned_abs = unsigned_abs.try_div(T::Unsigned::TEN).unwrap_or_default();
+  if *unsigned_abs == T::Unsigned::ZERO {
     return ControlFlow::Break(());
   }
   ControlFlow::Continue(())

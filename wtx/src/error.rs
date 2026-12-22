@@ -94,9 +94,6 @@ pub enum Error {
   #[cfg(feature = "quick-xml")]
   #[doc = associated_element_doc!()]
   QuickXmlAttr(Box<quick_xml::events::attributes::AttrError>),
-  #[cfg(feature = "rust_decimal")]
-  #[doc = associated_element_doc!()]
-  RustDecimal(Box<rust_decimal::Error>),
   #[cfg(feature = "serde")]
   #[doc = associated_element_doc!()]
   SerdeDeValue(Box<::serde::de::value::Error>),

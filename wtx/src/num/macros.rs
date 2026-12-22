@@ -1,6 +1,6 @@
 use crate::num::{
-  ArithmeticError, Integer, Num, NumLen, OverflowingNum, SaturatingNum, TryingNum, UnsignedInteger,
-  WrappingNum,
+  ArithmeticError, Integer, Num, NumLen, OverflowingNum, SaturatingNum, SignedInteger, TryingNum,
+  UnsignedInteger, WrappingNum,
 };
 
 macro_rules! impl_float {
@@ -69,6 +69,14 @@ macro_rules! impl_float {
         #[inline]
         fn try_div(&self, rhs: $ty) -> crate::Result<Self> {
           Ok(self / rhs)
+        }
+
+        #[inline]
+        fn try_log10(&self) -> crate::Result<Self> {
+          cfg_select! {
+            feature = "std" => Ok(self.log10()),
+            _ => Err(crate::Error::UnsupportedOperation)
+          }
         }
 
         #[inline]
@@ -231,6 +239,12 @@ macro_rules! impl_integer_num {
       }
 
       #[inline]
+      fn try_log10(&self) -> crate::Result<Self> {
+        let log = self.checked_ilog10().ok_or(ArithmeticError::Log10Overflow)?;
+        Self::try_from(log).map_err(Into::into)
+      }
+
+      #[inline]
       fn try_mul(&self, rhs: $ty) -> crate::Result<Self> {
         Ok(self.checked_mul(rhs).ok_or(ArithmeticError::MulOverflow)?)
       }
@@ -346,12 +360,28 @@ macro_rules! impl_integers {
 
       impl Integer for $ity {
         const MIN_I128: i128 = $ity_min;
-        const MAX_U128: u128 = $ity_max;
+        const MAX_U128: u128 = $uty_max;
 
-        type UnsignedAbs = $uty;
+        type Signed = $ity;
+        type Unsigned = $uty;
 
         #[inline]
-        fn unsigned_abs(self) -> Self::UnsignedAbs {
+        fn cast_signed(self) -> Self::Signed {
+          self
+        }
+
+        #[inline]
+        fn cast_unsigned(self) -> Self::Unsigned {
+          <$ity>::cast_unsigned(self)
+        }
+
+        #[inline]
+        fn try_neg(self) -> crate::Result<Self> {
+          Ok(<$ity>::checked_neg(self).ok_or(ArithmeticError::NegOverflow)?)
+        }
+
+        #[inline]
+        fn unsigned_abs(self) -> Self::Unsigned {
           <$ity>::unsigned_abs(self)
         }
       }
@@ -360,13 +390,31 @@ macro_rules! impl_integers {
         const MIN_I128: i128 = $uty_min;
         const MAX_U128: u128 = $uty_max;
 
-        type UnsignedAbs = $uty;
+        type Signed = $ity;
+        type Unsigned = $uty;
 
         #[inline]
-        fn unsigned_abs(self) -> Self::UnsignedAbs {
+        fn cast_signed(self) -> Self::Signed {
+          <$uty>::cast_signed(self)
+        }
+
+        #[inline]
+        fn cast_unsigned(self) -> Self::Unsigned {
+          self
+        }
+
+        #[inline]
+        fn try_neg(self) -> crate::Result<Self> {
+          Ok(<$uty>::checked_neg(self).ok_or(ArithmeticError::NegOverflow)?)
+        }
+
+        #[inline]
+        fn unsigned_abs(self) -> Self::Unsigned {
           self
         }
       }
+
+      impl SignedInteger for $ity {}
 
       impl UnsignedInteger for $uty {}
     )*
