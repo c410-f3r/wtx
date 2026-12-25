@@ -1,26 +1,31 @@
 //! Numeric abstractions
 
-mod arithmetic_error;
+mod i256;
 mod integer;
 mod macros;
+mod num_error;
 mod num_len;
 mod overflowing_num;
 mod saturating_num;
 mod signed_integer;
 mod trying_num;
+mod u256;
 mod unsigned_integer;
+mod wide256;
 mod widening_num;
 mod wrapping_num;
 
 use crate::misc::LeaseMut;
-pub use arithmetic_error::ArithmeticError;
 use core::fmt::Display;
+pub use i256::I256;
 pub use integer::Integer;
+pub use num_error::NumError;
 pub use num_len::NumLen;
 pub use overflowing_num::OverflowingNum;
 pub use saturating_num::SaturatingNum;
 pub use signed_integer::SignedInteger;
 pub use trying_num::TryingNum;
+pub use u256::U256;
 pub use unsigned_integer::UnsignedInteger;
 pub use widening_num::WideningNum;
 pub use wrapping_num::WrappingNum;
@@ -71,7 +76,7 @@ pub trait Num: Copy + Default + Display + PartialEq + PartialOrd + Sized {
   const MAX: Self;
 
   /// The number of bits needed to represent the largest instance.
-  const BITS_LEN: u8;
+  const BITS_LEN: u16;
   /// The size in bytes needed to represent the largest instance.
   const BYTES_LEN: u8;
   /// Whether the number type is signed.

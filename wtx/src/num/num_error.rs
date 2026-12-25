@@ -1,10 +1,14 @@
-/// Try Arithmetic Error
+/// Number error
 #[derive(Clone, Copy, Debug)]
-pub enum ArithmeticError {
+pub enum NumError {
   /// The result of an addition is greater than the underlying capacity
   AddOverflow,
   /// Division by zero or an overflow involving signed numbers
   DivOverflow,
+  /// Invalid `i256` conversion
+  InvalidI256Conversion,
+  /// Invalid `u256` conversion
+  InvalidU256Conversion,
   /// The argument of the logarithm is lesser than `1`
   Log10Overflow,
   /// The result of a multiplication is greater than the underlying capacity

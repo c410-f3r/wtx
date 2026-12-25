@@ -72,8 +72,6 @@ Demonstrations of different use-cases can be found in the `wtx-examples` directo
 
 * Does not support systems with a pointer length of 16 bits.
 
-* Expects the infallible sum of the lengths of an arbitrary number of slices, otherwise the program will likely trigger an overflow that can possibly result in unexpected operations. For example, in a 32bit system such a scenario should be viable without swap memory or through specific limiters like `ulimit`.
-
 [^1]: Internal dependencies required by the feature.
 
 [^2]: The sum of optional and required dependencies used by the associated binaries.

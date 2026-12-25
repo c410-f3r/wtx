@@ -1,19 +1,23 @@
+// exp = 4(weight - i) + N
+// d_i * 10^exp
+
 use crate::{
   codec::{Decode, Encode},
-  collections::ArrayVectorCopy,
   database::{
     Typed,
     client::postgres::{
       Postgres, PostgresDecodeWrapper, PostgresEncodeWrapper, PostgresError, Ty,
-      tys::pg_numeric::{PgNumeric, PgNumericArray, Sign},
+      tys::pg_numeric::{PgNumeric, Sign},
     },
   },
   fixed_decimal::{
     FixedDecimal, FixedDecimalError, FixedDecimalMantissa, FixedDecimalNum, FixedDecimalStorage,
-    FixedDecimalStr,
+    FixedDecimalStr, pow10,
   },
-  num::TryingNum as _,
+  misc::Usize,
+  num::{Num as _, TryingNum as _, UnsignedInteger},
 };
+use core::hint::cold_path;
 
 impl<E, T, const N: usize> Decode<'_, Postgres<E>> for FixedDecimal<T, N>
 where
@@ -53,7 +57,7 @@ where
   }
 }
 
-impl<T, const N: usize> TryFrom<FixedDecimal<T, N>> for PgNumeric<PgNumericArray>
+impl<T, const N: usize> TryFrom<FixedDecimal<T, N>> for PgNumeric<EncodeIter<T>>
 where
   T: FixedDecimalStorage,
 {
@@ -61,47 +65,18 @@ where
 
   #[inline]
   fn try_from(value: FixedDecimal<T, N>) -> Result<Self, Self::Error> {
-    if value.is_zero() {
-      return Ok(PgNumeric::zero_num());
+    const {
+      assert!(!T::NUM_LEN.is_b8());
     }
-
-    let dscale = u16::try_from(N)?;
-
-    let mantissa_u64: u64 = value.mantissa().unsigned_abs().try_into().map_err(Into::into)?;
-    let mut mantissa_u128: u128 = mantissa_u64.into();
-    let diff = dscale % 4;
-    if diff > 0 {
-      let remainder = 4u32.wrapping_sub(u32::from(diff));
-      let pow = u128::from(10u32.try_pow_u32(remainder)?);
-      mantissa_u128 = mantissa_u128.try_mul(pow)?;
-    }
-
-    let mut digits = ArrayVectorCopy::new();
-    while mantissa_u128 != 0 {
-      digits.push(i16::try_from(mantissa_u128 % 10_000)?)?;
-      mantissa_u128 /= 10_000;
-    }
-    digits.reverse();
-
-    let after_decimal = i16::try_from(dscale.wrapping_add(3) / 4)?;
-    let weight = i16::from(digits.len()).wrapping_sub(after_decimal).wrapping_sub(1);
-
-    while let Some(&0) = digits.last() {
-      let _ = digits.pop();
-    }
-
-    Ok(PgNumeric::Number {
-      digits,
-      dscale,
-      sign: if value.is_sign_negative() { Sign::Negative } else { Sign::Positive },
-      weight,
-    })
+    let sign = if value.is_sign_negative() { Sign::Negative } else { Sign::Positive };
+    let (digits, dscale, weight) = EncodeIter::<T>::new(value)?;
+    Ok(PgNumeric::Number { digits, dscale, sign, weight })
   }
 }
 
 impl<D, T, const N: usize> TryFrom<PgNumeric<D>> for FixedDecimal<T, N>
 where
-  D: IntoIterator<Item = i16>,
+  D: IntoIterator<Item = u16>,
   D::IntoIter: ExactSizeIterator,
   T: FixedDecimalStorage,
 {
@@ -109,13 +84,61 @@ where
 
   #[inline]
   fn try_from(value: PgNumeric<D>) -> Result<Self, Self::Error> {
+    const {
+      assert!(!T::NUM_LEN.is_b8());
+    }
+
+    #[inline]
+    fn manage_negatives<T>(digit: u16, divisor: &mut u16, num: &mut T) -> Option<()>
+    where
+      T: UnsignedInteger,
+    {
+      match digit {
+        0 => {}
+        1..=9_999 => {
+          if digit.try_rem(*divisor).ok()? != 0 {
+            cold_path();
+            return None;
+          }
+          let part = T::try_from(digit.checked_div(*divisor)?).ok()?;
+          *num = num.try_add(part).ok()?;
+        }
+        _ => {
+          cold_path();
+          return None;
+        }
+      }
+      *divisor = 10_000;
+      Some(())
+    }
+
+    #[inline]
+    fn manage_zero_or_positives<T>(digit: u16, multiplier: &mut T, num: &mut T) -> Option<()>
+    where
+      T: UnsignedInteger,
+    {
+      match digit {
+        0 => {}
+        1..=9_999 => {
+          let part = T::try_from(digit).ok()?.try_mul(*multiplier).ok()?;
+          *num = num.try_add(part).ok()?;
+        }
+        _ => {
+          cold_path();
+          return None;
+        }
+      }
+      *multiplier = multiplier.try_div(const { T::TEN_THOUSAND.unwrap() }).ok()?;
+      Some(())
+    }
+
     let (digits, sign, weight) = match value {
       PgNumeric::NaN | PgNumeric::NegativeInfinite | PgNumeric::PositiveInfinite => {
         return Err(PostgresError::DecimalCanNotBeConvertedFromNaN.into());
       }
       PgNumeric::Number { digits, dscale: _, sign, weight } => (digits, sign, weight),
     };
-    let digits_iter = digits.into_iter();
+    let mut digits_iter = digits.into_iter();
     if digits_iter.len() == 0 {
       return Ok(FixedDecimal::ZERO);
     }
@@ -128,50 +151,116 @@ where
         true
       }
     };
-    let mut exponent = i32::from(weight)
+    let mut exp = i32::from(weight)
       .checked_mul(4)
       .and_then(|elem| elem.checked_add(i32::try_from(N).ok()?))
       .ok_or(PostgresError::OutOfBoundsNumericArithmetic)?;
-    let mut num_u128 = 0u128;
-    for digit_i16 in digits_iter {
-      let opt = manage_into_fixed_decimal_iteration(&mut exponent, &mut num_u128, digit_i16);
-      opt.ok_or(PostgresError::OutOfBoundsNumericArithmetic)?;
+    let mut num = T::Unsigned::ZERO;
+    if exp >= 0 {
+      let take = (exp.cast_unsigned() / 4).wrapping_add(1);
+      let mut multiplier = pow10(exp.cast_unsigned())?;
+      for digit in digits_iter.by_ref().take(*Usize::from(take)) {
+        manage_zero_or_positives(digit, &mut multiplier, &mut num)
+          .ok_or(PostgresError::OutOfBoundsNumericArithmetic)?;
+      }
+      exp = (exp % 4).wrapping_sub(4);
     }
-    if is_negative && num_u128 == T::MIN_I128.unsigned_abs() {
+    let mut divisor = match exp {
+      -1 => 10,
+      -2 => 100,
+      -3 => 1_000,
+      _ => 10_000,
+    };
+    for digit in digits_iter {
+      manage_negatives(digit, &mut divisor, &mut num)
+        .ok_or(PostgresError::OutOfBoundsNumericArithmetic)?;
+    }
+    if is_negative && num == T::MIN.unsigned_abs() {
       return Ok(FixedDecimal::from_mantissa(T::MIN));
     }
-    if num_u128 > T::MAX_U128 {
-      return Err(FixedDecimalError::Overflow.into());
-    }
-    let num_t = T::try_from(u64::try_from(num_u128)?).map_err(|_er| FixedDecimalError::Overflow)?;
+    let num_t: T = num.try_into().map_err(|_err| FixedDecimalError::Overflow)?;
     Ok(FixedDecimal::from_mantissa(if is_negative { num_t.wrapping_neg() } else { num_t }))
   }
 }
 
-#[inline]
-fn manage_into_fixed_decimal_iteration(
-  exponent: &mut i32,
-  num: &mut u128,
-  digit_i16: i16,
-) -> Option<()> {
-  let digit_u128 = u128::try_from(digit_i16).ok()?;
-  if digit_u128 >= 10_000 {
-    return None;
-  }
-  if digit_u128 != 0 {
-    let part = if *exponent >= 0 {
-      let exp = u32::try_from(*exponent).ok()?;
-      if exp > 38 {
-        return None;
-      }
-      digit_u128.checked_mul(10u128.pow(exp))?
+#[derive(Clone, Debug, Default)]
+struct EncodeIter<T>
+where
+  T: FixedDecimalStorage,
+{
+  divisor: T::Unsigned,
+  last_multiplier: u16,
+  mantissa: T::Unsigned,
+  remaining: usize,
+}
+
+impl<T> EncodeIter<T>
+where
+  T: FixedDecimalStorage,
+{
+  #[inline]
+  fn new<const N: usize>(value: FixedDecimal<T, N>) -> crate::Result<(Self, u16, i16)> {
+    if value.is_zero() {
+      return Ok((Self::default(), 0, 0));
+    }
+    let dscale = u16::try_from(N)?;
+    let mantissa = value.mantissa().unsigned_abs();
+    let trailing_zeros = u8::try_from((4u16.wrapping_sub(dscale % 4)) % 4)?;
+    let last_multiplier = 10u16.wrapping_pow(u32::from(trailing_zeros));
+    let log10: u32 = mantissa.try_log10()?.try_into().map_err(Into::into)?;
+    let exp = log10.wrapping_add(u32::from(trailing_zeros)) / 4;
+    let after_decimal = i32::from(dscale).wrapping_add(3) / 4;
+    let weight = i16::try_from(i32::try_from(exp)?.wrapping_sub(after_decimal))?;
+    let remaining = usize::try_from(exp)?.wrapping_add(1);
+    let divisor = if remaining > 1 {
+      pow10::<T::Unsigned>(4u32.wrapping_mul(exp).wrapping_sub(u32::from(trailing_zeros)))?
     } else {
-      return None;
+      T::Unsigned::ONE
     };
-    *num = num.checked_add(part)?;
+    Ok((Self { divisor, last_multiplier, mantissa, remaining }, dscale, weight))
   }
-  *exponent = exponent.checked_sub(4)?;
-  Some(())
+}
+
+impl<T> ExactSizeIterator for EncodeIter<T>
+where
+  T: FixedDecimalStorage,
+{
+  #[inline]
+  fn len(&self) -> usize {
+    self.remaining
+  }
+}
+
+impl<T> Iterator for EncodeIter<T>
+where
+  T: FixedDecimalStorage,
+{
+  type Item = u16;
+
+  #[inline]
+  fn next(&mut self) -> Option<Self::Item> {
+    let ten_thousand = const { T::Unsigned::TEN_THOUSAND.unwrap() };
+    match self.remaining.checked_sub(1) {
+      None => None,
+      Some(0) => {
+        self.remaining = 0;
+        let mantissa: u16 = self.mantissa.try_into().ok()?;
+        Some(mantissa.wrapping_mul(self.last_multiplier))
+      }
+      Some(remaining) => {
+        self.remaining = remaining;
+        let digit: u16 = self.mantissa.try_div(self.divisor).ok()?.try_into().ok()?;
+        self.mantissa = self.mantissa.try_rem(self.divisor).ok()?;
+        self.divisor = self.divisor.try_div(ten_thousand).unwrap_or_default();
+        Some(digit)
+      }
+    }
+  }
+
+  #[inline]
+  fn size_hint(&self) -> (usize, Option<usize>) {
+    (self.remaining, Some(self.remaining))
+  }
 }
 
 macro_rules! impl_wrapper {
@@ -223,97 +312,101 @@ impl_wrapper!(FixedDecimalMantissa, FixedDecimalNum, FixedDecimalStr);
 #[cfg(test)]
 mod tests {
   use crate::{
-    database::client::postgres::tys::pg_numeric::{PgNumeric, PgNumericArray, Sign},
-    fixed_decimal::{Id8_0, Id64_8},
+    database::client::postgres::tys::pg_numeric::PgNumeric,
+    fixed_decimal::{Id16_1, Id32_2, Id64_9},
   };
 
   #[test]
   fn encodes_and_decodes() {
     {
-      let original: Id64_8 = "-12345.67890".try_into().unwrap();
+      let original: Id64_9 = "-12345.67890".try_into().unwrap();
       let encoded = PgNumeric::try_from(original).unwrap();
-      let decoded = Id64_8::try_from(encoded).unwrap();
+      let decoded = Id64_9::try_from(encoded).unwrap();
       assert_eq!(decoded, original);
     }
 
     {
-      let original: Id64_8 = "-10000".try_into().unwrap();
+      let original: Id64_9 = "-10000".try_into().unwrap();
       let encoded = PgNumeric::try_from(original).unwrap();
-      let decoded = Id64_8::try_from(encoded).unwrap();
+      let decoded = Id64_9::try_from(encoded).unwrap();
       assert_eq!(decoded, original);
     }
 
     {
-      let original: Id64_8 = Id64_8::ZERO;
+      let original: Id64_9 = Id64_9::ZERO;
       let encoded = PgNumeric::try_from(original).unwrap();
-      let decoded = Id64_8::try_from(encoded).unwrap();
+      let decoded = Id64_9::try_from(encoded).unwrap();
       assert_eq!(decoded, original);
     }
 
     {
-      let original: Id64_8 = "0.0000".try_into().unwrap();
+      let original: Id64_9 = "0.0000".try_into().unwrap();
       let encoded = PgNumeric::try_from(original).unwrap();
-      let decoded = Id64_8::try_from(encoded).unwrap();
+      let decoded = Id64_9::try_from(encoded).unwrap();
       assert_eq!(decoded, original);
     }
 
     {
-      let original: Id64_8 = "0.0001".try_into().unwrap();
+      let original: Id64_9 = "0.0001".try_into().unwrap();
       let encoded = PgNumeric::try_from(original).unwrap();
-      let decoded = Id64_8::try_from(encoded).unwrap();
+      let decoded = Id64_9::try_from(encoded).unwrap();
       assert_eq!(decoded, original);
     }
 
     {
-      let original: Id64_8 = "0.00000001".try_into().unwrap();
+      let original: Id64_9 = "0.00000001".try_into().unwrap();
       let encoded = PgNumeric::try_from(original).unwrap();
-      let decoded = Id64_8::try_from(encoded).unwrap();
+      let decoded = Id64_9::try_from(encoded).unwrap();
       assert_eq!(decoded, original);
     }
 
     {
-      let original: Id64_8 = "123.4500".try_into().unwrap();
+      let original: Id64_9 = "123.4500".try_into().unwrap();
       let encoded = PgNumeric::try_from(original).unwrap();
-      let decoded = Id64_8::try_from(encoded).unwrap();
+      let decoded = Id64_9::try_from(encoded).unwrap();
       assert_eq!(original, decoded);
     }
 
     {
-      let original: Id64_8 = "12345.67890".try_into().unwrap();
+      let original: Id64_9 = "12345.67890".try_into().unwrap();
       let encoded = PgNumeric::try_from(original).unwrap();
-      let decoded = Id64_8::try_from(encoded).unwrap();
+      let decoded = Id64_9::try_from(encoded).unwrap();
       assert_eq!(decoded, original);
     }
 
     {
-      let original: Id64_8 = "10000".try_into().unwrap();
+      let original: Id64_9 = "10000".try_into().unwrap();
       let encoded = PgNumeric::try_from(original).unwrap();
-      let decoded = Id64_8::try_from(encoded).unwrap();
+      let decoded = Id64_9::try_from(encoded).unwrap();
       assert_eq!(decoded, original);
     }
 
     {
-      let original: Id64_8 = "100000".try_into().unwrap();
+      let original: Id64_9 = "100000".try_into().unwrap();
       let encoded = PgNumeric::try_from(original).unwrap();
-      let decoded = Id64_8::try_from(encoded).unwrap();
+      let decoded = Id64_9::try_from(encoded).unwrap();
       assert_eq!(decoded, original);
     }
 
     {
-      let original: Id64_8 = "10000000000".try_into().unwrap();
+      let original: Id64_9 = "1000000000".try_into().unwrap();
       let encoded = PgNumeric::try_from(original).unwrap();
-      let decoded = Id64_8::try_from(encoded).unwrap();
+      let decoded = Id64_9::try_from(encoded).unwrap();
       assert_eq!(decoded, original);
     }
-  }
 
-  #[test]
-  fn decodes_signed_minimum() {
-    let mut digits = PgNumericArray::new();
-    digits.push(128).unwrap();
-    let value = PgNumeric::Number { digits, dscale: 0, sign: Sign::Negative, weight: 0 };
-    let decoded = Id8_0::try_from(value).unwrap();
-    assert_eq!(decoded, Id8_0::MIN);
-    assert_eq!(decoded.mantissa(), i8::MIN);
+    {
+      let original: Id16_1 = "0.1".try_into().unwrap();
+      let encoded = PgNumeric::try_from(original).unwrap();
+      let decoded = Id16_1::try_from(encoded).unwrap();
+      assert_eq!(decoded, original);
+    }
+
+    {
+      let original: Id32_2 = "1.2".try_into().unwrap();
+      let encoded = PgNumeric::try_from(original).unwrap();
+      let decoded = Id32_2::try_from(encoded).unwrap();
+      assert_eq!(decoded, original);
+    }
   }
 }

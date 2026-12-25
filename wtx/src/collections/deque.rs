@@ -63,8 +63,10 @@ mod kani;
 mod tests;
 
 use crate::{
-  collections::{ExpansionTy, LinearStorageLen, TryExtend, Vector, misc::drop_elements},
-  misc::unlikely_unreachable,
+  collections::{
+    CollectionsError, ExpansionTy, LinearStorageLen, TryExtend, Vector, misc::drop_elements,
+  },
+  misc::{sum_slices_len, unlikely_unreachable},
 };
 use core::{
   fmt::{Debug, Formatter},
@@ -640,10 +642,7 @@ where
     L: LinearStorageLen,
     T: 'iter,
   {
-    let mut len: usize = 0;
-    for other in iter {
-      len = len.wrapping_add(other.len());
-    }
+    let len = sum_slices_len(iter).map_err(|_err| CollectionsError::LinearStorageLenOverflow)?;
     L::from_usize(len)
   }
 }

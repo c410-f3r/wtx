@@ -10,17 +10,10 @@ use crate::{
   },
   fixed_decimal::FixedDecimalError,
   misc::AsciiError,
-  num::ArithmeticError,
+  num::NumError,
 };
 #[allow(unused_imports, reason = "Depends on the selection of features")]
 use alloc::boxed::Box;
-
-impl From<ArithmeticError> for Error {
-  #[inline]
-  fn from(from: ArithmeticError) -> Self {
-    Self::Arithmetic(from)
-  }
-}
 
 impl From<ArrayStrError> for Error {
   #[inline]
@@ -166,6 +159,13 @@ impl From<crate::net::NetError> for Error {
   #[inline]
   fn from(from: crate::net::NetError) -> Self {
     Self::Net(from)
+  }
+}
+
+impl From<NumError> for Error {
+  #[inline]
+  fn from(from: NumError) -> Self {
+    Self::Num(from)
   }
 }
 

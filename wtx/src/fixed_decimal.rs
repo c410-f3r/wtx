@@ -10,9 +10,9 @@ mod str;
 mod types;
 
 use crate::{
-  codec::nstr::{NStr64, NStrBuilder},
+  codec::nstr::{NStr128, NStrBuilder},
   misc::AsciiGraphic,
-  num::{ArithmeticError, TryingNum, WideningNum},
+  num::{I256, Integer, NumError, TryingNum, U256, WideningNum},
   rng::{FromRng, Rng},
 };
 pub use codec::{FixedDecimalMantissa, FixedDecimalNum, FixedDecimalStr};
@@ -25,7 +25,8 @@ pub use fixed_decimal_error::FixedDecimalError;
 pub use fixed_decimal_storage::FixedDecimalStorage;
 pub use types::*;
 
-const MAX_DECIMALS: usize = 9;
+/// The maximum number of decimals for all [`FixedDecimal`] instances.
+pub const MAX_DECIMALS: usize = 18;
 
 /// A generic number where the decimals are represented by `N`, the underlying capacity is
 /// described by `T` and the values are formatted using the base-10 system.
@@ -44,52 +45,21 @@ where
   /// Instance with the maximum allowed value.
   pub const MAX: Self = Self::from_mantissa(T::MAX);
 
-  /// From a basis point expressed as `i16`.
+  /// From a basis point.
   ///
   /// For example, 1bps becomes `0.0001`.
   ///
   /// ```rust
-  /// use wtx::fixed_decimal::Id32_4;
+  /// use wtx::fixed_decimal::Id32_6;
   ///
-  /// let value = Id32_4::from_bps_i16(1);
-  /// assert_eq!(value.mantissa(), 1);
+  /// let value = Id32_6::from_bps(1).unwrap();
+  /// assert_eq!(value.mantissa(), 100);
   /// assert_eq!(value.nstr(), "0.0001");
   /// ```
   #[inline]
-  pub fn from_bps_i16(value: i16) -> Self
-  where
-    T: From<i32>,
-  {
-    const {
-      let _: () = Self::CHECK;
-      assert!(i16::MIN_I64.checked_mul(Self::INTEGER_MULTIPLIER_BPS_I64).unwrap() >= T::MIN_I64);
-      assert!(i16::MAX_U64.checked_mul(Self::INTEGER_MULTIPLIER_BPS_U64).unwrap() <= T::MAX_U64);
-    }
-    Self(T::from(i32::from(value)).wrapping_mul(T::from(Self::INTEGER_MULTIPLIER_BPS_I32)))
-  }
-
-  /// From a basis point expressed as `u16`.
-  ///
-  /// For example, 1bps becomes `0.0001`.
-  ///
-  /// ```rust
-  /// use wtx::fixed_decimal::Ud32_4;
-  ///
-  /// let value = Ud32_4::from_bps_u16(1);
-  /// assert_eq!(value.mantissa(), 1);
-  /// assert_eq!(value.nstr(), "0.0001");
-  /// ```
-  #[inline]
-  pub fn from_bps_u16(value: u16) -> Self
-  where
-    T: From<u32>,
-  {
-    const {
-      let _: () = Self::CHECK;
-      assert!(u16::MIN_I64.checked_mul(Self::INTEGER_MULTIPLIER_BPS_I64).unwrap() >= T::MIN_I64);
-      assert!(u16::MAX_U64.checked_mul(Self::INTEGER_MULTIPLIER_BPS_U64).unwrap() <= T::MAX_U64);
-    }
-    Self(T::from(u32::from(value)).wrapping_mul(T::from(Self::INTEGER_MULTIPLIER_BPS_U32)))
+  pub fn from_bps(value: T) -> crate::Result<Self> {
+    const { Self::CHECK }
+    Ok(Self(value.try_mul(T::try_from(Self::INTEGER_MULTIPLIER_BPS_U64).map_err(Into::into)?)?))
   }
 
   /// New instance from the integer part.
@@ -134,10 +104,10 @@ where
   /// part is ignored.
   ///
   /// ```rust
-  /// use wtx::fixed_decimal::{Ud32_2, Ud32_4};
+  /// use wtx::fixed_decimal::{Ud32_2, Ud32_6};
   ///
-  /// let value = Ud32_4::from_parts(12, 34).unwrap();
-  /// assert_eq!(value.mantissa(), 123_400);
+  /// let value = Ud32_6::from_parts(12, 34).unwrap();
+  /// assert_eq!(value.mantissa(), 12_340_000);
   /// assert_eq!(value.nstr(), "12.34");
   /// assert!(Ud32_2::from_parts(1, 100).is_err());
   /// ```
@@ -167,52 +137,21 @@ where
     Ok(Self(mantissa))
   }
 
-  /// From a percentage expressed as `u8`.
+  /// From a percentage.
   ///
   /// For example, 1% becomes `0.01`.
   ///
   /// ```rust
   /// use wtx::fixed_decimal::Ud32_2;
   ///
-  /// let value = Ud32_2::from_pct_u8(1);
+  /// let value = Ud32_2::from_pct(1).unwrap();
   /// assert_eq!(value.mantissa(), 1);
   /// assert_eq!(value.nstr(), "0.01");
   /// ```
   #[inline]
-  pub fn from_pct_u8(value: u8) -> Self
-  where
-    T: From<u32>,
-  {
-    const {
-      let _: () = Self::CHECK;
-      assert!(u8::MIN_I64.checked_mul(Self::INTEGER_MULTIPLIER_PCT_I64).unwrap() >= T::MIN_I64);
-      assert!(u8::MAX_U64.checked_mul(Self::INTEGER_MULTIPLIER_PCT_U64).unwrap() <= T::MAX_U64);
-    };
-    Self(T::from(u32::from(value)).wrapping_mul(T::from(Self::INTEGER_MULTIPLIER_PCT_U32)))
-  }
-
-  /// From a percentage expressed as `i16`.
-  ///
-  /// For example, 1% becomes `0.01`.
-  ///
-  /// ```rust
-  /// use wtx::fixed_decimal::Id32_2;
-  ///
-  /// let value = Id32_2::from_pct_i16(-5);
-  /// assert_eq!(value.mantissa(), -5);
-  /// assert_eq!(value.nstr(), "-0.05");
-  /// ```
-  #[inline]
-  pub fn from_pct_i16(value: i16) -> Self
-  where
-    T: From<i32>,
-  {
-    const {
-      let _: () = Self::CHECK;
-      assert!(i16::MIN_I64.checked_mul(Self::INTEGER_MULTIPLIER_PCT_I64).unwrap() >= T::MIN_I64);
-      assert!(i16::MAX_U64.checked_mul(Self::INTEGER_MULTIPLIER_PCT_U64).unwrap() <= T::MAX_U64);
-    }
-    Self(T::from(i32::from(value)).wrapping_mul(T::from(Self::INTEGER_MULTIPLIER_PCT_I32)))
+  pub fn from_pct(value: T) -> crate::Result<Self> {
+    const { Self::CHECK }
+    Ok(Self(value.try_mul(T::try_from(Self::INTEGER_MULTIPLIER_PCT_U64).map_err(Into::into)?)?))
   }
 
   /// Fallible addition operation.
@@ -262,10 +201,10 @@ where
       assert!(U::NUM_LEN.variant() >= T::NUM_LEN.variant());
       assert!(M >= N);
       let exp = M.wrapping_sub(N) as u32;
-      let min = T::MIN_I64.checked_mul(10i64.checked_pow(exp).unwrap()).unwrap();
-      let max = T::MAX_U64.checked_mul(10u64.checked_pow(exp).unwrap()).unwrap();
-      let can_min_converted_num_live_in_rhs_ty = min >= U::MIN_I64;
-      let can_max_converted_num_live_in_rhs_ty = max <= U::MAX_U64;
+      let min = T::MIN_I128.checked_mul(10i128.checked_pow(exp).unwrap()).unwrap();
+      let max = T::MAX_U128.checked_mul(10u128.checked_pow(exp).unwrap()).unwrap();
+      let can_min_converted_num_live_in_rhs_ty = min >= U::MIN_I128;
+      let can_max_converted_num_live_in_rhs_ty = max <= U::MAX_U128;
       assert!(can_min_converted_num_live_in_rhs_ty && can_max_converted_num_live_in_rhs_ty);
     };
     self.try_convert::<U, M>().unwrap_or_default()
@@ -291,12 +230,24 @@ where
   {
     const { Self::CHECK }
     let fun = || {
-      let lhs_larger = self.0.larger();
-      let rhs_larger = rhs.0.larger();
-      let integer_multiplier = Self::integer_multiplier().larger();
-      lhs_larger.try_mul(integer_multiplier).ok()?.try_div(rhs_larger).ok()?.try_into().ok()
+      let integer_multiplier = Self::integer_multiplier();
+      if T::NUM_LEN.is_greater_than_32_bits()
+        && let (elem, false) = self.0.overflowing_mul(integer_multiplier)
+      {
+        elem.try_div(rhs.0).ok()
+      } else {
+        self
+          .0
+          .larger()
+          .try_mul(integer_multiplier.larger())
+          .ok()?
+          .try_div(rhs.0.larger())
+          .ok()?
+          .try_into()
+          .ok()
+      }
     };
-    Ok(Self(fun().ok_or(ArithmeticError::DivOverflow)?))
+    Ok(Self(fun().ok_or(NumError::DivOverflow)?))
   }
 
   /// Represents the fractional portion of this instance.
@@ -420,12 +371,24 @@ where
     T::Larger: TryingNum + TryInto<T>,
   {
     let fun = || {
-      let lhs_larger = self.0.larger();
-      let rhs_larger = rhs.0.larger();
-      let integer_multiplier = Self::integer_multiplier().larger();
-      lhs_larger.try_mul(rhs_larger).ok()?.try_div(integer_multiplier).ok()?.try_into().ok()
+      let integer_multiplier = Self::integer_multiplier();
+      if T::NUM_LEN.is_greater_than_32_bits()
+        && let (elem, false) = self.0.overflowing_mul(rhs.0)
+      {
+        elem.try_div(integer_multiplier).ok()
+      } else {
+        self
+          .0
+          .larger()
+          .try_mul(rhs.0.larger())
+          .ok()?
+          .try_div(integer_multiplier.larger())
+          .ok()?
+          .try_into()
+          .ok()
+      }
     };
-    Ok(Self(fun().ok_or(ArithmeticError::MulOverflow)?))
+    Ok(Self(fun().ok_or(NumError::MulOverflow)?))
   }
 
   /// Sets the sign as negative.
@@ -485,7 +448,7 @@ where
   //
   // FIXME(STABLE): Use ArrayStr<{ T::STR_CAP + 1}>
   #[inline]
-  pub fn nstr(self) -> NStr64 {
+  pub fn nstr(self) -> NStr128 {
     NStrBuilder::new().sep(AsciiGraphic::DOT, N.try_into().unwrap_or_default()).build(self.0)
   }
 
@@ -508,7 +471,7 @@ where
   )]
   #[inline]
   pub fn to_f32(self) -> crate::Result<f32> {
-    let unsigned_abs: u64 = self.0.unsigned_abs().try_into().map_err(Into::into)?;
+    let unsigned_abs: u128 = self.0.unsigned_abs().try_into().map_err(Into::into)?;
     let scaled = unsigned_abs as f32 / Self::INTEGER_MULTIPLIER_U64 as f32;
     Ok(if self.0.is_sign_negative() { -scaled } else { scaled })
   }
@@ -532,11 +495,13 @@ where
   )]
   #[inline]
   pub fn to_f64(self) -> crate::Result<f64> {
-    let unsigned_abs: u64 = self.0.unsigned_abs().try_into().map_err(Into::into)?;
+    let unsigned_abs: u128 = self.0.unsigned_abs().try_into().map_err(Into::into)?;
     let scaled = unsigned_abs as f64 / Self::INTEGER_MULTIPLIER_U64 as f64;
     Ok(if self.0.is_sign_negative() { -scaled } else { scaled })
   }
 
+  /// Truncate
+  ///
   /// Returns the integer part of this instance.
   ///
   /// ```rust
@@ -549,18 +514,42 @@ where
   #[inline]
   #[must_use = must_use_itself_generic_doc!()]
   pub fn trunc(self) -> Self {
-    let fract = self.fraction();
-    Self(self.0.try_sub(fract.0).unwrap_or_default())
+    let fraction = self.fraction();
+    Self(self.0.try_sub(fraction.0).unwrap_or_default())
+  }
+
+  /// Truncate decimal points
+  ///
+  /// Returns the integer part as well as the decimal points up to `M`. If `M` is greater than `N`,
+  /// then this operations is a NO-OP.
+  ///
+  /// ```rust
+  /// use wtx::fixed_decimal::Ud32_6;
+  ///
+  /// let value = Ud32_6::from_parts(2, 345678).unwrap();
+  /// assert_eq!(value.nstr(), "2.345678");
+  /// assert_eq!(value.trunc_dp::<2>().nstr(), "2.34");
+  /// ```
+  #[inline]
+  #[must_use = must_use_itself_generic_doc!()]
+  pub fn trunc_dp<const M: usize>(self) -> Self {
+    if M >= N {
+      return self;
+    }
+    let exponent = u32::try_from(N.wrapping_sub(M)).unwrap_or_default();
+    let factor = pow10::<T>(exponent).unwrap_or_default();
+    let fraction = self.0.try_rem(factor).unwrap_or_default();
+    Self(self.0.try_sub(fraction).unwrap_or_default())
   }
 
   /// Tries to convert this instance to another type with a different capacity or precision.
   ///
   /// ```rust
-  /// use wtx::fixed_decimal::{Id8_1, Ud32_4};
+  /// use wtx::fixed_decimal::{Id8_1, Ud32_6};
   ///
-  /// let value = Ud32_4::MAX;
+  /// let value = Ud32_6::MAX;
   /// assert_eq!(value.mantissa(), 4294967295);
-  /// assert_eq!(value.nstr(), "429496.7295");
+  /// assert_eq!(value.nstr(), "4294.967295");
   /// let converted: wtx::Result<Id8_1> = value.try_convert();
   /// assert!(converted.is_err());
   /// ```
@@ -570,36 +559,69 @@ where
   where
     U: FixedDecimalStorage,
   {
-    const {
+    let exp_usize = const {
       let _: () = FixedDecimal::<U, M>::CHECK;
+      if M >= N { M.wrapping_sub(N) } else { N.wrapping_sub(M) }
     };
-    let common: i128 = if T::IS_SIGNED {
-      let val: i64 = self.0.try_into().map_err(Into::into)?;
-      i128::from(val)
-    } else {
-      let val: u64 = self.0.try_into().map_err(Into::into)?;
-      i128::from(val)
-    };
-    if common < 0 && !U::IS_SIGNED {
-      return Err(FixedDecimalError::UnexpectedSign.into());
-    }
-    let rescaled = match M.cmp(&N) {
-      Ordering::Equal => common,
-      Ordering::Greater => {
-        let exp = M.wrapping_sub(N).try_into()?;
-        common.try_mul(10i128.try_pow_u32(exp)?)?
+    let exp: u32 = exp_usize.try_into()?;
+    let mantissa = if T::IS_SIGNED {
+      let val: i128 = self.0.try_into().map_err(Into::into)?;
+      if val < 0 && !U::IS_SIGNED {
+        return Err(FixedDecimalError::UnexpectedSign.into());
       }
-      Ordering::Less => {
-        let exp = N.wrapping_sub(M).try_into()?;
-        common.try_div(10i128.try_pow_u32(exp)?)?
+      let common = I256::from(val);
+      let multiplier = I256::from_low(10).try_pow_u32(exp)?;
+      let rescaled = match M.cmp(&N) {
+        Ordering::Equal => common,
+        Ordering::Greater => common.try_mul(multiplier)?,
+        Ordering::Less => common.try_div(multiplier)?,
+      };
+      if U::IS_SIGNED {
+        U::try_from(i128::try_from(rescaled)?).map_err(Into::into)?
+      } else {
+        U::try_from(u128::try_from(rescaled)?).map_err(Into::into)?
       }
-    };
-    let mantissa = if U::IS_SIGNED {
-      U::try_from(i64::try_from(rescaled)?).map_err(Into::into)?
     } else {
-      U::try_from(u64::try_from(rescaled)?).map_err(Into::into)?
+      let value: u128 = self.0.try_into().map_err(Into::into)?;
+      let common = U256::from(value);
+      let multiplier = U256::from_low(10).try_pow_u32(exp)?;
+      let rescaled = match M.cmp(&N) {
+        Ordering::Equal => common,
+        Ordering::Greater => common.try_mul(multiplier)?,
+        Ordering::Less => common.try_div(multiplier)?,
+      };
+      U::try_from(u128::try_from(rescaled)?).map_err(Into::into)?
     };
     Ok(FixedDecimal::from_mantissa(mantissa))
+  }
+}
+
+#[inline(always)]
+pub(crate) fn pow10<T>(exp: u32) -> crate::Result<T>
+where
+  T: Integer,
+{
+  match exp {
+    0 => Ok(T::ONE),
+    1 => Ok(T::TEN),
+    2 => Ok(T::ONE_HUNDRED),
+    3 => Ok(T::ONE_THOUSAND.ok_or(NumError::PowU32Overflow)?),
+    4 => Ok(T::TEN_THOUSAND.ok_or(NumError::PowU32Overflow)?),
+    5 => Ok(T::ONE_HUNDRED_THOUSAND.ok_or(NumError::PowU32Overflow)?),
+    6 => Ok(T::ONE_MILLION.ok_or(NumError::PowU32Overflow)?),
+    7 => Ok(T::TEN_MILLION.ok_or(NumError::PowU32Overflow)?),
+    8 => Ok(T::ONE_HUNDRED_MILLION.ok_or(NumError::PowU32Overflow)?),
+    9 => Ok(T::ONE_BILLION.ok_or(NumError::PowU32Overflow)?),
+    10 => Ok(T::try_from(10_000_000_000u64).map_err(Into::into)?),
+    11 => Ok(T::try_from(100_000_000_000u64).map_err(Into::into)?),
+    12 => Ok(T::try_from(1_000_000_000_000u64).map_err(Into::into)?),
+    13 => Ok(T::try_from(10_000_000_000_000u64).map_err(Into::into)?),
+    14 => Ok(T::try_from(100_000_000_000_000u64).map_err(Into::into)?),
+    15 => Ok(T::try_from(1_000_000_000_000_000u64).map_err(Into::into)?),
+    16 => Ok(T::try_from(10_000_000_000_000_000u64).map_err(Into::into)?),
+    17 => Ok(T::try_from(100_000_000_000_000_000u64).map_err(Into::into)?),
+    18 => Ok(T::try_from(1_000_000_000_000_000_000u64).map_err(Into::into)?),
+    _ => T::TEN.try_pow_u32(exp),
   }
 }
 
@@ -714,14 +736,14 @@ where
 
 #[cfg(test)]
 mod tests {
-  use crate::fixed_decimal::{FixedDecimal, Id16_1, Id32_4, Ud16_2, Ud32_2, Ud32_4};
+  use crate::fixed_decimal::{FixedDecimal, Id16_1, Id32_3, Ud16_2, Ud32_2, Ud32_3};
 
   #[test]
   fn from_parts() {
-    assert_eq!(Ud32_4::from_parts(12, 34).unwrap().nstr(), "12.34");
-    assert_eq!(Id32_4::from_parts(-1, 234).unwrap().nstr(), "-1.234");
-    assert_eq!(Id32_4::from_parts(-1, -234).unwrap().nstr(), "-1.234");
-    assert_eq!(Id32_4::from_parts(-1, 9).unwrap().nstr(), "-1.9");
+    assert_eq!(Ud32_3::from_parts(12, 34).unwrap().nstr(), "12.34");
+    assert_eq!(Id32_3::from_parts(-1, 234).unwrap().nstr(), "-1.234");
+    assert_eq!(Id32_3::from_parts(-1, -234).unwrap().nstr(), "-1.234");
+    assert_eq!(Id32_3::from_parts(-1, 9).unwrap().nstr(), "-1.9");
     assert_eq!(Id16_1::from_parts(-3276, 8).unwrap().mantissa(), i16::MIN);
     assert!(FixedDecimal::<i16, 1>::from_parts(-3276, 9).is_err());
     assert!(Ud32_2::from_parts(1, 100).is_err());
@@ -741,6 +763,15 @@ mod tests {
       let converted: FixedDecimal<u16, 1> = num.try_convert().unwrap();
       assert_eq!(converted.mantissa(), 12);
       assert_eq!(converted.nstr(), "1.2");
+    }
+    {
+      let num = FixedDecimal::<i16, 2>::from_mantissa(120);
+      let converted: FixedDecimal<u8, 1> = num.try_convert().unwrap();
+      assert_eq!(converted.mantissa(), 12);
+    }
+    {
+      let num = FixedDecimal::<i8, 1>::from_mantissa(-1);
+      assert!(num.try_convert::<u8, 0>().is_err());
     }
   }
 }
