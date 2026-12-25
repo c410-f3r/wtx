@@ -1,7 +1,7 @@
 // Some optimizations were retrieved from `rust_decimal` and the standard library.
 
 use crate::{
-  fixed_decimal::{FixedDecimal, FixedDecimalError, FixedDecimalStorage},
+  fixed_decimal::{FixedDecimal, FixedDecimalError, FixedDecimalStorage, pow10},
   misc::bytes_pos1,
 };
 use core::hint::cold_path;
@@ -61,20 +61,7 @@ where
   } else {
     parse_fixed_decimal::<T, true, true>(integer, fraction, T::TEN)?
   };
-  let multiplier_opt = match padding {
-    0 => Some(T::ONE),
-    1 => Some(T::TEN),
-    2 => Some(T::ONE_HUNDRED),
-    3 => T::ONE_THOUSAND,
-    4 => T::TEN_THOUSAND,
-    5 => T::ONE_HUNDRED_THOUSAND,
-    6 => T::ONE_MILLION,
-    7 => T::TEN_MILLION,
-    8 => T::ONE_HUNDRED_MILLION,
-    9 => T::ONE_BILLION,
-    _ => None,
-  };
-  let Some(multiplier) = multiplier_opt else {
+  let Some(multiplier) = pow10(padding.try_into()?).ok() else {
     cold_path();
     return Err(FixedDecimalError::Overflow.into());
   };
@@ -225,26 +212,26 @@ where
 
 #[cfg(test)]
 mod test {
-  use crate::fixed_decimal::Id64_8;
+  use crate::fixed_decimal::Id64_9;
 
   #[test]
   fn has_correct_outputs() {
-    assert_eq!(Id64_8::try_from(b"0").unwrap().mantissa(), 0);
-    assert_eq!(Id64_8::try_from(b"00025").unwrap().mantissa(), 2500000000);
-    assert_eq!(Id64_8::try_from(b"+25").unwrap().mantissa(), 2500000000);
-    assert_eq!(Id64_8::try_from(b"-25").unwrap().mantissa(), -2500000000);
-    assert_eq!(Id64_8::try_from(b"25.").unwrap().mantissa(), 2500000000);
-    assert_eq!(Id64_8::try_from(b".5").unwrap().mantissa(), 50000000);
-    assert_eq!(Id64_8::try_from(b"-.5").unwrap().mantissa(), -50000000);
-    assert_eq!(Id64_8::try_from(b"0.2").unwrap().mantissa(), 20000000);
-    assert_eq!(Id64_8::try_from(b"0.25").unwrap().mantissa(), 25000000);
-    assert_eq!(Id64_8::try_from(b"-0.25").unwrap().mantissa(), -25000000);
+    assert_eq!(Id64_9::try_from(b"0").unwrap().mantissa(), 0);
+    assert_eq!(Id64_9::try_from(b"00025").unwrap().mantissa(), 25_000_000_000);
+    assert_eq!(Id64_9::try_from(b"+25").unwrap().mantissa(), 25_000_000_000);
+    assert_eq!(Id64_9::try_from(b"-25").unwrap().mantissa(), -25_000_000_000);
+    assert_eq!(Id64_9::try_from(b"25.").unwrap().mantissa(), 25_000_000_000);
+    assert_eq!(Id64_9::try_from(b".5").unwrap().mantissa(), 500_000_000);
+    assert_eq!(Id64_9::try_from(b"-.5").unwrap().mantissa(), -500_000_000);
+    assert_eq!(Id64_9::try_from(b"0.2").unwrap().mantissa(), 200_000_000);
+    assert_eq!(Id64_9::try_from(b"0.25").unwrap().mantissa(), 250_000_000);
+    assert_eq!(Id64_9::try_from(b"-0.25").unwrap().mantissa(), -250_000_000);
   }
 }
 
 #[cfg(all(feature = "_bench", test))]
 mod bench {
-  use crate::fixed_decimal::Id64_8;
+  use crate::fixed_decimal::Id128_9;
   use core::hint::black_box;
 
   const INSTANCES: &[&str] = &[
@@ -351,10 +338,10 @@ mod bench {
   }
 
   #[bench]
-  fn id64_8(bencher: &mut test::Bencher) {
+  fn id128_9(bencher: &mut test::Bencher) {
     bencher.iter(|| {
       for elem in INSTANCES {
-        let num = Id64_8::try_from(elem.as_bytes()).unwrap();
+        let num = Id128_9::try_from(elem.as_bytes()).unwrap();
         let _ = black_box(num);
       }
     });

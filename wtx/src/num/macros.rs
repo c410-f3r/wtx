@@ -1,6 +1,6 @@
 use crate::num::{
-  ArithmeticError, Integer, Num, NumLen, OverflowingNum, SaturatingNum, SignedInteger, TryingNum,
-  UnsignedInteger, WrappingNum,
+  I256, Integer, Num, NumError, NumLen, OverflowingNum, SaturatingNum, SignedInteger, TryingNum,
+  U256, UnsignedInteger, WrappingNum,
 };
 
 macro_rules! impl_float {
@@ -30,7 +30,7 @@ macro_rules! impl_float {
         const MAX: Self = <$ty>::MAX;
 
         #[expect(clippy::as_conversions, clippy::cast_possible_truncation, reason = "never overflows")]
-        const BITS_LEN: u8 = (size_of::<$ty>() * 8) as u8;
+        const BITS_LEN: u16 = (size_of::<$ty>() * 8) as u16;
         #[expect(clippy::as_conversions, clippy::cast_possible_truncation, reason = "never overflows")]
         const BYTES_LEN: u8 = size_of::<$ty>() as u8;
         const IS_SIGNED: bool = true;
@@ -157,7 +157,7 @@ macro_rules! impl_integer_num {
         clippy::cast_possible_truncation,
         reason = "never overflows"
       )]
-      const BITS_LEN: u8 = (size_of::<$ty>() * 8) as u8;
+      const BITS_LEN: u16 = (size_of::<$ty>() * 8) as u16;
       #[expect(
         clippy::as_conversions,
         clippy::cast_possible_truncation,
@@ -230,43 +230,43 @@ macro_rules! impl_integer_num {
     impl TryingNum for $ty {
       #[inline]
       fn try_add(&self, rhs: $ty) -> crate::Result<Self> {
-        Ok(self.checked_add(rhs).ok_or(ArithmeticError::AddOverflow)?)
+        Ok(self.checked_add(rhs).ok_or(NumError::AddOverflow)?)
       }
 
       #[inline]
       fn try_div(&self, rhs: $ty) -> crate::Result<Self> {
-        Ok(self.checked_div(rhs).ok_or(ArithmeticError::DivOverflow)?)
+        Ok(self.checked_div(rhs).ok_or(NumError::DivOverflow)?)
       }
 
       #[inline]
       fn try_log10(&self) -> crate::Result<Self> {
-        let log = self.checked_ilog10().ok_or(ArithmeticError::Log10Overflow)?;
+        let log = self.checked_ilog10().ok_or(NumError::Log10Overflow)?;
         Self::try_from(log).map_err(Into::into)
       }
 
       #[inline]
       fn try_mul(&self, rhs: $ty) -> crate::Result<Self> {
-        Ok(self.checked_mul(rhs).ok_or(ArithmeticError::MulOverflow)?)
+        Ok(self.checked_mul(rhs).ok_or(NumError::MulOverflow)?)
       }
 
       #[inline]
       fn try_pow_i32(&self, exp: i32) -> crate::Result<Self> {
-        Ok(self.checked_pow(exp.try_into()?).ok_or(ArithmeticError::PowI32Overflow)?)
+        Ok(self.checked_pow(exp.try_into()?).ok_or(NumError::PowI32Overflow)?)
       }
 
       #[inline]
       fn try_pow_u32(&self, exp: u32) -> crate::Result<Self> {
-        Ok(self.checked_pow(exp).ok_or(ArithmeticError::PowU32Overflow)?)
+        Ok(self.checked_pow(exp).ok_or(NumError::PowU32Overflow)?)
       }
 
       #[inline]
       fn try_rem(&self, rhs: $ty) -> crate::Result<Self> {
-        Ok(self.checked_rem(rhs).ok_or(ArithmeticError::RemOverflow)?)
+        Ok(self.checked_rem(rhs).ok_or(NumError::RemOverflow)?)
       }
 
       #[inline]
       fn try_sub(&self, rhs: $ty) -> crate::Result<Self> {
-        Ok(self.checked_sub(rhs).ok_or(ArithmeticError::SubOverflow)?)
+        Ok(self.checked_sub(rhs).ok_or(NumError::SubOverflow)?)
       }
     }
 
@@ -360,15 +360,9 @@ macro_rules! impl_integers {
 
       impl Integer for $ity {
         const MIN_I128: i128 = $ity_min;
-        const MAX_U128: u128 = $uty_max;
+        const MAX_U128: u128 = $ity_max;
 
-        type Signed = $ity;
         type Unsigned = $uty;
-
-        #[inline]
-        fn cast_signed(self) -> Self::Signed {
-          self
-        }
 
         #[inline]
         fn cast_unsigned(self) -> Self::Unsigned {
@@ -377,7 +371,7 @@ macro_rules! impl_integers {
 
         #[inline]
         fn try_neg(self) -> crate::Result<Self> {
-          Ok(<$ity>::checked_neg(self).ok_or(ArithmeticError::NegOverflow)?)
+          Ok(<$ity>::checked_neg(self).ok_or(NumError::NegOverflow)?)
         }
 
         #[inline]
@@ -390,13 +384,7 @@ macro_rules! impl_integers {
         const MIN_I128: i128 = $uty_min;
         const MAX_U128: u128 = $uty_max;
 
-        type Signed = $ity;
         type Unsigned = $uty;
-
-        #[inline]
-        fn cast_signed(self) -> Self::Signed {
-          <$uty>::cast_signed(self)
-        }
 
         #[inline]
         fn cast_unsigned(self) -> Self::Unsigned {
@@ -405,7 +393,7 @@ macro_rules! impl_integers {
 
         #[inline]
         fn try_neg(self) -> crate::Result<Self> {
-          Ok(<$uty>::checked_neg(self).ok_or(ArithmeticError::NegOverflow)?)
+          Ok(<$uty>::checked_neg(self).ok_or(NumError::NegOverflow)?)
         }
 
         #[inline]
@@ -457,7 +445,7 @@ impl_integers!(
       Some(1_000_000),
       Some(10_000_000),
       Some(100_000_000),
-      None
+      Some(1_000_000_000)
     )
   ],
   [
@@ -514,8 +502,10 @@ impl_widening_num!(
   (i16, i32),
   (i32, i64),
   (i64, i128),
+  (i128, I256),
   (u8, u16),
   (u16, u32),
   (u32, u64),
   (u64, u128),
+  (u128, U256),
 );

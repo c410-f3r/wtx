@@ -34,7 +34,7 @@ mod write_zeros;
 
 use crate::{
   collections::{LinearStorageLen, ShortStrU8},
-  num::ArithmeticError,
+  num::NumError,
 };
 pub use ascii::*;
 use core::{
@@ -322,7 +322,7 @@ where
   }
   if has_overflow {
     cold_path();
-    Err(ArithmeticError::AddOverflow.into())
+    Err(NumError::AddOverflow.into())
   } else {
     Ok(len)
   }

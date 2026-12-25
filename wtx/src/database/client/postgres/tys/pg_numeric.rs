@@ -1,6 +1,5 @@
 use crate::{
   codec::{Decode, Encode},
-  collections::ArrayVectorCopy,
   database::{
     DatabaseError,
     client::postgres::{Postgres, PostgresDecodeWrapper, PostgresEncodeWrapper, PostgresError},
@@ -9,8 +8,6 @@ use crate::{
 };
 use core::{iter::Map, slice::Iter};
 
-pub(crate) type PgNumericArray = ArrayVectorCopy<i16, CAP>;
-
 const CAP: usize = 64;
 const SIGN_NAN: u16 = 0b1100_0000_0000_0000;
 const SIGN_NEG: u16 = 0b0100_0000_0000_0000;
@@ -18,32 +15,43 @@ const SIGN_NINF: u16 = 0b1111_0000_0000_0000;
 const SIGN_PINF: u16 = 0b1101_0000_0000_0000;
 const SIGN_POS: u16 = 0b0;
 
+/// Every digit translation must follow: `d_i / 10000^(i - weight)`
+///
+/// ```txt
+/// 123456.789 = 12 * 10000^1 + 3456 * 10000^0 + 7890 * 10000^-1
+///
+/// digits = [12, 3456, 7890]
+/// dscale = 3
+/// sign   = 0x0000 (positive)
+/// weight = 1
+/// ```
+///
+/// ```txt
+/// 1.2 = 1 * 10000^0 + 2000 * 10000^-1
+///
+/// digits = [1, 2000]
+/// dscale = 1
+/// sign   = 0x0000 (positive)
+/// weight = 0
+/// ```
 #[derive(Debug, PartialEq)]
 pub(crate) enum PgNumeric<D> {
   NaN,
   Number {
-    /// Base-10000 mantissa. For example, `12345678` is stored as `1234 5678` (4 bytes).
+    /// Base-10000 mantissa
     digits: D,
     /// Display scale
     dscale: u16,
+    /// See [`Sign`]
     sign: Sign,
-    /// What actually describes the number of decimals
+    /// Exponent of the first base-10000 digit
     weight: i16,
   },
   NegativeInfinite,
   PositiveInfinite,
 }
 
-impl<D> PgNumeric<D>
-where
-  D: Default,
-{
-  pub(crate) fn zero_num() -> Self {
-    PgNumeric::Number { digits: D::default(), dscale: 0, sign: Sign::Positive, weight: 0 }
-  }
-}
-
-impl<'de, E> Decode<'de, Postgres<E>> for PgNumeric<Map<Iter<'de, [u8; 2]>, fn(&[u8; 2]) -> i16>>
+impl<'de, E> Decode<'de, Postgres<E>> for PgNumeric<Map<Iter<'de, [u8; 2]>, fn(&[u8; 2]) -> u16>>
 where
   E: From<crate::Error>,
 {
@@ -83,7 +91,7 @@ where
       ));
     };
     Ok(PgNumeric::Number {
-      digits: { numbers.iter().map(|[el0, el1]| i16::from_be_bytes([*el0, *el1])) },
+      digits: { numbers.iter().map(|[el0, el1]| u16::from_be_bytes([*el0, *el1])) },
       dscale,
       sign: Sign::try_from(sign)?,
       weight,
@@ -94,7 +102,7 @@ where
 impl<D, E> Encode<Postgres<E>> for PgNumeric<D>
 where
   E: From<crate::Error>,
-  for<'any> &'any D: IntoIterator<Item = &'any i16, IntoIter: ExactSizeIterator>,
+  D: Clone + ExactSizeIterator<Item = u16>,
 {
   #[inline]
   fn encode(&self, ew: &mut PostgresEncodeWrapper<'_>) -> Result<(), E> {
@@ -102,13 +110,13 @@ where
       PgNumeric::NaN => SIGN_NAN,
       PgNumeric::NegativeInfinite => SIGN_NINF,
       PgNumeric::Number { digits, dscale, sign, weight } => {
-        let digits_iter = digits.into_iter();
-        let len: i16 = digits_iter.len().try_into().map_err(crate::Error::from)?;
+        let digits_iter = digits.clone();
+        let len: u16 = digits_iter.len().try_into().map_err(crate::Error::from)?;
         let _ = ew.buffer().extend_from_copyable_slices([
-          &len.to_be_bytes()[..],
-          &weight.to_be_bytes()[..],
-          &u16::from(*sign).to_be_bytes()[..],
-          &dscale.to_be_bytes()[..],
+          len.to_be_bytes().as_slice(),
+          weight.to_be_bytes().as_slice(),
+          u16::from(*sign).to_be_bytes().as_slice(),
+          dscale.to_be_bytes().as_slice(),
         ])?;
         for digit in digits_iter {
           ew.buffer().extend_from_copyable_slice(&digit.to_be_bytes())?;
@@ -118,10 +126,10 @@ where
       PgNumeric::PositiveInfinite => SIGN_PINF,
     };
     let _ = ew.buffer().extend_from_copyable_slices([
-      &0i16.to_be_bytes()[..],
-      &0i16.to_be_bytes()[..],
-      &sign.to_be_bytes()[..],
-      &0u16.to_be_bytes()[..],
+      0u16.to_be_bytes().as_slice(),
+      0i16.to_be_bytes().as_slice(),
+      sign.to_be_bytes().as_slice(),
+      0u16.to_be_bytes().as_slice(),
     ])?;
     Ok(())
   }
@@ -166,21 +174,17 @@ impl TryFrom<u16> for Sign {
 mod tests {
   use crate::{
     codec::{Decode, Encode},
-    collections::{ArrayVectorCopy, VectorUsize},
+    collections::VectorUsize,
     database::client::postgres::{
       Postgres, PostgresDecodeWrapper, PostgresEncodeWrapper, Ty,
-      tys::pg_numeric::{CAP, PgNumeric, PgNumericArray, Sign},
+      tys::pg_numeric::{PgNumeric, Sign},
     },
   };
 
   #[test]
   fn encodes_and_decodes() {
     let original = PgNumeric::Number {
-      digits: {
-        let mut arr = [0i16; CAP];
-        arr[0] = 1234;
-        ArrayVectorCopy::from_parts(arr, Some(1))
-      },
+      digits: [1234u16].into_iter(),
       dscale: 0,
       sign: Sign::Positive,
       weight: 0,
@@ -188,8 +192,7 @@ mod tests {
     let mut buffer = VectorUsize::new();
     let mut suffix_pusher = buffer.suffix_pusher();
     let mut ew = PostgresEncodeWrapper::new(suffix_pusher.inner_mut());
-    <PgNumeric<PgNumericArray> as Encode<Postgres<crate::Error>>>::encode(&original, &mut ew)
-      .unwrap();
+    Encode::<Postgres<crate::Error>>::encode(&original, &mut ew).unwrap();
     let mut dw = PostgresDecodeWrapper::new(suffix_pusher.curr(), "", Ty::Numeric);
     let decoded = <PgNumeric<_> as Decode<Postgres<crate::Error>>>::decode(&mut dw).unwrap();
     match decoded {

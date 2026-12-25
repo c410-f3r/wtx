@@ -13,7 +13,7 @@ use crate::{
   },
   fixed_decimal::FixedDecimalError,
   misc::AsciiError,
-  num::ArithmeticError,
+  num::NumError,
 };
 #[allow(unused_imports, reason = "Depends on the selection of features")]
 use alloc::boxed::Box;
@@ -230,8 +230,6 @@ pub enum Error {
   // Internal
   //
   #[doc = associated_element_doc!()]
-  Arithmetic(ArithmeticError),
-  #[doc = associated_element_doc!()]
   ArrayStr(ArrayStrError),
   #[doc = associated_element_doc!()]
   ArrayVector(ArrayVectorError),
@@ -285,6 +283,8 @@ pub enum Error {
   Http2FlowControl(crate::http2::Http2Error, u32),
   #[doc = associated_element_doc!()]
   Net(crate::net::NetError),
+  #[doc = associated_element_doc!()]
+  Num(NumError),
   #[cfg(feature = "odf")]
   #[doc = associated_element_doc!()]
   OdsError(crate::odf::ods::OdsError),
@@ -342,15 +342,6 @@ impl core::error::Error for Error {}
 impl From<!> for Error {
   #[inline]
   fn from(value: !) -> Self {
-    match value {}
-  }
-}
-
-// FIXME(UPSTREAM): Wait for the update of the kani toolchain
-#[cfg(kani)]
-impl From<core::convert::Infallible> for Error {
-  #[inline]
-  fn from(value: core::convert::Infallible) -> Self {
     match value {}
   }
 }

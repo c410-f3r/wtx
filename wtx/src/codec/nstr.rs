@@ -17,6 +17,8 @@ pub type NStr32 = ArrayStrU8<12>;
 pub type NStr64 = ArrayStrU8<21>;
 /// Array string that can store integers composed by `128` bits.
 pub type NStr128 = ArrayStrU8<41>;
+/// Array string that can store integers composed by `256` bits.
+pub type NStr256 = ArrayStrU8<79>;
 
 /// Formatting options for number-to-string conversion.
 #[derive(Copy, Clone, Debug, Default, PartialEq)]
@@ -165,7 +167,14 @@ macro_rules! create_functions {
   };
 }
 
-create_functions!((nstr8, NStr8), (nstr16, NStr16), (nstr32, NStr32), (nstr64, NStr64));
+create_functions!(
+  (nstr8, NStr8),
+  (nstr16, NStr16),
+  (nstr32, NStr32),
+  (nstr64, NStr64),
+  (nstr128, NStr128),
+  (nstr256, NStr256),
+);
 
 #[cfg(test)]
 mod tests {

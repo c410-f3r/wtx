@@ -58,33 +58,32 @@ pub(crate) fn encode_headers<const IS_CLIENT: bool>(
   (hsreqh, hsresph): (HpackStaticRequestHeaders<'_>, HpackStaticResponseHeaders),
 ) -> crate::Result<()> {
   enc_buffer.clear();
+  let bytes_len = if IS_CLIENT {
+    hsreqh.bytes_len().wrapping_add(headers.bytes_len())
+  } else {
+    hsresph.bytes_len().wrapping_add(headers.bytes_len())
+  };
   match headers.trailers() {
     Trailers::None => {
       if IS_CLIENT {
-        let bytes_len = hsreqh.bytes_len().wrapping_add(headers.bytes_len());
         hpack_enc.encode(enc_buffer, bytes_len, hsreqh.iter(), headers.iter())?;
       } else {
-        let bytes_len = hsresph.bytes_len().wrapping_add(headers.bytes_len());
         hpack_enc.encode(enc_buffer, bytes_len, hsresph.iter(), headers.iter())?;
       }
     }
     Trailers::Mixed => {
       let iter = headers.iter().filter(|el| !el.is_trailer);
       if IS_CLIENT {
-        let bytes_len = hsreqh.bytes_len().wrapping_add(headers.bytes_len());
         hpack_enc.encode(enc_buffer, bytes_len, hsreqh.iter(), iter)?;
       } else {
-        let bytes_len = hsresph.bytes_len().wrapping_add(headers.bytes_len());
         hpack_enc.encode(enc_buffer, bytes_len, hsresph.iter(), iter)?;
       }
     }
     Trailers::Tail(idx) => {
       let iter = headers.iter().take(*Usize::from(idx));
       if IS_CLIENT {
-        let bytes_len = hsreqh.bytes_len().wrapping_add(headers.bytes_len());
         hpack_enc.encode(enc_buffer, bytes_len, hsreqh.iter(), iter)?;
       } else {
-        let bytes_len = hsresph.bytes_len().wrapping_add(headers.bytes_len());
         hpack_enc.encode(enc_buffer, bytes_len, hsresph.iter(), iter)?;
       }
     }

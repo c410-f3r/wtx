@@ -1,33 +1,14 @@
 use crate::num::Integer;
 
 /// Underlying number primitive used as storage.
-pub trait FixedDecimalStorage: Integer {
-  /// Instance with the minimum value in `i64`;
-  const MIN_I64: i64;
-  /// Instance with the maximum value in `u64`
-  const MAX_U64: u64;
-}
+pub trait FixedDecimalStorage: Integer {}
 
-macro_rules! fixed_point_storage {
-  ($( ($ty:ty, ($min:expr, $max:expr)) ),* $(,)?) => {
+macro_rules! impl_fixed_decimal_storage {
+  ($($ty:ty),* $(,)?) => {
     $(
-      impl FixedDecimalStorage for $ty {
-        const MIN_I64: i64 = $min;
-        const MAX_U64: u64 = $max;
-      }
+      impl FixedDecimalStorage for $ty {}
     )*
   };
 }
 
-fixed_point_storage!(
-  // Signed
-  (i8, (-128, 127)),
-  (i16, (-32_768, 32_767)),
-  (i32, (-2_147_483_648, 2_147_483_647)),
-  (i64, (-9_223_372_036_854_775_808, 9_223_372_036_854_775_807)),
-  // Unsigned
-  (u8, (0, 255)),
-  (u16, (0, 65_535)),
-  (u32, (0, 4_294_967_295)),
-  (u64, (0, 18_446_744_073_709_551_615))
-);
+impl_fixed_decimal_storage!(i8, i16, i32, i64, i128, u8, u16, u32, u64, u128);

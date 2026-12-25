@@ -11,6 +11,8 @@ pub enum NumLen {
   B64,
   /// 128 bits
   B128,
+  /// 256 bits
+  B256,
 }
 
 impl NumLen {
@@ -44,6 +46,18 @@ impl NumLen {
     matches!(self, Self::B128)
   }
 
+  /// Returns `true` if this instance is [`Self::B256`].
+  #[inline]
+  pub const fn is_b256(&self) -> bool {
+    matches!(self, Self::B256)
+  }
+
+  /// Returns `true` if this instance is grater than 32 bits.
+  #[inline]
+  pub const fn is_greater_than_32_bits(&self) -> bool {
+    matches!(self, Self::B64 | Self::B128 | Self::B256)
+  }
+
   // FIXME(STABLE): Constant PartialEq
   pub(crate) const fn variant(self) -> u8 {
     match self {
@@ -52,6 +66,7 @@ impl NumLen {
       NumLen::B32 => 2,
       NumLen::B64 => 3,
       NumLen::B128 => 4,
+      NumLen::B256 => 5,
     }
   }
 }

@@ -16,7 +16,7 @@ pin-project-lite = { default-features = false, optional = true, version = "0.2" 
 portable-atomic = { default-features = false, optional = true, version = "1.0" }
 portable-atomic-util = { default-features = false, optional = true, version = "0.2" }
 quick-protobuf = { default-features = false, optional = true, version = "0.8" }
-quick-xml = { default-features = false, optional = true, version = "0.42" }
+quick-xml = { default-features = false, optional = true, version = "0.43" }
 serde = { default-features = false, optional = true, version = "1.0" }
 serde_json = { default-features = false, optional = true, version = "1.0" }
 simdutf8 = { default-features = false, optional = true, version = "0.1" }
