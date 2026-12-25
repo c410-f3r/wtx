@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.54.0](https://github.com/c410-f3r/wtx/compare/wtx-v0.53.0...wtx-v0.54.0) - 2026-12-25
+
+### Added
+
+- [**breaking**] Add integer composed by 256 bits
+
+### Other
+
+- Merge pull request #629 from c410-f3r/misc
+
 ## [0.53.0](https://github.com/c410-f3r/wtx/compare/wtx-v0.52.1...wtx-v0.53.0) - 2026-12-22
 
 ### Added
