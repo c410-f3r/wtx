@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.9.1](https://github.com/c410-f3r/wtx/compare/wtx-ui-v0.9.0...wtx-ui-v0.9.1) - 2026-12-25
+
+### Other
+
+- update Cargo.lock dependencies
+
 ## [0.9.0](https://github.com/c410-f3r/wtx/compare/wtx-ui-v0.8.3...wtx-ui-v0.9.0) - 2026-12-22
 
 ### Added
