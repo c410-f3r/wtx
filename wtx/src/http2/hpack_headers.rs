@@ -1,6 +1,7 @@
 use crate::{
   collections::{Block, BlocksDequeU32},
-  misc::{Usize, sum_slices_len},
+  misc::sum_slices_len,
+  num::Usize,
 };
 use core::str;
 

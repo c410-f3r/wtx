@@ -14,7 +14,7 @@ use crate::{
     YEARS_PER_QUADCENTURY, Year,
   },
   collections::{ArrayStr, ArrayStrU8},
-  misc::{
+  num::{
     Usize,
     int_conv::{
       boolu32, boolusize, i16i32, i32i64, u8i16, u8i32, u8u16, u8u32, u8usize, u16i32, u16u32,

@@ -14,8 +14,9 @@ use crate::{
       rdbms::{clear_query_buffers, common_client_buffer::CommonClientBuffer},
     },
   },
-  misc::{Either, Usize},
+  misc::Either,
   net::{Stream, StreamWriter as _},
+  num::Usize,
   tls::TlsCtx,
 };
 

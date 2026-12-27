@@ -1,6 +1,6 @@
 use crate::{
   calendar::{Datetime, Utc},
-  fixed_decimal::Id64_9,
+  num::dec::Id64_9,
   odf::ods::OdsStr,
 };
 

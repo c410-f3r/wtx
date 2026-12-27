@@ -38,18 +38,18 @@ macro_rules! fixed_decimal_ty {
   ) => {
     $(
       #[doc = doc!($signedness, $bits, $n)]
-      pub type $base = FixedDecimal<$t, $n>;
+      pub type $base = Dec<$t, $n>;
       #[doc = concat!(stringify!($base), " encoded/decoded using its mantissa.")]
-      pub type $mantissa = FixedDecimalMantissa<$t, $n>;
+      pub type $mantissa = DecMantissa<$t, $n>;
       #[doc = concat!(stringify!($base), " encoded/decoded as a number.")]
-      pub type $num = FixedDecimalNum<$t, $n>;
+      pub type $num = DecNum<$t, $n>;
       #[doc = concat!(stringify!($base), " encoded/decoded as a string.")]
-      pub type $str = FixedDecimalStr<$t, $n>;
+      pub type $str = DecStr<$t, $n>;
     )*
   };
 }
 
-use crate::fixed_decimal::{FixedDecimal, FixedDecimalMantissa, FixedDecimalNum, FixedDecimalStr};
+use crate::num::dec::{Dec, DecMantissa, DecNum, DecStr};
 
 fixed_decimal_ty!(
   (Id8_0, Id8_0_Mantissa, Id8_0_Num, Id8_0_Str, i8, 0, signed, 8),

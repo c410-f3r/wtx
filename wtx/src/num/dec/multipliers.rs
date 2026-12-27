@@ -1,8 +1,11 @@
-use crate::fixed_decimal::{FixedDecimal, FixedDecimalStorage, MAX_DECIMALS};
+use crate::num::{
+  dec::{Dec, DecStorage, MAX_DECIMALS},
+  int_conv::u64u128,
+};
 
-impl<T, const N: usize> FixedDecimal<T, N>
+impl<T, const N: usize> Dec<T, N>
 where
-  T: FixedDecimalStorage,
+  T: DecStorage,
 {
   /// The multiplier used to evaluate the integer part. For example, if `N = 4` then integer
   /// multiplier is `10^4 = 10000`.
@@ -40,7 +43,6 @@ where
     T::try_from(Self::INTEGER_MULTIPLIER_U64).unwrap_or_default()
   }
 
-  #[expect(clippy::as_conversions, reason = "`u64` always fits in `u128`")]
   const CHECK_AND_RET_MULTIPLIER_U64: u64 = {
     assert!(N <= MAX_DECIMALS);
     let mut counter = 0;
@@ -49,7 +51,7 @@ where
       multiplier *= 10;
       counter += 1;
     }
-    assert!(multiplier as u128 <= T::MAX_U128);
+    assert!(u64u128(multiplier) <= T::MAX_U128);
     multiplier
   };
 }

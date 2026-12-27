@@ -9,7 +9,7 @@ use crate::{
     misc::nanoseconds_string, nanosecond::Nanosecond,
   },
   collections::{ArrayStr, ArrayStrU8},
-  misc::int_conv::{i32i64, u8i32, u8u32, u16i32, u16u32, u32i64},
+  num::int_conv::{i32i64, u8i32, u8u32, u16i32, u16u32, u32i64},
 };
 use core::{
   fmt::{Debug, Display, Formatter},

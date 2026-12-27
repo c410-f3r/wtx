@@ -13,8 +13,9 @@ use crate::{
       rdbms::statements_misc::StatementsMisc,
     },
   },
-  misc::{Either, Usize},
+  misc::Either,
   net::{BufStreamReader, Stream, StreamWriter as _},
+  num::Usize,
   sync::AtomicU64,
   tls::{TlsCtx, TlsStream},
 };

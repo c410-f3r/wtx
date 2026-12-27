@@ -52,7 +52,7 @@ impl<D, DA> Encode<GenericCodec<DA, &mut ()>> for VerbatimDecoder<D> {
 
 #[cfg(feature = "quick-protobuf")]
 mod quick_protobuf {
-  use crate::codec::{CodecError, format::QuickProtobuf, protocol::VerbatimDecoder};
+  use crate::codec::{format::QuickProtobuf, protocol::VerbatimDecoder};
   use quick_protobuf::{BytesReader, MessageRead, MessageWrite, Writer};
 
   _impl_dec! {
@@ -67,7 +67,7 @@ mod quick_protobuf {
     VerbatimDecoder<D: MessageRead<'de>>,
     QuickProtobuf,
     |_aux, _buffer, _dw| {
-      Err(CodecError::UnsupportedOperation.into())
+      Err(crate::Error::UnsupportedOperation)
     }
   }
 

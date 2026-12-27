@@ -7,7 +7,6 @@ embassy-time = { default-features = false, optional = true, version = "0.5" }
 foldhash = { default-features = false, optional = true, version = "0.2" }
 graviola = { default-features = false, optional = true, version = "0.4" }
 hashbrown = { default-features = false, optional = true, version = "0.17" }
-hostname = { default-features = false, optional = true, version = "0.4" }
 httparse = { default-features = false, optional = true, version = "1.0" }
 libc = { default-features = false, optional = true, version = "0.2" }
 memchr = { default-features = false, optional = true, version = "2.0" }
@@ -116,6 +115,9 @@ crypto-ruco = [
 ]
 database = []
 database-tests = ["macros", "postgres", "schema-manager-dev"]
+dec-mantissa = []
+dec-num = []
+dec-str = []
 default = []
 embassy-net = ["embassy-net/proto-ipv4", "embassy-net/proto-ipv6", "embassy-net/tcp", "embassy-net/udp"]
 embassy-time = ["dep:embassy-time", "epoch-sync"]

@@ -1,6 +1,8 @@
 //! Numeric abstractions
 
+pub mod dec;
 mod i256;
+pub(crate) mod int_conv;
 mod integer;
 mod macros;
 mod num_error;
@@ -11,6 +13,7 @@ mod signed_integer;
 mod trying_num;
 mod u256;
 mod unsigned_integer;
+mod usize;
 mod wide256;
 mod widening_num;
 mod wrapping_num;
@@ -27,6 +30,7 @@ pub use signed_integer::SignedInteger;
 pub use trying_num::TryingNum;
 pub use u256::U256;
 pub use unsigned_integer::UnsignedInteger;
+pub use usize::Usize;
 pub use widening_num::WideningNum;
 pub use wrapping_num::WrappingNum;
 

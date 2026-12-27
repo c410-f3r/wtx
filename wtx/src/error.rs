@@ -11,9 +11,8 @@ use crate::{
     ArrayStrError, ArrayVectorError, BlocksDequeError, DequeueError, DynVectorError, FixedStrError,
     ShortBoxStrU16, ShortStrU8, VectorError,
   },
-  fixed_decimal::FixedDecimalError,
   misc::AsciiError,
-  num::NumError,
+  num::{NumError, dec::DecError},
 };
 #[allow(unused_imports, reason = "Depends on the selection of features")]
 use alloc::boxed::Box;
@@ -260,11 +259,11 @@ pub enum Error {
   #[doc = associated_element_doc!()]
   Database(crate::database::DatabaseError),
   #[doc = associated_element_doc!()]
+  DecError(DecError),
+  #[doc = associated_element_doc!()]
   DynVector(DynVectorError),
   #[doc = associated_element_doc!()]
   Executor(crate::executor::ExecutorError),
-  #[doc = associated_element_doc!()]
-  FixedDecimalError(FixedDecimalError),
   #[doc = associated_element_doc!()]
   FixedStr(FixedStrError),
   #[doc = associated_element_doc!()]

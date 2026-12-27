@@ -8,9 +8,8 @@ use crate::{
     ArrayStrError, ArrayVectorError, BlocksDequeError, DequeueError, DynVectorError, FixedStrError,
     VectorError,
   },
-  fixed_decimal::FixedDecimalError,
   misc::AsciiError,
-  num::NumError,
+  num::{NumError, dec::DecError},
 };
 #[allow(unused_imports, reason = "Depends on the selection of features")]
 use alloc::boxed::Box;
@@ -112,6 +111,13 @@ impl From<crate::database::DatabaseError> for Error {
   }
 }
 
+impl From<DecError> for Error {
+  #[inline]
+  fn from(from: DecError) -> Self {
+    Self::DecError(from)
+  }
+}
+
 impl From<DynVectorError> for Error {
   #[inline]
   fn from(from: DynVectorError) -> Self {
@@ -123,13 +129,6 @@ impl From<crate::executor::ExecutorError> for Error {
   #[inline]
   fn from(from: crate::executor::ExecutorError) -> Self {
     Self::Executor(from)
-  }
-}
-
-impl From<FixedDecimalError> for Error {
-  #[inline]
-  fn from(from: FixedDecimalError) -> Self {
-    Self::FixedDecimalError(from)
   }
 }
 

@@ -3,7 +3,7 @@
 // `#[inline(always)]` made a huge positive difference in practically all places.
 
 use crate::{
-  misc::int_conv::{u16u32, u16usize},
+  num::int_conv::{u16u32, u16usize},
   rng::{CryptoRng, CryptoSeedableRng, Rng},
 };
 use core::fmt::Debug;

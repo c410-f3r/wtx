@@ -4,7 +4,7 @@ use crate::{
     DatabaseError,
     client::postgres::{Postgres, PostgresDecodeWrapper, PostgresEncodeWrapper, PostgresError},
   },
-  misc::Usize,
+  num::Usize,
 };
 use core::{iter::Map, slice::Iter};
 

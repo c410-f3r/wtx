@@ -8,6 +8,7 @@ use crate::{
     },
   },
   misc::{Lease, LeaseMut, Wrapper, char_slice},
+  num::int_conv::u8usize,
 };
 use core::{
   borrow::{Borrow, BorrowMut},
@@ -73,7 +74,7 @@ where
       ptr::copy_nonoverlapping(
         data.as_ptr(),
         this.0.data.as_mut_ptr().cast(),
-        instance_len as usize,
+        u8usize(instance_len),
       );
     }
     this

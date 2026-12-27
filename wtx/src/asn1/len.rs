@@ -1,7 +1,7 @@
 use crate::{
   asn1::{Asn1Error, MaxSizeTy},
   collections::ArrayVectorCopy,
-  misc::int_conv::u8u16,
+  num::int_conv::u8u16,
 };
 use core::{hint::unreachable_unchecked, ops::Deref};
 

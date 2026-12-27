@@ -4,7 +4,7 @@ use crate::{
     DatabaseError, Typed,
     client::postgres::{Postgres, PostgresDecodeWrapper, PostgresEncodeWrapper, Ty},
   },
-  misc::Usize,
+  num::Usize,
 };
 
 // bool

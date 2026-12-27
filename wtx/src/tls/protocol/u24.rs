@@ -1,6 +1,6 @@
 use crate::{
   codec::Decode,
-  misc::Usize,
+  num::Usize,
   tls::{TlsError, tls_cc::TlsCc, tls_cc_wrappers::TlsDecodeWrapper},
 };
 

@@ -69,8 +69,8 @@ pub(crate) const MILLISECONDS_PER_SECOND: u16 = 1_000;
 pub(crate) const NANOSECONDS_PER_MICROSECOND: u32 = 1_000;
 pub(crate) const NANOSECONDS_PER_MILLISECOND: u32 = 1_000_000;
 pub(crate) const NANOSECONDS_PER_SECOND: u32 = 1_000_000_000;
-pub(crate) const SECONDS_PER_DAY: u32 = crate::misc::int_conv::u16u32(SECONDS_PER_HOUR) * 24;
-pub(crate) const SECONDS_PER_HOUR: u16 = crate::misc::int_conv::u8u16(SECONDS_PER_MINUTE) * 60;
+pub(crate) const SECONDS_PER_DAY: u32 = crate::num::int_conv::u16u32(SECONDS_PER_HOUR) * 24;
+pub(crate) const SECONDS_PER_HOUR: u16 = crate::num::int_conv::u8u16(SECONDS_PER_MINUTE) * 60;
 pub(crate) const SECONDS_PER_MINUTE: u8 = 60;
 pub(crate) const YEARS_PER_QUADCENTURY: u16 = 400;
 

@@ -2,7 +2,7 @@
 
 // FIXME(STABLE): Constant traits
 
-use crate::misc::Usize;
+use crate::num::Usize;
 
 pub(crate) const fn boolu32(val: bool) -> u32 {
   val as u32
@@ -82,4 +82,8 @@ pub(crate) const fn u32u64(val: u32) -> u64 {
 
 pub(crate) const fn u32usize(val: u32) -> usize {
   Usize::from_u32(val).into_usize()
+}
+
+pub(crate) const fn u64u128(val: u64) -> u128 {
+  val as u128
 }

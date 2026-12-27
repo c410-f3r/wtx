@@ -8,7 +8,7 @@ use crate::{
     Nanosecond, SECONDS_PER_DAY, SECONDS_PER_MINUTE, Sixty, Time, TimeZone, Utc, Year,
   },
   collections::{ArrayStr, ArrayStrU8},
-  misc::int_conv::{i16i64, i32i64, u8i64, u8u64, u16u64, u32i64, u32u64},
+  num::int_conv::{i16i64, i32i64, u8i64, u8u64, u16u64, u32i64, u32u64},
 };
 use core::{
   fmt::{Debug, Display, Formatter},

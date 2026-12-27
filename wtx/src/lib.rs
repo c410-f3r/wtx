@@ -3,6 +3,7 @@
 #![cfg_attr(feature = "_bench", feature(test))]
 #![doc = include_str!("../README.md")]
 #![feature(random, return_type_notation)]
+#![cfg_attr(feature = "std", feature(gethostname))]
 #![no_std]
 
 extern crate alloc;
@@ -32,7 +33,6 @@ pub mod crypto;
 pub mod database;
 mod error;
 pub mod executor;
-pub mod fixed_decimal;
 pub mod futures;
 #[cfg(feature = "grpc")]
 pub mod grpc;

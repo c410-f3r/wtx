@@ -2,6 +2,7 @@ use crate::num::{
   I256, Integer, Num, NumError, NumLen, OverflowingNum, SaturatingNum, SignedInteger, TryingNum,
   U256, UnsignedInteger, WrappingNum,
 };
+use core::{cmp::Ordering, hint::cold_path};
 
 macro_rules! impl_float {
   ($(($ty:ty, $num_len:expr, $str_cap:expr)),* $(,)?) => {
@@ -103,6 +104,14 @@ macro_rules! impl_float {
         #[inline]
         fn try_rem(&self, rhs: $ty) -> crate::Result<Self> {
           Ok(self % rhs)
+        }
+
+        #[inline]
+        fn try_sqrt(&self) -> crate::Result<Self> {
+          cfg_select! {
+            feature = "std" => Ok(self.sqrt()),
+            _ => Err(crate::Error::UnsupportedOperation)
+          }
         }
 
         #[inline]
@@ -265,6 +274,11 @@ macro_rules! impl_integer_num {
       }
 
       #[inline]
+      fn try_sqrt(&self) -> crate::Result<Self> {
+        Ok(self.isqrt())
+      }
+
+      #[inline]
       fn try_sub(&self, rhs: $ty) -> crate::Result<Self> {
         Ok(self.checked_sub(rhs).ok_or(NumError::SubOverflow)?)
       }
@@ -333,7 +347,7 @@ macro_rules! impl_integers {
         $ity,
         true,
         $num_len,
-        const { crate::misc::int_conv::u32usize(<$ity>::MAX.ilog10()) + 2 },
+        const { crate::num::int_conv::u32usize(<$ity>::MAX.ilog10()) + 2 },
         <$ity>::wrapping_abs,
         $one_thousand,
         $ten_thousand,
@@ -347,7 +361,7 @@ macro_rules! impl_integers {
         $uty,
         false,
         $num_len,
-        const { crate::misc::int_conv::u32usize(<$uty>::MAX.ilog10()) + 1 },
+        const { crate::num::int_conv::u32usize(<$uty>::MAX.ilog10()) + 1 },
         core::convert::identity,
         $one_thousand,
         $ten_thousand,
@@ -363,6 +377,31 @@ macro_rules! impl_integers {
         const MAX_U128: u128 = $ity_max;
 
         type Unsigned = $uty;
+
+        #[inline]
+        fn from_parts(is_negative: bool, value: Self::Unsigned) -> crate::Result<Self> {
+          if is_negative {
+            match value.cmp(&<$ity>::MIN.unsigned_abs()) {
+              Ordering::Equal => {
+                cold_path();
+                return Ok(<$ity>::MIN);
+              },
+              Ordering::Greater => {
+                cold_path();
+                return Err(NumError::InvalidIntegerParts.into());
+              },
+              Ordering::Less => {},
+            }
+            let rslt = <$ity>::try_from(value).map_err(|_err| NumError::InvalidIntegerParts)?;
+            Ok(rslt.wrapping_neg())
+          } else {
+            if value > <$ity>::MAX.unsigned_abs() {
+              cold_path();
+              return Err(NumError::InvalidIntegerParts.into());
+            }
+            Ok(<$ity>::try_from(value).map_err(|_err| NumError::InvalidIntegerParts)?)
+          }
+        }
 
         #[inline]
         fn cast_unsigned(self) -> Self::Unsigned {
@@ -385,6 +424,16 @@ macro_rules! impl_integers {
         const MAX_U128: u128 = $uty_max;
 
         type Unsigned = $uty;
+
+        #[inline]
+        fn from_parts(is_negative: bool, value: Self::Unsigned) -> crate::Result<Self> {
+          if is_negative && value != 0 {
+            cold_path();
+            Err(NumError::InvalidIntegerParts.into())
+          } else {
+            Ok(value)
+          }
+        }
 
         #[inline]
         fn cast_unsigned(self) -> Self::Unsigned {

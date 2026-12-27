@@ -1,9 +1,8 @@
 use crate::{
   codec::nstr::nstr256,
-  misc::Usize,
   num::{
     Integer, Num, NumError, NumLen, OverflowingNum, SaturatingNum, SignedInteger, TryingNum, U256,
-    WrappingNum,
+    Usize, WrappingNum,
     wide256::{self, Limbs},
   },
 };
@@ -58,16 +57,6 @@ impl I256 {
   }
 
   #[inline(always)]
-  fn from_sign_magnitude(negative: bool, magnitude: Limbs) -> Option<Self> {
-    let limit = if negative { Self::MIN.limbs() } else { Self::MAX.limbs() };
-    if magnitude > limit {
-      return None;
-    }
-    let bits = if negative { wide256::wrapping_neg(magnitude) } else { magnitude };
-    Some(Self::from_limbs(bits))
-  }
-
-  #[inline(always)]
   fn magnitude_limbs(self) -> Limbs {
     if self.is_sign_negative() { wide256::wrapping_neg(self.limbs()) } else { self.limbs() }
   }
@@ -78,6 +67,17 @@ impl Integer for I256 {
   const MAX_U128: u128 = u128::MAX;
 
   type Unsigned = U256;
+
+  #[inline]
+  fn from_parts(is_negative: bool, value: Self::Unsigned) -> crate::Result<Self> {
+    let limbs = (value.high(), value.low());
+    let limit = if is_negative { Self::MIN.limbs() } else { Self::MAX.limbs() };
+    if limbs > limit {
+      return Err(NumError::InvalidIntegerParts.into());
+    }
+    let bits = if is_negative { wide256::wrapping_neg(limbs) } else { limbs };
+    Ok(Self::from_limbs(bits))
+  }
 
   #[inline]
   fn cast_unsigned(self) -> Self::Unsigned {
@@ -168,9 +168,12 @@ impl OverflowingNum for I256 {
     let (magnitude, unsigned_overflow) =
       wide256::overflowing_mul(self.magnitude_limbs(), rhs.magnitude_limbs());
     let negative = self.is_sign_negative() ^ rhs.is_sign_negative();
-    let bits = if negative { wide256::wrapping_neg(magnitude) } else { magnitude };
-    let limit = if negative { Self::MIN.limbs() } else { Self::MAX.limbs() };
-    (Self::from_limbs(bits), unsigned_overflow || magnitude > limit)
+    if let Ok(rslt) = Self::from_parts(negative, U256::new(magnitude.0, magnitude.1)) {
+      (rslt, unsigned_overflow)
+    } else {
+      let bits = if negative { wide256::wrapping_neg(magnitude) } else { magnitude };
+      (Self::from_limbs(bits), true)
+    }
   }
 
   #[inline]
@@ -224,8 +227,9 @@ impl TryingNum for I256 {
     }
     let (magnitude, _) = wide256::div_rem(self.magnitude_limbs(), rhs.magnitude_limbs())
       .ok_or(NumError::DivOverflow)?;
-    let negative = self.is_sign_negative() ^ rhs.is_sign_negative();
-    Self::from_sign_magnitude(negative, magnitude).ok_or(NumError::DivOverflow.into())
+    let is_negative = self.is_sign_negative() ^ rhs.is_sign_negative();
+    Self::from_parts(is_negative, U256::new(magnitude.0, magnitude.1))
+      .map_err(|_err| NumError::DivOverflow.into())
   }
 
   #[inline]
@@ -265,7 +269,17 @@ impl TryingNum for I256 {
     let (_, magnitude) = wide256::div_rem(self.magnitude_limbs(), rhs.magnitude_limbs())
       .ok_or(NumError::RemOverflow)?;
     let negative = self.is_sign_negative();
-    Self::from_sign_magnitude(negative, magnitude).ok_or(NumError::RemOverflow.into())
+    Self::from_parts(negative, U256::new(magnitude.0, magnitude.1))
+      .map_err(|_err| NumError::RemOverflow.into())
+  }
+
+  #[inline]
+  fn try_sqrt(&self) -> crate::Result<Self> {
+    if self.is_sign_negative() {
+      return Err(NumError::SqrtOverflow.into());
+    }
+    let root = U256::new(self.high, self.low).try_sqrt()?;
+    Self::from_parts(false, root).map_err(|_err| NumError::SqrtOverflow.into())
   }
 
   #[inline]
@@ -425,16 +439,8 @@ impl TryFrom<I256> for i128 {
     if high != 0 {
       return Err(NumError::InvalidI256Conversion.into());
     }
-    if from.is_sign_negative() {
-      if low == i128::MIN.unsigned_abs() {
-        Ok(i128::MIN)
-      } else {
-        let value = i128::try_from(low).map_err(|_err| NumError::InvalidI256Conversion)?;
-        Ok(value.wrapping_neg())
-      }
-    } else {
-      i128::try_from(low).map_err(|_err| NumError::InvalidI256Conversion.into())
-    }
+    <i128 as Integer>::from_parts(from.is_sign_negative(), low)
+      .map_err(|_err| NumError::InvalidI256Conversion.into())
   }
 }
 

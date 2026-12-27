@@ -10,19 +10,18 @@ use crate::{
       tys::pg_numeric::{PgNumeric, Sign},
     },
   },
-  fixed_decimal::{
-    FixedDecimal, FixedDecimalError, FixedDecimalMantissa, FixedDecimalNum, FixedDecimalStorage,
-    FixedDecimalStr, pow10,
+  num::{
+    Num, TryingNum as _, UnsignedInteger, Usize,
+    dec::{Dec, DecError, DecMantissa, DecNum, DecStorage, DecStr, pow10},
   },
-  misc::Usize,
-  num::{Num as _, TryingNum as _, UnsignedInteger},
 };
 use core::hint::cold_path;
 
-impl<E, T, const N: usize> Decode<'_, Postgres<E>> for FixedDecimal<T, N>
+impl<E, T, const N: usize> Decode<'_, Postgres<E>> for Dec<T, N>
 where
   E: From<crate::Error>,
-  T: FixedDecimalStorage,
+  T: DecStorage,
+  Dec<T, N>: Num,
 {
   #[inline]
   fn decode(dw: &mut PostgresDecodeWrapper<'_, '_>) -> Result<Self, E> {
@@ -30,10 +29,10 @@ where
   }
 }
 
-impl<E, T, const N: usize> Encode<Postgres<E>> for FixedDecimal<T, N>
+impl<E, T, const N: usize> Encode<Postgres<E>> for Dec<T, N>
 where
   E: From<crate::Error>,
-  T: FixedDecimalStorage,
+  T: DecStorage,
 {
   #[inline]
   fn encode(&self, ew: &mut PostgresEncodeWrapper<'_>) -> Result<(), E> {
@@ -41,10 +40,10 @@ where
   }
 }
 
-impl<E, T, const N: usize> Typed<Postgres<E>> for FixedDecimal<T, N>
+impl<E, T, const N: usize> Typed<Postgres<E>> for Dec<T, N>
 where
   E: From<crate::Error>,
-  T: FixedDecimalStorage,
+  T: DecStorage,
 {
   #[inline]
   fn runtime_ty(&self) -> Option<Ty> {
@@ -57,14 +56,14 @@ where
   }
 }
 
-impl<T, const N: usize> TryFrom<FixedDecimal<T, N>> for PgNumeric<EncodeIter<T>>
+impl<T, const N: usize> TryFrom<Dec<T, N>> for PgNumeric<EncodeIter<T>>
 where
-  T: FixedDecimalStorage,
+  T: DecStorage,
 {
   type Error = crate::Error;
 
   #[inline]
-  fn try_from(value: FixedDecimal<T, N>) -> Result<Self, Self::Error> {
+  fn try_from(value: Dec<T, N>) -> Result<Self, Self::Error> {
     const {
       assert!(!T::NUM_LEN.is_b8());
     }
@@ -74,11 +73,12 @@ where
   }
 }
 
-impl<D, T, const N: usize> TryFrom<PgNumeric<D>> for FixedDecimal<T, N>
+impl<D, T, const N: usize> TryFrom<PgNumeric<D>> for Dec<T, N>
 where
   D: IntoIterator<Item = u16>,
   D::IntoIter: ExactSizeIterator,
-  T: FixedDecimalStorage,
+  T: DecStorage,
+  Dec<T, N>: Num,
 {
   type Error = crate::Error;
 
@@ -140,13 +140,13 @@ where
     };
     let mut digits_iter = digits.into_iter();
     if digits_iter.len() == 0 {
-      return Ok(FixedDecimal::ZERO);
+      return Ok(Dec::ZERO);
     }
     let is_negative = match sign {
       Sign::Positive => false,
       Sign::Negative => {
         if !T::IS_SIGNED {
-          return Err(FixedDecimalError::UnexpectedSign.into());
+          return Err(DecError::UnexpectedSign.into());
         }
         true
       }
@@ -175,18 +175,14 @@ where
       manage_negatives(digit, &mut divisor, &mut num)
         .ok_or(PostgresError::OutOfBoundsNumericArithmetic)?;
     }
-    if is_negative && num == T::MIN.unsigned_abs() {
-      return Ok(FixedDecimal::from_mantissa(T::MIN));
-    }
-    let num_t: T = num.try_into().map_err(|_err| FixedDecimalError::Overflow)?;
-    Ok(FixedDecimal::from_mantissa(if is_negative { num_t.wrapping_neg() } else { num_t }))
+    Ok(Dec::from_mantissa(T::from_parts(is_negative, num)?))
   }
 }
 
 #[derive(Clone, Debug, Default)]
 struct EncodeIter<T>
 where
-  T: FixedDecimalStorage,
+  T: DecStorage,
 {
   divisor: T::Unsigned,
   last_multiplier: u16,
@@ -196,10 +192,10 @@ where
 
 impl<T> EncodeIter<T>
 where
-  T: FixedDecimalStorage,
+  T: DecStorage,
 {
   #[inline]
-  fn new<const N: usize>(value: FixedDecimal<T, N>) -> crate::Result<(Self, u16, i16)> {
+  fn new<const N: usize>(value: Dec<T, N>) -> crate::Result<(Self, u16, i16)> {
     if value.is_zero() {
       return Ok((Self::default(), 0, 0));
     }
@@ -223,7 +219,7 @@ where
 
 impl<T> ExactSizeIterator for EncodeIter<T>
 where
-  T: FixedDecimalStorage,
+  T: DecStorage,
 {
   #[inline]
   fn len(&self) -> usize {
@@ -233,7 +229,7 @@ where
 
 impl<T> Iterator for EncodeIter<T>
 where
-  T: FixedDecimalStorage,
+  T: DecStorage,
 {
   type Item = u16;
 
@@ -269,18 +265,19 @@ macro_rules! impl_wrapper {
       impl<E, T, const N: usize> Decode<'_, Postgres<E>> for $name<T, N>
       where
         E: From<crate::Error>,
-        T: FixedDecimalStorage,
+        T: DecStorage,
+        Dec<T, N>: Num
       {
         #[inline]
         fn decode(dw: &mut PostgresDecodeWrapper<'_, '_>) -> Result<Self, E> {
-          Ok(FixedDecimal::decode(dw)?.into())
+          Ok(Dec::decode(dw)?.into())
         }
       }
 
       impl<E, T, const N: usize> Encode<Postgres<E>> for $name<T, N>
       where
         E: From<crate::Error>,
-        T: FixedDecimalStorage,
+        T: DecStorage,
       {
         #[inline]
         fn encode(&self, ew: &mut PostgresEncodeWrapper<'_>) -> Result<(), E> {
@@ -291,29 +288,32 @@ macro_rules! impl_wrapper {
       impl<E, T, const N: usize> Typed<Postgres<E>> for $name<T, N>
       where
         E: From<crate::Error>,
-        T: FixedDecimalStorage,
+        T: DecStorage,
       {
         #[inline]
         fn runtime_ty(&self) -> Option<Ty> {
-          <FixedDecimal<T, N> as Typed<Postgres<E>>>::runtime_ty(&self.inner())
+          <Dec<T, N> as Typed<Postgres<E>>>::runtime_ty(&self.inner())
         }
 
         #[inline]
         fn static_ty() -> Option<Ty> {
-          <FixedDecimal<T, N> as Typed<Postgres<E>>>::static_ty()
+          <Dec<T, N> as Typed<Postgres<E>>>::static_ty()
         }
       }
     )*
   };
 }
 
-impl_wrapper!(FixedDecimalMantissa, FixedDecimalNum, FixedDecimalStr);
+impl_wrapper!(DecMantissa, DecNum, DecStr);
 
 #[cfg(test)]
 mod tests {
   use crate::{
     database::client::postgres::tys::pg_numeric::PgNumeric,
-    fixed_decimal::{Id16_1, Id32_2, Id64_9},
+    num::{
+      Num as _,
+      dec::{Id16_1, Id32_2, Id64_9},
+    },
   };
 
   #[test]

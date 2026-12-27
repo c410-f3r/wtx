@@ -1,7 +1,7 @@
 use crate::{
   codec::Decode,
   database::client::postgres::{Postgres, PostgresDecodeWrapper, PostgresError, Ty},
-  misc::Usize,
+  num::Usize,
 };
 use core::marker::PhantomData;
 

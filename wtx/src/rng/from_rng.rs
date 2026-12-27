@@ -1,4 +1,4 @@
-use crate::{misc::Usize, rng::Rng};
+use crate::{num::Usize, rng::Rng};
 
 /// Allows the creation of random instances.
 pub trait FromRng<RNG>

@@ -5,10 +5,8 @@ use crate::{
     Typed,
     client::postgres::{Postgres, PostgresDecodeWrapper, PostgresEncodeWrapper, PostgresError, Ty},
   },
-  misc::{
-    Usize,
-    counter_writer::{CounterWriterBytesTy, i32_write},
-  },
+  misc::counter_writer::{CounterWriterBytesTy, i32_write},
+  num::Usize,
 };
 use core::{
   fmt::{self, Debug, Display, Formatter},

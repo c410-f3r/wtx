@@ -1,7 +1,8 @@
 use crate::{
   collections::ShortBoxStrU16,
   database::client::postgres::{PostgresError, SqlState},
-  misc::{AsciiControl, Usize, into_rslt, str_split1, usize_range_from_u32_range},
+  misc::{AsciiControl, into_rslt, str_split1, usize_range_from_u32_range},
+  num::Usize,
 };
 use core::{
   fmt::{Debug, Formatter},

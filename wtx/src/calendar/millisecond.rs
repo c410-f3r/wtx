@@ -1,6 +1,6 @@
 use crate::{
   calendar::{CalendarError, NANOSECONDS_PER_MILLISECOND, Nanosecond},
-  misc::int_conv::u16u32,
+  num::int_conv::u16u32,
 };
 use core::hint::unreachable_unchecked;
 

@@ -7,8 +7,9 @@ use crate::{
       msg_field::MsgField, postgres_column_info::PostgresColumnInfo,
     },
   },
-  misc::{Either, Usize},
+  misc::Either,
   net::BufStreamReader,
+  num::Usize,
 };
 use core::ops::Range;
 

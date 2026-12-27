@@ -15,8 +15,9 @@ use crate::{
     hpack_static_headers::{HpackStaticRequestHeaders, HpackStaticResponseHeaders},
     misc::{protocol_err, trim_frame_pad},
   },
-  misc::{LeaseMut as _, Usize},
+  misc::LeaseMut as _,
   net::UriReset,
+  num::Usize,
 };
 
 // Some fields of `hsreqh` are only meant to be used locally for writing purposes.

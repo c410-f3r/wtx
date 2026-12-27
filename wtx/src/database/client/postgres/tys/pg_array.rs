@@ -8,9 +8,10 @@ use crate::{
     client::postgres::{Postgres, PostgresDecodeWrapper, PostgresEncodeWrapper, PostgresError, Ty},
   },
   misc::{
-    Lease, Usize,
+    Lease,
     counter_writer::{CounterWriterBytesTy, i32_write},
   },
+  num::Usize,
 };
 use alloc::vec::Vec;
 

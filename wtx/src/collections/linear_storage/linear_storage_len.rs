@@ -35,7 +35,10 @@ macro_rules! usize_cap {
   };
 }
 
-use crate::{collections::CollectionsError, misc::Usize, num::Integer};
+use crate::{
+  collections::CollectionsError,
+  num::{Integer, Usize},
+};
 
 /// Determines how many elements can be stored in a linear collection.
 pub trait LinearStorageLen: Integer {
