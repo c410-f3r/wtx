@@ -10,8 +10,9 @@ use crate::{
     window::WindowsPair,
     write_functions::{encode_headers, push_data, push_headers, push_trailers, write_frames},
   },
-  misc::{Usize, span::Span},
+  misc::span::Span,
   net::StreamWriter,
+  num::Usize,
   sync::Arc,
   tls::TlsCtx,
 };

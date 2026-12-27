@@ -12,7 +12,7 @@ use wtx::{
 
 #[tokio::main]
 async fn main() -> wtx::Result<()> {
-  let stream = TlsConnectorBuilder::tokio(Uri::new("smtps://smtp.dolan.com"))
+  let tls_stream = TlsConnectorBuilder::tokio(Uri::new("smtps://smtp.dolan.com"))
     .build(TlsConfig::from_ccadb()?)
     .await?
     .connect()
@@ -24,7 +24,7 @@ async fn main() -> wtx::Result<()> {
     .set_text_body("Do you know de wey?")?
     .set_to(&["pepe@thefrog.com"])?
     .build()?;
-  SmtpClientBuilder::from_stream(stream)?
+  SmtpClientBuilder::from_stream(tls_stream)?
     .set_credentials(Credentials::Plain {
       username: "OhNo",
       password: SecretStr::from_mut(&mut String::from("Cr1ng3"))?,

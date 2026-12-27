@@ -51,8 +51,9 @@ use crate::{
   collections::SingleTypeStorage,
   http::{DEFAULT_INITIAL_WINDOW_LEN, HttpRecvParams, MsgBufferString, Protocol, Request, U31},
   http2::settings_frame::SettingsFrame,
-  misc::{Lease, LeaseMut, Usize},
+  misc::{Lease, LeaseMut},
   net::{ConnectionState, StreamReader, StreamWriter},
+  num::Usize,
   sync::{Arc, AsyncMutex, AtomicU64},
   tls::{
     TlsCtx, TlsStreamChannel, TlsStreamReader, TlsStreamWriter, tls_stream_common::TlsStreamCommon,

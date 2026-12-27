@@ -8,7 +8,8 @@ use crate::{
     huffman::huffman_decode,
     misc::protocol_err,
   },
-  misc::{Usize, from_utf8_basic},
+  misc::from_utf8_basic,
+  num::Usize,
 };
 use core::str;
 

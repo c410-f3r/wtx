@@ -1,6 +1,6 @@
 use crate::{
   codec::alphabet::{Alphabet, DecodeStep, EncodeStep},
-  misc::int_conv::u8i16,
+  num::int_conv::u8i16,
 };
 use core::range::RangeInclusive;
 

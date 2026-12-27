@@ -1,14 +1,14 @@
 use crate::{
   codec::nstr::nstr256,
-  misc::Usize,
   num::{
     Integer, Num, NumError, NumLen, OverflowingNum, SaturatingNum, TryingNum, UnsignedInteger,
-    WrappingNum,
+    Usize, WrappingNum,
     wide256::{self, Limbs},
   },
 };
 use core::{
   fmt::{Debug, Display, Formatter},
+  hint::cold_path,
   ops::BitAnd,
 };
 
@@ -69,6 +69,16 @@ impl Integer for U256 {
   const MAX_U128: u128 = u128::MAX;
 
   type Unsigned = Self;
+
+  #[inline]
+  fn from_parts(is_negative: bool, value: Self::Unsigned) -> crate::Result<Self> {
+    if is_negative && value != Self::ZERO {
+      cold_path();
+      Err(NumError::InvalidIntegerParts.into())
+    } else {
+      Ok(value)
+    }
+  }
 
   #[inline]
   fn cast_unsigned(self) -> Self::Unsigned {
@@ -224,6 +234,27 @@ impl TryingNum for U256 {
   fn try_rem(&self, rhs: Self) -> crate::Result<Self> {
     let (_, rem) = wide256::div_rem(self.limbs(), rhs.limbs()).ok_or(NumError::RemOverflow)?;
     Ok(Self::from_limbs(rem))
+  }
+
+  #[inline]
+  fn try_sqrt(&self) -> crate::Result<Self> {
+    if self.high == 0 {
+      return Ok(Self::from_low(self.low.isqrt()));
+    }
+    let mut low = 0u128;
+    let mut high = u128::MAX;
+    while low < high {
+      let diff = high.wrapping_sub(low);
+      let mid = low.wrapping_add(diff / 2).wrapping_add(diff % 2);
+      let mid_u256 = Self::from_low(mid);
+      let (sq, overflow) = mid_u256.overflowing_mul(mid_u256);
+      if !overflow && sq <= *self {
+        low = mid;
+      } else {
+        high = mid.wrapping_sub(1);
+      }
+    }
+    Ok(Self::from_low(low))
   }
 
   #[inline]

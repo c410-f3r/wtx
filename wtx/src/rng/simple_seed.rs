@@ -1,4 +1,4 @@
-use crate::{calendar::Instant, misc::Usize};
+use crate::{calendar::Instant, num::Usize};
 use alloc::boxed::Box;
 use core::{panic::Location, ptr};
 

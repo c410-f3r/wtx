@@ -41,8 +41,8 @@ use crate::{
     stream_state::StreamState,
     window::WindowsPair,
   },
-  misc::Usize,
   net::StreamWriter,
+  num::Usize,
   tls::{TlsCtx, TlsStreamWriter},
 };
 use core::{

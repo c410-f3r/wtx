@@ -3,7 +3,7 @@ use crate::{
     CalendarError, MILLISECONDS_PER_SECOND, NANOSECONDS_PER_MILLISECOND, NANOSECONDS_PER_SECOND,
     SECONDS_PER_DAY, SECONDS_PER_HOUR, SECONDS_PER_MINUTE,
   },
-  misc::int_conv::{i32i64, u8i64, u16i64, u32i64},
+  num::int_conv::{i32i64, u8i64, u16i64, u32i64},
 };
 use core::time::Duration;
 

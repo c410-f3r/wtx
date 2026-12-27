@@ -6,8 +6,9 @@ use crate::{
       message::{Message, MessageTy},
     },
   },
-  misc::{Usize, from_utf8_basic},
+  misc::from_utf8_basic,
   net::{BufStreamReader, Stream},
+  num::Usize,
   tls::{TlsCtx, TlsStream},
 };
 use core::hint::cold_path;

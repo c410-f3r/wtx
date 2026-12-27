@@ -29,6 +29,11 @@ path = "examples/database-client-tests.rs"
 required-features = ["database-client-tests"]
 
 [[example]]
+name = "dec"
+path = "examples/dec.rs"
+required-features = ["dec"]
+
+[[example]]
 name = "environment-variables"
 path = "examples/environment-variables.rs"
 required-features = ["environment-variables"]
@@ -159,6 +164,7 @@ database-client-postgres-batch = ["postgres"]
 database-client-postgres-composite-type = ["postgres"]
 database-client-postgres-enum = ["postgres"]
 database-client-tests = ["postgres", "wtx/database-tests"]
+dec = ["serde", "serde_json", "wtx/serde_json"]
 environment-variables = ["wtx/macros"]
 executor = ["wtx/macros"]
 grpc-client = ["grpc", "wtx/grpc-client"]

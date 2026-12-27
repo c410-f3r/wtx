@@ -14,7 +14,8 @@ pub(crate) mod url;
 
 use crate::{
   codec::alphabet::{Alphabet, DecodeStep, EncodeStep},
-  misc::{int_conv::u8i16, sum_slices_len},
+  misc::sum_slices_len,
+  num::int_conv::u8i16,
 };
 
 /// Set of allowed characters

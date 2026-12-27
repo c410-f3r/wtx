@@ -8,7 +8,8 @@ use crate::{
       UserMigration, UserMigrationGroup, VERSION,
     },
   },
-  misc::{Lease, Usize},
+  misc::Lease,
+  num::Usize,
 };
 use alloc::string::String;
 #[cfg(feature = "std")]

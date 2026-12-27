@@ -104,13 +104,13 @@ where
           if socket_addr.is_ipv4() { socket2::Domain::IPV4 } else { socket2::Domain::IPV6 };
         let socket = socket2::Socket::new(domain, socket2::Type::STREAM, None)?;
         if let Some(elem) = _tcp_params.recv_buffer_size() {
-          socket.set_recv_buffer_size(*crate::misc::Usize::from_u32(elem))?;
+          socket.set_recv_buffer_size(*crate::num::Usize::from_u32(elem))?;
         }
         if let Some(elem) = _tcp_params.reuse_address() {
           socket.set_reuse_address(elem)?;
         }
         if let Some(elem) = _tcp_params.send_buffer_size() {
-          socket.set_send_buffer_size(*crate::misc::Usize::from_u32(elem))?;
+          socket.set_send_buffer_size(*crate::num::Usize::from_u32(elem))?;
         }
         #[cfg(not(any(
           target_os = "cygwin",

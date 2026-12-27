@@ -1,7 +1,7 @@
 mod arguments;
 mod calendar;
 mod collection;
-mod fixed_decimal;
+mod dec;
 mod ip;
 mod pg_array;
 mod pg_numeric;

@@ -27,15 +27,15 @@ impl<STREAM, TCX> SmtpClientBuilder<SecretStr, STREAM, &'static str, TCX> {
   /// New instance from a generic stream while the remaining fields get a default value.
   #[inline]
   pub fn from_stream(stream: TlsStream<STREAM, TCX, true>) -> crate::Result<Self> {
-    #[cfg(feature = "hostname")]
-    let helo_name = Either::Right(
-      hostname::get()?
-        .into_string()
-        .map_err(|_err| SmtpError::InvalidHostnameEvaluation)?
-        .try_into()?,
-    );
-    #[cfg(not(feature = "hostname"))]
-    let helo_name = Either::Left("[127.0.0.1]");
+    const DEFAULT_HELO_NAME: &str = "[127.0.0.1]";
+    #[cfg(feature = "std")]
+    let helo_name = if let Ok(elem) = std::net::hostname()?.into_string() {
+      Either::Right(elem.try_into()?)
+    } else {
+      Either::Left(DEFAULT_HELO_NAME)
+    };
+    #[cfg(not(feature = "std"))]
+    let helo_name = Either::Left(DEFAULT_HELO_NAME);
     Ok(Self {
       buffer: VectorUsize::new(),
       credentials: Credentials::Plain { username: "", password: SecretStr::default() },

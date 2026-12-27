@@ -15,7 +15,8 @@ use crate::{
     Http2Error, hpack_header::HpackHeaderBasic, hpack_headers::HpackHeaders,
     huffman::huffman_encode, misc::protocol_err,
   },
-  misc::{Usize, bytes_transfer::shift_copyable_chunks, random_state, unlikely_unreachable},
+  misc::{bytes_transfer::shift_copyable_chunks, random_state, unlikely_unreachable},
+  num::Usize,
   rng::Rng,
 };
 use core::{

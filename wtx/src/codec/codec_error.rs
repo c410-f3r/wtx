@@ -17,6 +17,4 @@ pub enum CodecError {
   MismatchedPemLabel,
   /// JSON-RPC response error
   JsonRpcDecoderErr(JsonRpcResponseError),
-  /// `wtx` can not perform this operation due to known limitations.
-  UnsupportedOperation,
 }

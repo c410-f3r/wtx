@@ -4,7 +4,7 @@
   reason = "constant trait support"
 )]
 
-use crate::misc::int_conv::u8usize;
+use crate::num::int_conv::u8usize;
 use core::{
   fmt::{Display, Formatter},
   str,

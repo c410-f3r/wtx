@@ -16,8 +16,8 @@ use crate::{
     stream_receiver::{StreamControlRecvParams, StreamOverallRecvParams},
     stream_state::StreamState,
   },
-  misc::Usize,
   net::{BufStreamReader, ConnectionState, StreamReader, StreamWriter},
+  num::Usize,
   sync::AtomicU8,
   tls::{TlsCtx, TlsStreamWriter},
 };

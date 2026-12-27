@@ -23,6 +23,9 @@ pub trait TryingNum: Num {
   /// Performs the `%` operation.
   fn try_rem(&self, rhs: Self) -> crate::Result<Self>;
 
+  /// Square root.
+  fn try_sqrt(&self) -> crate::Result<Self>;
+
   /// Performs the `-` operation.
   fn try_sub(&self, rhs: Self) -> crate::Result<Self>;
 }

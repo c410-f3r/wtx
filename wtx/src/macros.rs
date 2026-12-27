@@ -165,6 +165,50 @@ macro_rules! create_enum {
   }
 }
 
+/// Creates an untyped `Dec` from a numeric literal. In other words, the desired type
+/// needs inferring, hinting or explicit declaration.
+///
+/// Intended for tests as it is currently impossible to ensure the correctness of the passed
+/// number at compile-time.
+///
+/// ```rust
+/// use wtx::num::dec::Id32_2;
+///
+/// let num: Id32_2 = wtx::dec!(-12345.6);
+/// assert_eq!(num.mantissa(), -1234560);
+/// assert_eq!(num.nstr(), "-12345.6");
+/// ```
+#[macro_export]
+macro_rules! dec {
+  ($num:literal) => {
+    $crate::num::dec::Dec::try_from(stringify!($num)).unwrap()
+  };
+}
+
+/// A version of [`dec`] that outputs `DecMantissa`.
+#[macro_export]
+macro_rules! dec_mantissa {
+  ($num:literal) => {
+    $crate::num::dec::DecMantissa::new(dec!($num))
+  };
+}
+
+/// A version of [`dec`] that outputs `DecNum`.
+#[macro_export]
+macro_rules! dec_num {
+  ($num:literal) => {
+    $crate::num::dec::DecNum::new(dec!($num))
+  };
+}
+
+/// A version of [`dec`] that outputs `DecStr`.
+#[macro_export]
+macro_rules! dec_str {
+  ($num:literal) => {
+    $crate::num::dec::DecStr::new(dec!($num))
+  };
+}
+
 /// Creates an array string from a literal string
 #[macro_export]
 macro_rules! fixed_str {

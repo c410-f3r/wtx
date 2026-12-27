@@ -15,7 +15,6 @@ mod env_vars;
 mod error_info;
 mod from_vars;
 mod hints;
-pub(crate) mod int_conv;
 mod interspace;
 mod lease;
 mod mem;
@@ -25,7 +24,6 @@ mod sensitive_bytes;
 mod simd_slice;
 mod to_owned;
 mod tuple_impls;
-mod usize;
 mod utf8_errors;
 pub(crate) mod waiter;
 pub(crate) mod waiters;
@@ -57,7 +55,6 @@ pub use partial_char::{CompletionErr, PartialChar, process_utf8_stream};
 pub use sensitive_bytes::SensitiveBytes;
 pub use simd_slice::{simd_bytes, simd_bytes_mut};
 pub use to_owned::ToOwned;
-pub use usize::Usize;
 pub use utf8_errors::{BasicUtf8Error, ExtUtf8Error, StdUtf8Error};
 pub use wrapper::Wrapper;
 pub use write_zeros::WriteZeros;
@@ -405,5 +402,7 @@ pub(crate) const fn strip_new_line(bytes: &[u8]) -> (u8, &[u8]) {
 
 #[cfg(feature = "postgres")]
 pub(crate) fn usize_range_from_u32_range(range: core::ops::Range<u32>) -> core::ops::Range<usize> {
+  use crate::num::Usize;
+
   *Usize::from(range.start)..*Usize::from(range.end)
 }

@@ -1,30 +1,30 @@
 // Some optimizations were retrieved from `rust_decimal` and the standard library.
 
 use crate::{
-  fixed_decimal::{FixedDecimal, FixedDecimalError, FixedDecimalStorage, pow10},
   misc::bytes_pos1,
+  num::dec::{Dec, DecError, DecStorage, pow10},
 };
 use core::hint::cold_path;
 
 #[inline(always)]
-pub(crate) fn parse_bytes<T, const N: usize>(bytes: &[u8]) -> crate::Result<FixedDecimal<T, N>>
+pub(crate) fn parse_bytes<T, const N: usize>(bytes: &[u8]) -> crate::Result<Dec<T, N>>
 where
-  T: FixedDecimalStorage,
+  T: DecStorage,
 {
-  const { FixedDecimal::<T, N>::CHECK };
+  const { Dec::<T, N>::CHECK };
   let (is_positive, digits) = match bytes.split_first() {
     Some((b'+', digits)) => (true, digits),
     Some((b'-', digits)) => {
       if !T::IS_SIGNED {
         cold_path();
-        return Err(FixedDecimalError::UnexpectedSign.into());
+        return Err(DecError::UnexpectedSign.into());
       }
       (false, digits)
     }
     Some(_) => (true, bytes),
     None => {
       cold_path();
-      return Err(FixedDecimalError::EmptyBytes.into());
+      return Err(DecError::EmptyBytes.into());
     }
   };
   let (integer, fraction) = match bytes_pos1(digits, b'.') {
@@ -38,17 +38,17 @@ where
   };
   if fraction.len() > N {
     cold_path();
-    return Err(FixedDecimalError::VeryLargeBytesLen.into());
+    return Err(DecError::VeryLargeBytesLen.into());
   }
   let digits_len = integer.len().wrapping_add(fraction.len());
   if digits_len == 0 {
     cold_path();
-    return Err(FixedDecimalError::EmptyBytes.into());
+    return Err(DecError::EmptyBytes.into());
   }
   let padding = N.wrapping_sub(fraction.len());
   let Some(mantissa_len) = digits_len.checked_add(padding) else {
     cold_path();
-    return Err(FixedDecimalError::VeryLargeBytesLen.into());
+    return Err(DecError::VeryLargeBytesLen.into());
   };
   let mut result = if is_positive {
     if mantissa_len < T::MAX_DIGITS {
@@ -63,7 +63,7 @@ where
   };
   let Some(multiplier) = pow10(padding.try_into()?).ok() else {
     cold_path();
-    return Err(FixedDecimalError::Overflow.into());
+    return Err(DecError::Overflow.into());
   };
   if padding > 0 {
     if mantissa_len < T::MAX_DIGITS {
@@ -72,18 +72,18 @@ where
       let (final_result, has_err) = result.overflowing_mul(multiplier);
       if has_err {
         cold_path();
-        return Err(FixedDecimalError::Overflow.into());
+        return Err(DecError::Overflow.into());
       }
       result = final_result;
     }
   }
-  Ok(FixedDecimal::from_mantissa(result))
+  Ok(Dec::from_mantissa(result))
 }
 
 #[inline(always)]
 const fn ascii_to_number<T>(byte: u8) -> Option<T>
 where
-  T: FixedDecimalStorage,
+  T: DecStorage,
 {
   let digit = byte.wrapping_sub(b'0');
   match digit {
@@ -132,7 +132,7 @@ fn parse_fixed_decimal<T, const IS_CHECKED: bool, const IS_NEG: bool>(
   ten: T,
 ) -> crate::Result<T>
 where
-  T: FixedDecimalStorage,
+  T: DecStorage,
 {
   let integer = parse_fixed_digits_part::<T, IS_CHECKED, IS_NEG>(integer_bytes, T::ZERO, ten)?;
   parse_fixed_digits_part::<T, IS_CHECKED, IS_NEG>(fraction_bytes, integer, ten)
@@ -145,12 +145,12 @@ fn parse_fixed_digits_fallback<T, const IS_CHECKED: bool, const IS_NEG: bool>(
   ten: T,
 ) -> crate::Result<T>
 where
-  T: FixedDecimalStorage,
+  T: DecStorage,
 {
   for byte in bytes {
     let Some(digit) = ascii_to_number::<T>(*byte) else {
       cold_path();
-      return Err(FixedDecimalError::ByteNaN.into());
+      return Err(DecError::ByteNaN.into());
     };
     if IS_CHECKED {
       let (mul_result, has_mul_err) = result.overflowing_mul(ten);
@@ -158,7 +158,7 @@ where
         if IS_NEG { mul_result.overflowing_sub(digit) } else { mul_result.overflowing_add(digit) };
       if has_mul_err || has_final_err {
         cold_path();
-        return Err(FixedDecimalError::Overflow.into());
+        return Err(DecError::Overflow.into());
       }
       result = final_result;
     } else if IS_NEG {
@@ -177,7 +177,7 @@ fn parse_fixed_digits_part<T, const IS_CHECKED: bool, const IS_NEG: bool>(
   ten: T,
 ) -> crate::Result<T>
 where
-  T: FixedDecimalStorage,
+  T: DecStorage,
 {
   let mut remaining = bytes;
   let Some(multiplier) = T::ONE_HUNDRED_MILLION else {
@@ -197,7 +197,7 @@ where
         if IS_NEG { mul_result.overflowing_sub(chunk) } else { mul_result.overflowing_add(chunk) };
       if has_mul_err || has_final_err {
         cold_path();
-        return Err(FixedDecimalError::Overflow.into());
+        return Err(DecError::Overflow.into());
       }
       result = final_result;
     } else if IS_NEG {
@@ -212,7 +212,7 @@ where
 
 #[cfg(test)]
 mod test {
-  use crate::fixed_decimal::Id64_9;
+  use crate::num::dec::Id64_9;
 
   #[test]
   fn has_correct_outputs() {
@@ -231,7 +231,7 @@ mod test {
 
 #[cfg(all(feature = "_bench", test))]
 mod bench {
-  use crate::fixed_decimal::Id128_9;
+  use crate::num::dec::Id128_9;
   use core::hint::black_box;
 
   const INSTANCES: &[&str] = &[

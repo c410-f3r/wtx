@@ -1,8 +1,6 @@
-use crate::{
-  fixed_decimal::{
-    FixedDecimal, FixedDecimalMantissa, FixedDecimalNum, FixedDecimalStorage, FixedDecimalStr,
-  },
-  num::NumLen,
+use crate::num::{
+  NumLen,
+  dec::{Dec, DecMantissa, DecNum, DecStorage, DecStr},
 };
 use alloc::vec::Vec;
 use core::{
@@ -14,11 +12,11 @@ use serde::{
   de::{self, Visitor},
 };
 
-// FixedDecimalCodecMantissa
+// DecMantissa
 
-impl<'de, T, const N: usize> Deserialize<'de> for FixedDecimalMantissa<T, N>
+impl<'de, T, const N: usize> Deserialize<'de> for DecMantissa<T, N>
 where
-  T: FixedDecimalStorage,
+  T: DecStorage,
 {
   #[inline]
   fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
@@ -26,7 +24,7 @@ where
     D: Deserializer<'de>,
   {
     const {
-      let _: () = FixedDecimal::<T, N>::CHECK;
+      let _: () = Dec::<T, N>::CHECK;
     }
     let visitor = MantissaVisitor::<T, N>(PhantomData);
     if T::IS_SIGNED {
@@ -49,9 +47,9 @@ where
   }
 }
 
-impl<T, const N: usize> Serialize for FixedDecimalMantissa<T, N>
+impl<T, const N: usize> Serialize for DecMantissa<T, N>
 where
-  T: FixedDecimalStorage,
+  T: DecStorage,
 {
   #[inline]
   fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
@@ -87,26 +85,26 @@ struct MantissaVisitor<T, const N: usize>(PhantomData<T>);
 
 impl<T, const N: usize> MantissaVisitor<T, N>
 where
-  T: FixedDecimalStorage,
+  T: DecStorage,
 {
   #[inline(always)]
-  fn from_integer_i128<E>(value: i128) -> Result<FixedDecimalMantissa<T, N>, E>
+  fn from_integer_i128<E>(value: i128) -> Result<DecMantissa<T, N>, E>
   where
     E: de::Error,
   {
     T::try_from(value)
-      .map(|elem| FixedDecimalMantissa::new(FixedDecimal::from_mantissa(elem)))
+      .map(|elem| DecMantissa::new(Dec::from_mantissa(elem)))
       .map_err(Into::into)
       .map_err(E::custom)
   }
 
   #[inline(always)]
-  fn from_integer_u128<E>(value: u128) -> Result<FixedDecimalMantissa<T, N>, E>
+  fn from_integer_u128<E>(value: u128) -> Result<DecMantissa<T, N>, E>
   where
     E: de::Error,
   {
     T::try_from(value)
-      .map(|elem| FixedDecimalMantissa::new(FixedDecimal::from_mantissa(elem)))
+      .map(|elem| DecMantissa::new(Dec::from_mantissa(elem)))
       .map_err(Into::into)
       .map_err(E::custom)
   }
@@ -114,9 +112,9 @@ where
 
 impl<T, const N: usize> Visitor<'_> for MantissaVisitor<T, N>
 where
-  T: FixedDecimalStorage,
+  T: DecStorage,
 {
-  type Value = FixedDecimalMantissa<T, N>;
+  type Value = DecMantissa<T, N>;
 
   #[inline]
   fn expecting(&self, formatter: &mut Formatter<'_>) -> core::fmt::Result {
@@ -204,11 +202,11 @@ where
   }
 }
 
-// FixedDecimalCodecNum
+// DecNum
 
-impl<'de, T, const N: usize> Deserialize<'de> for FixedDecimalNum<T, N>
+impl<'de, T, const N: usize> Deserialize<'de> for DecNum<T, N>
 where
-  T: FixedDecimalStorage,
+  T: DecStorage,
 {
   #[inline]
   fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
@@ -216,7 +214,7 @@ where
     D: Deserializer<'de>,
   {
     const {
-      let _: () = FixedDecimal::<T, N>::CHECK;
+      let _: () = Dec::<T, N>::CHECK;
     }
     let visitor = NumVisitor::<T, N>(PhantomData);
     match T::NUM_LEN {
@@ -226,9 +224,9 @@ where
   }
 }
 
-impl<T, const N: usize> Serialize for FixedDecimalNum<T, N>
+impl<T, const N: usize> Serialize for DecNum<T, N>
 where
-  T: FixedDecimalStorage,
+  T: DecStorage,
 {
   #[inline]
   fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
@@ -237,10 +235,10 @@ where
   {
     match T::NUM_LEN {
       NumLen::B8 | NumLen::B16 | NumLen::B32 => {
-        serializer.serialize_f32(self.0.to_f32().unwrap_or_default())
+        serializer.serialize_f32(self.0.try_into().unwrap_or_default())
       }
       NumLen::B64 | NumLen::B128 | NumLen::B256 => {
-        serializer.serialize_f64(self.0.to_f64().unwrap_or_default())
+        serializer.serialize_f64(self.0.try_into().unwrap_or_default())
       }
     }
   }
@@ -250,42 +248,40 @@ struct NumVisitor<T, const N: usize>(PhantomData<T>);
 
 impl<T, const N: usize> NumVisitor<T, N>
 where
-  T: FixedDecimalStorage,
+  T: DecStorage,
 {
   #[inline]
-  fn from_display<E>(value: impl Display) -> Result<FixedDecimalNum<T, N>, E>
+  fn from_display<E>(value: impl Display) -> Result<DecNum<T, N>, E>
   where
     E: de::Error,
   {
     let mut buffer = crate::collections::ArrayStrU8::<48>::new();
     buffer.write_fmt(format_args!("{value}")).map_err(E::custom)?;
-    FixedDecimal::try_from(buffer.as_bytes()).map(FixedDecimalNum::new).map_err(E::custom)
+    Dec::try_from(buffer.as_bytes()).map(DecNum::new).map_err(E::custom)
   }
 
   #[inline]
-  fn from_integer_i128<E>(value: i128) -> Result<FixedDecimalNum<T, N>, E>
+  fn from_integer_i128<E>(value: i128) -> Result<DecNum<T, N>, E>
   where
     E: de::Error,
   {
-    let fun = || FixedDecimal::from_integer(T::try_from(value).map_err(Into::into)?);
-    fun().map(FixedDecimalNum::new).map_err(E::custom)
+    Dec::try_from(value).map(DecNum::new).map_err(E::custom)
   }
 
   #[inline]
-  fn from_integer_u128<E>(value: u128) -> Result<FixedDecimalNum<T, N>, E>
+  fn from_integer_u128<E>(value: u128) -> Result<DecNum<T, N>, E>
   where
     E: de::Error,
   {
-    let fun = || FixedDecimal::from_integer(T::try_from(value).map_err(Into::into)?);
-    fun().map(FixedDecimalNum::new).map_err(E::custom)
+    Dec::try_from(value).map(DecNum::new).map_err(E::custom)
   }
 }
 
 impl<T, const N: usize> Visitor<'_> for NumVisitor<T, N>
 where
-  T: FixedDecimalStorage,
+  T: DecStorage,
 {
-  type Value = FixedDecimalNum<T, N>;
+  type Value = DecNum<T, N>;
 
   #[inline]
   fn expecting(&self, formatter: &mut Formatter<'_>) -> core::fmt::Result {
@@ -389,25 +385,25 @@ where
   }
 }
 
-// FixedDecimalCodecStr
+// DecStr
 
-impl<'de, T, const N: usize> Deserialize<'de> for FixedDecimalStr<T, N>
+impl<'de, T, const N: usize> Deserialize<'de> for DecStr<T, N>
 where
-  T: FixedDecimalStorage,
+  T: DecStorage,
 {
   #[inline]
   fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
   where
     D: Deserializer<'de>,
   {
-    const { FixedDecimal::<T, N>::CHECK }
+    const { Dec::<T, N>::CHECK }
     deserializer.deserialize_str(StrVisitor::<T, N>(PhantomData))
   }
 }
 
-impl<T, const N: usize> Serialize for FixedDecimalStr<T, N>
+impl<T, const N: usize> Serialize for DecStr<T, N>
 where
-  T: FixedDecimalStorage,
+  T: DecStorage,
 {
   #[inline]
   fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
@@ -422,9 +418,9 @@ struct StrVisitor<T, const N: usize>(PhantomData<T>);
 
 impl<'de, T, const N: usize> Visitor<'de> for StrVisitor<T, N>
 where
-  T: FixedDecimalStorage,
+  T: DecStorage,
 {
-  type Value = FixedDecimalStr<T, N>;
+  type Value = DecStr<T, N>;
 
   #[inline]
   fn expecting(&self, formatter: &mut Formatter<'_>) -> core::fmt::Result {
@@ -436,7 +432,7 @@ where
   where
     E: de::Error,
   {
-    FixedDecimal::try_from(v).map(FixedDecimalStr::new).map_err(E::custom)
+    Dec::try_from(v).map(DecStr::new).map_err(E::custom)
   }
 
   #[inline]
@@ -460,7 +456,7 @@ where
   where
     E: de::Error,
   {
-    FixedDecimal::try_from(v).map(FixedDecimalStr::new).map_err(E::custom)
+    Dec::try_from(v).map(DecStr::new).map_err(E::custom)
   }
 
   #[inline]
@@ -472,9 +468,94 @@ where
   }
 }
 
+cfg_select! {
+  feature = "dec-mantissa" => {
+    impl<'de, T, const N: usize> Deserialize<'de> for Dec<T, N>
+    where
+      T: DecStorage,
+    {
+      #[inline]
+      fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+      where
+        D: Deserializer<'de>,
+      {
+        DecMantissa::<T, N>::deserialize(deserializer).map(DecMantissa::inner)
+      }
+    }
+
+    impl<T, const N: usize> Serialize for Dec<T, N>
+    where
+      T: DecStorage,
+    {
+      #[inline]
+      fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
+      where
+        S: Serializer,
+      {
+        DecMantissa::new(*self).serialize(serializer)
+      }
+    }
+  }
+  feature = "dec-num" => {
+    impl<'de, T, const N: usize> Deserialize<'de> for Dec<T, N>
+    where
+      T: DecStorage,
+    {
+      #[inline]
+      fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+      where
+        D: Deserializer<'de>,
+      {
+        DecNum::<T, N>::deserialize(deserializer).map(DecNum::inner)
+      }
+    }
+
+    impl<T, const N: usize> Serialize for Dec<T, N>
+    where
+      T: DecStorage,
+    {
+      #[inline]
+      fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
+      where
+        S: Serializer,
+      {
+        DecNum::new(*self).serialize(serializer)
+      }
+    }
+  }
+  feature = "dec-str" => {
+    impl<'de, T, const N: usize> Deserialize<'de> for Dec<T, N>
+    where
+      T: DecStorage,
+    {
+      #[inline]
+      fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+      where
+        D: Deserializer<'de>,
+      {
+        DecStr::<T, N>::deserialize(deserializer).map(DecStr::inner)
+      }
+    }
+
+    impl<T, const N: usize> Serialize for Dec<T, N>
+    where
+      T: DecStorage,
+    {
+      #[inline]
+      fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
+      where
+        S: Serializer,
+      {
+        DecStr::new(*self).serialize(serializer)
+      }
+    }
+  }
+  _ => {}
+}
+
 #[cfg(test)]
 mod tests {
-  use crate::fixed_decimal::{Ud64_9_Num, Ud128_0_Num};
+  use crate::num::dec::{Ud64_9_Num, Ud128_0_Num};
 
   #[test]
   fn deserializes_large_numbers() {
